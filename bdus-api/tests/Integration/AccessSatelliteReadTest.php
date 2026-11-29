@@ -216,7 +216,8 @@ class AccessSatelliteReadTest extends BdusTestCase
     {
         $names = array_column($this->call('Home', 'listTables')['tables'], 'name');
 
-        $this->assertSame(['items'], $names);
+        // plus the files table (#91): its read access is inherited from the readable records
+        $this->assertSame(['items', 'bdus_files'], $names);
     }
 
     public function testEnterTierWithoutRulesListsNoTables(): void

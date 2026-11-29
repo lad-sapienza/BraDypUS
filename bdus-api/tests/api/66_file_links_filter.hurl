@@ -157,7 +157,20 @@ jsonpath "$.file_fields" not exists
 jsonpath "$.data[0].can_update" not exists
 
 
-# ── 66i. Cleanup: the files and the record ───────────────────────────
+# ── 66i. Previous/Next of the preview: the ordered ids of the whole result ──
+POST {{base_url}}/{{app_name}}/api/records/bdus_files
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "filter": { "links": { "_eq": "crud_test" } }, "ids_only": 1 }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.ids" includes {{file_linked}}
+jsonpath "$.ids" not includes {{file_orphan}}
+jsonpath "$.truncated" == false
+
+
+# ── 66j. Cleanup: the files and the record ───────────────────────────
 DELETE {{base_url}}/{{app_name}}/api/file/{{file_orphan}}
 Authorization: Bearer {{jwt}}
 HTTP 200

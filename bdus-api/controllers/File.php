@@ -12,9 +12,6 @@ use \Intervention\Image\Drivers\Gd\Driver;
 
 class File extends \Bdus\Controller
 {
-	/** Max files returned by getFiles(ids_only=1). */
-	private const IDS_ONLY_CAP = 5000;
-
 	public function rotate(): void
 	{
 		try {
@@ -29,17 +26,20 @@ class File extends \Bdus\Controller
 	}
 
 	/**
-	 * Returns paginated list of all files in the app.
+	 * Returns a page of the files the principal may read — the lookup behind the "attach an existing
+	 * file" picker and the details drawer / preview of the files table.
 	 *
-	 * GET /api/files?page=1&per_page=25&orphans_only=1&public=1&search=foo&sort_field=filename&sort_dir=asc
+	 * The files table itself is listed, filtered, sorted and exported like any table, through
+	 * `POST /api/records/bdus_files` (see Record::getRecords and File\RowExtras).
 	 *
-	 * `search` matches (case-insensitively, via LIKE) against filename,
-	 * description and keywords; if it's a plain integer it also matches the
-	 * file id exactly.
+	 * GET /api/files?page=1&per_page=25&search=foo&ids=1,2,3
 	 *
-	 * Response: { status, total, page, per_page, files: [{ id, uuid, ext, filename,
-	 *   description, keywords, is_image,
-	 *   links: [{ tb, record_id }] }] }
+	 * `search` matches (case-insensitively, via LIKE) against filename, description, keywords,
+	 * attribution and every other textual field; if it is a plain integer it also matches the file
+	 * id exactly. `ids` restricts the list to exactly those files (at most 100).
+	 *
+	 * Response: { status, total, page, per_page, fields, files: [{ id, uuid, ext, filename, …the
+	 *   configured fields, is_image, links: [{ tb, record_id }], can_update, can_delete }] }
 	 */
 	public function getFiles(): void
 	{
@@ -51,21 +51,14 @@ class File extends \Bdus\Controller
 			return;
 		}
 
-		$page        = max(1, (int)($this->get['page']     ?? 1));
-		$perPage     = max(5, min(100, (int)($this->get['per_page'] ?? 25)));
-		$orphansOnly = !empty($this->get['orphans_only']);
-		$search      = trim((string)($this->get['search'] ?? ''));
-		$offset      = ($page - 1) * $perPage;
-
-		$imageExts  = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'ico', 'tif', 'tiff', 'svg'];
+		$page    = max(1, (int)($this->get['page']     ?? 1));
+		$perPage = max(5, min(100, (int)($this->get['per_page'] ?? 25)));
+		$search  = trim((string)($this->get['search'] ?? ''));
+		$offset  = ($page - 1) * $perPage;
 
 		try {
 			$conditions = [];
 			$params     = [];
-
-			if ($orphansOnly) {
-				$conditions[] = 'NOT EXISTS (SELECT 1 FROM bdus_file_links fl WHERE fl.file_id = f.id)';
-			}
 
 			if ($search !== '') {
 				$needle    = '%' . $search . '%';
@@ -99,122 +92,35 @@ class File extends \Bdus\Controller
 				}
 			}
 
-			// public=1 / public=0: files that public presets may / may not show
-			$publicFilter = $this->get['public'] ?? null;
-			if ($publicFilter === '1' || $publicFilter === '0' || $publicFilter === 1 || $publicFilter === 0) {
-				// A literal (0 or 1, cast): a bound value is text, and text never equals the integer a
-				// COALESCE() yields on SQLite
-				$conditions[] = 'COALESCE(f.public, 0) = ' . ((int) $publicFilter === 1 ? '1' : '0');
-			}
-
 			if ($readSql !== '1=1') {
 				$conditions[] = $readSql;
 				$params       = array_merge($params, $readVals);
 			}
 
-			// Order: a configured column (the same order serves the list and the Previous/Next ids),
-			// else the newest first. The column name ends up in SQL: only configured names pass.
-			$sortField = (string) ($this->get['sort_field'] ?? '');
-			$sortDir   = strtolower((string) ($this->get['sort_dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
-			$orderSql  = 'f.id DESC';
-			if ($sortField !== '' && array_key_exists($sortField, \File\Fields::all($this->cfg))) {
-				$orderSql = "f.{$sortField} {$sortDir}, f.id DESC";
-			}
-
 			$whereSql = $conditions ? ('WHERE ' . implode(' AND ', $conditions)) : '';
 
-			$countSql = "SELECT COUNT(*) AS cnt FROM bdus_files f {$whereSql}";
+			$countRow = $this->db->query("SELECT COUNT(*) AS cnt FROM bdus_files f {$whereSql}", $params, 'read');
+			$total    = (int)($countRow[0]['cnt'] ?? 0);
+
 			// The configured columns (the system ones and any custom field), nothing else
-			$cols     = array_keys(\File\Fields::all($this->cfg));
-			$colsSql  = implode(', ', array_map(fn($c) => "f.{$c}", array_unique(array_merge(['id', 'uuid', 'ext', 'filename'], $cols))));
-			$fetchSql = "SELECT {$colsSql}
-			             FROM bdus_files f {$whereSql}
-			             ORDER BY {$orderSql} LIMIT ? OFFSET ?";
-
-			$countRow  = $this->db->query($countSql, $params, 'read');
-			$total     = (int)($countRow[0]['cnt'] ?? 0);
-
-			// ids_only: the minimal descriptor of EVERY matching file (not one
-			// page), same filter and order as the list — for the preview's
-			// Previous/Next navigation. Capped; `truncated` flags a partial list.
-			if (!empty($this->get['ids_only'])) {
-				$cap  = self::IDS_ONLY_CAP;
-				$rows = $this->db->query(
-					"SELECT f.id, f.uuid, f.ext, f.filename FROM bdus_files f {$whereSql} ORDER BY {$orderSql} LIMIT ?",
-					[...$params, $cap],
-					'read'
-				) ?: [];
-				$files = [];
-				foreach ($rows as $r) {
-					$ext     = $r['ext'] ?? '';
-					$files[] = [
-						'id'       => (int)$r['id'],
-						'uuid'     => $r['uuid'],
-						'ext'      => $ext,
-						'filename' => $r['filename'] ?? '',
-						'is_image' => in_array(strtolower($ext), $imageExts, true),
-					];
-				}
-				$this->returnJson([
-					'status'    => 'success',
-					'total'     => $total,
-					'files'     => $files,
-					'truncated' => $total > count($files),
-				]);
-				return;
-			}
-
-			$rows      = $this->db->query($fetchSql, [...$params, $perPage, $offset], 'read') ?: [];
-
-			if (empty($rows)) {
-				$this->returnJson([
-					'status'   => 'success',
-					'total'    => $total,
-					'page'     => $page,
-					'per_page' => $perPage,
-					'fields'   => \File\Fields::describe($this->cfg),
-					'files'    => [],
-				]);
-				return;
-			}
-
-			$ids       = array_column($rows, 'id');
-			$placeholders = implode(',', array_fill(0, count($ids), '?'));
-			$linkRows  = $this->db->query(
-				"SELECT file_id, table_name, record_id FROM bdus_file_links WHERE file_id IN ($placeholders)",
-				$ids,
+			$types   = \File\Fields::all($this->cfg);
+			$colsSql = implode(', ', array_map(fn($c) => "f.{$c}", array_unique(array_merge(['id', 'uuid', 'ext', 'filename'], array_keys($types)))));
+			$rows    = $this->db->query(
+				"SELECT {$colsSql} FROM bdus_files f {$whereSql} ORDER BY f.id DESC LIMIT ? OFFSET ?",
+				[...$params, $perPage, $offset],
 				'read'
 			) ?: [];
 
-			// Show only the links to records the principal may read.
-			$linkRows = $this->fileAccess()->readableLinks($linkRows);
-
-			$linkMap   = [];
-			foreach ($linkRows as $lr) {
-				$linkMap[(int)$lr['file_id']][] = ['tb' => $lr['table_name'], 'record_id' => (int)$lr['record_id']];
-			}
-
-			$types = \File\Fields::all($this->cfg);
-			$fa    = $this->fileAccess();
-			$files = [];
-			foreach ($rows as $r) {
-				$id   = (int)$r['id'];
-				$ext  = $r['ext'] ?? '';
-				// The configured fields (system and custom), in the configured order; booleans as booleans
-				$file = ['id' => $id, 'uuid' => $r['uuid'], 'ext' => $ext, 'filename' => $r['filename'] ?? ''];
+			// Booleans as booleans; then what every listing of files adds (File\RowExtras)
+			foreach ($rows as &$r) {
 				foreach ($types as $name => $type) {
-					if (in_array($name, ['id', 'uuid', 'ext', 'filename'], true) || !array_key_exists($name, $r)) {
-						continue;
+					if ($type === 'boolean' && array_key_exists($name, $r) && $r[$name] !== null) {
+						$r[$name] = (bool) $r[$name];
 					}
-					$file[$name] = $type === 'boolean' && $r[$name] !== null ? (bool) $r[$name] : $r[$name];
 				}
-				$file['is_image']   = in_array(strtolower($ext), $imageExts, true);
-				$file['links']      = $linkMap[$id] ?? [];
-				// What this principal may do with it, so the interface shows only what works
-				$file['can_update'] = $fa->mayChange('update', $id);
-				$file['can_delete'] = $fa->mayChange('delete', $id);
-				$files[] = $file;
 			}
+			unset($r);
+			$files = \File\RowExtras::apply($this->db, $this->fileAccess(), $rows);
 
 			$this->returnJson([
 				'status'   => 'success',

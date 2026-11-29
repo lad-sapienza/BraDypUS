@@ -7,7 +7,7 @@
 #   b. GET /api/files — list includes the file
 #   c. PATCH /api/file/{id} — update description & keywords
 #   d. GET /api/files — verify metadata persisted
-#   e. GET /api/files?orphans_only=1 — file is linked, not returned
+#   e. orphans filter on the files table — file is linked, not returned
 #   f. POST /api/file/{id}/replace — swap binary, get new ext/filename
 #   g. Negative: PATCH non-existent file → record_not_found
 #   h. DELETE file to clean up
@@ -102,13 +102,15 @@ jsonpath "$.status" == "success"
 jsonpath "$.files"  isCollection
 
 
-# ── 34e. GET /api/files?orphans_only=1 — linked file not returned ────
-GET {{base_url}}/{{app_name}}/api/files?orphans_only=1
+# ── 34e. Orphans are a filter of the files table — the linked file is not returned ────
+POST {{base_url}}/{{app_name}}/api/records/bdus_files
 Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "filter": { "links": { "_empty": true } } }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
-jsonpath "$.files"  isCollection
+jsonpath "$.data[?(@.id == {{file_id_34}})]" not exists
 
 
 # ── 34f. POST /api/file/{id}/replace — swap binary ───────────────────

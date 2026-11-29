@@ -114,7 +114,8 @@ class AccessAbilitiesTest extends BdusTestCase
 
         $tables = $this->call('Home', 'listTables')['tables'];
 
-        $this->assertSame(['items'], array_column($tables, 'name'));
+        // the files table is listed too (#91): its read access is inherited from the readable records
+        $this->assertSame(['items', 'bdus_files'], array_column($tables, 'name'));
         $this->assertSame(['create' => true, 'read' => true, 'update' => false, 'delete' => false], $tables[0]['can']);
     }
 

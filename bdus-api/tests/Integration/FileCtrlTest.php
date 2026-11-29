@@ -55,33 +55,6 @@ class FileCtrlTest extends BdusTestCase
         $this->assertSame(1, (int)$file['links'][0]['record_id']);
     }
 
-    public function testGetFilesOrphansOnlyReturnsOnlyUnlinked(): void
-    {
-        // Insert an orphan file (no file_link row)
-        static::insertFile(99, 'txt', 'orphan', 'admin');
-
-        $ctrl = $this->makeController('Bdus\\Controllers\\File', ['orphans_only' => '1'], []);
-        $res  = $this->callController($ctrl, 'getFiles');
-
-        $this->assertSame('success', $res['status']);
-        $this->assertSame(1, $res['total']);
-        $this->assertCount(1, $res['files']);
-        $this->assertSame(99, (int)$res['files'][0]['id']);
-
-        // Clean up
-        static::$db->execInTransaction("DELETE FROM bdus_files WHERE id = 99");
-    }
-
-    public function testGetFilesOrphansOnlyEmptyWhenAllLinked(): void
-    {
-        $ctrl = $this->makeController('Bdus\\Controllers\\File', ['orphans_only' => '1'], []);
-        $res  = $this->callController($ctrl, 'getFiles');
-
-        $this->assertSame('success', $res['status']);
-        $this->assertSame(0, $res['total']);
-        $this->assertCount(0, $res['files']);
-    }
-
     // ── getFiles: search ──────────────────────────────────────────────────────
 
     public function testGetFilesSearchMatchesFilename(): void
@@ -124,22 +97,6 @@ class FileCtrlTest extends BdusTestCase
         $this->assertSame('success', $res['status']);
         $this->assertSame(0, $res['total']);
         $this->assertCount(0, $res['files']);
-    }
-
-    public function testGetFilesSearchCombinesWithOrphansOnly(): void
-    {
-        static::insertFile(98, 'txt', 'photo_orphan', 'admin');
-
-        $ctrl = $this->makeController('Bdus\\Controllers\\File', ['search' => 'photo', 'orphans_only' => '1'], []);
-        $res  = $this->callController($ctrl, 'getFiles');
-
-        // File 1 ("photo") matches the search but is linked (not orphan); only
-        // the newly inserted orphan matches both conditions.
-        $this->assertSame('success', $res['status']);
-        $this->assertSame(1, $res['total']);
-        $this->assertSame(98, (int) $res['files'][0]['id']);
-
-        static::$db->execInTransaction("DELETE FROM bdus_files WHERE id = 98");
     }
 
     public function testGetFilesNotEnoughPrivilege(): void

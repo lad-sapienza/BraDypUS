@@ -79,11 +79,13 @@ Authorization: Bearer {{jwt}}
 HTTP 200
 Content-Type: image/png
 
-GET {{base_url}}/{{app_name}}/api/files?orphans_only=1
+POST {{base_url}}/{{app_name}}/api/records/bdus_files
 Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "filter": { "links": { "_empty": true } } }
 HTTP 200
 [Asserts]
-jsonpath "$.files[?(@.id == {{file_own}})].uuid" == "{{uuid_own}}"
+jsonpath "$.data[?(@.id == {{file_own}})].uuid" == "{{uuid_own}}"
 
 GET {{base_url}}/{{app_name}}/api/record/crud_test/{{rec_b}}
 Authorization: Bearer {{jwt}}

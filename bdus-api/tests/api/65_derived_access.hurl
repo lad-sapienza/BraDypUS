@@ -80,11 +80,13 @@ file_65: jsonpath "$.file.id"
 uuid_65: jsonpath "$.file.uuid"
 
 # a new file starts private
-GET {{base_url}}/{{app_name}}/api/files?public=0
+POST {{base_url}}/{{app_name}}/api/records/bdus_files
 Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "filter": { "public": { "_eq": 0 } } }
 HTTP 200
 [Asserts]
-jsonpath "$.files[?(@.id == {{file_65}})].uuid" == "{{uuid_65}}"
+jsonpath "$.data[?(@.id == {{file_65}})].uuid" == "{{uuid_65}}"
 
 # anonymous: nothing, whatever the preset (the preset alone publishes nothing)
 GET {{base_url}}/{{app_name}}/api/file/g65pub/{{uuid_65}}.webp

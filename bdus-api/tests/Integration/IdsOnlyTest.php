@@ -5,7 +5,7 @@ namespace Tests\Integration;
 use Tests\Support\BdusTestCase;
 
 /**
- * `ids_only=1` on getRecords / getFiles: the ordered id list of the WHOLE
+ * `ids_only=1` on getRecords: the ordered id list of the WHOLE
  * result set, used by the Previous/Next navigation. The contract that matters
  * is that it orders exactly like the paginated list.
  */
@@ -89,39 +89,4 @@ class IdsOnlyTest extends BdusTestCase
         $this->assertSame('not_enough_privilege', $res['code']);
     }
 
-    public function testFilesIdsOnlyShapeAndOrder(): void
-    {
-        $ctrl = $this->makeController('Bdus\\Controllers\\File', ['ids_only' => 1], []);
-        $res  = $this->callController($ctrl, 'getFiles');
-
-        $this->assertSame('success', $res['status']);
-        $this->assertSame(2, $res['total']);
-        $this->assertFalse($res['truncated']);
-        $this->assertSame([2, 1], array_column($res['files'], 'id'), 'same order as the list: id DESC');
-        foreach ($res['files'] as $f) {
-            // the uuid is part of the minimal descriptor: Previous/Next builds the file URL from it
-            $this->assertSame(['id', 'uuid', 'ext', 'filename', 'is_image'], array_keys($f));
-        }
-    }
-
-    public function testFilesIdsOnlyHonoursOrphansFilter(): void
-    {
-        // Seeded files are both linked → no orphans
-        $ctrl = $this->makeController('Bdus\\Controllers\\File', ['ids_only' => 1, 'orphans_only' => 1], []);
-        $res  = $this->callController($ctrl, 'getFiles');
-
-        $this->assertSame(0, $res['total']);
-        $this->assertSame([], $res['files']);
-    }
-
-    public function testFilesIdsOnlyRequiresReadPrivilege(): void
-    {
-        $this->setPrivilege(40);
-        $ctrl = $this->makeController('Bdus\\Controllers\\File', ['ids_only' => 1], []);
-        $res  = $this->callController($ctrl, 'getFiles');
-        $this->setPrivilege(1);
-
-        $this->assertSame('error', $res['status']);
-        $this->assertSame('not_enough_privilege', $res['code']);
-    }
 }

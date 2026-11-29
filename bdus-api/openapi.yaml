@@ -1529,6 +1529,17 @@ paths:
         Same as GET but accepts the search payload in the request body.
         All GET search parameters (`search_type`, `search`, `querytext`, `join`,
         `filter`, `columns`) are accepted both as query params and as body fields.
+
+        ## The files table (`bdus_files`)
+
+        The files table is listed like any other (filter, sort, `ids_only`, export), limited to the files the
+        caller may read. Its rows also carry `uuid`, `ext`, `public`, `is_image`, `links`
+        (`[{ tb, record_id }]`, only records the caller may read) and the per-file `can_update` / `can_delete`;
+        the response adds `file_fields`, the description of the configured fields (type, `editable`, `system`).
+        The filter accepts the virtual field `links`: `{ "links": { "_empty": true } }` (orphans),
+        `{ "_nempty": true }`, `{ "_eq": "table" }` / `{ "_in": [...] }` (linked to), `{ "_neq": "table" }` /
+        `{ "_nin": [...] }` (not linked to). A file is created by uploading and deleted with
+        `DELETE /api/file/{id}`, never through the generic record endpoints.
       parameters:
         - $ref: '#/components/parameters/tb'
       requestBody:
@@ -2171,12 +2182,17 @@ paths:
     get:
       operationId: getFiles
       tags: [files]
-      summary: List the files the caller may read (paginated)
+      summary: Look up files the caller may read (picker, details, preview)
       description: >
         Only the files the caller may read: through a rule on the files table, or because they are attached
         to a record the caller may read (orphans only through a rule). Each file carries the configured fields
         of the files table (the system ones and any custom field) and what the caller may do with it
         (`can_update`, `can_delete`); `fields` describes them for building columns and forms.
+
+        This is a lookup (search box of the "attach an existing file" picker, the file of a drawer or preview
+        by `ids`), newest first. The files table is listed, filtered, sorted and exported like any other table
+        with `POST /api/records/bdus_files` (filter on the virtual field `links`: `_empty` for orphans,
+        `_eq` / `_neq` for a table), see that endpoint.
       parameters:
         - name: page
           in: query
@@ -2188,13 +2204,6 @@ paths:
           schema:
             type: integer
             default: 25
-        - name: orphans_only
-          in: query
-          schema:
-            type: integer
-            enum: [0, 1]
-            default: 0
-          description: When 1, return only files not linked to any record
         - name: ids
           in: query
           schema:
@@ -2205,38 +2214,9 @@ paths:
           schema:
             type: string
           description: Match on file name, description, keywords, attribution and every other configured text field (or exact id when numeric)
-        - name: public
-          in: query
-          schema:
-            type: string
-            enum: ['0', '1']
-          description: When `1` only the files marked public, when `0` only the others
-        - name: sort_field
-          in: query
-          schema:
-            type: string
-          description: A configured field of the files table to order by (anything else is ignored); default newest first. Ids for Previous/Next follow the same order.
-        - name: sort_dir
-          in: query
-          schema:
-            type: string
-            enum: [asc, desc]
-            default: desc
-        - name: ids_only
-          in: query
-          schema:
-            type: integer
-            enum: [0, 1]
-            default: 0
-          description: |
-            When 1, return a minimal descriptor (`id`, `uuid`, `ext`, `filename`,
-            `is_image`) of **every** matching file instead of one page
-            (`page` / `per_page` are ignored). Same filter and order as the
-            list; capped at 5000 — `truncated` is true when more match. Used by
-            the file preview's Previous/Next navigation.
       responses:
         '200':
-          description: Paginated file list, or the minimal file list when `ids_only=1`
+          description: A page of files
           content:
             application/json:
               schema:
@@ -2248,16 +2228,11 @@ paths:
                     type: integer
                   page:
                     type: integer
-                    description: Absent when `ids_only=1`
                   per_page:
                     type: integer
-                    description: Absent when `ids_only=1`
-                  truncated:
-                    type: boolean
-                    description: Only with `ids_only=1`
                   fields:
                     type: array
-                    description: The configured fields of the files table, in order (absent with `ids_only=1`)
+                    description: The configured fields of the files table, in order
                     items:
                       type: object
                       properties:
@@ -2270,7 +2245,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/FileItem'
-                    description: With `ids_only=1` only `id`, `uuid`, `ext`, `filename` and `is_image` are present
         '403':
           $ref: '#/components/responses/Forbidden'
 

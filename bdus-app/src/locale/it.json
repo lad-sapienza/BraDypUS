@@ -1304,6 +1304,11 @@
 
   "files_mng": "Gestione file",
   "files_mng_title": "File",
+  "files_links_field": "Record collegati",
+  "files_links_none": "Nessun collegamento (orfano)",
+  "files_links_any": "È collegato a un record",
+  "files_links_to_table": "Collegato alla tabella (nome)",
+  "files_links_not_to_table": "Non collegato alla tabella (nome)",
   "files_orphans_only": "Solo orfani",
   "files_col_preview": "Anteprima",
   "files_col_filename": "Nome file",

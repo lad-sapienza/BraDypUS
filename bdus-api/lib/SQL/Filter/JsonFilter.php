@@ -156,7 +156,14 @@ class JsonFilter
                 $subKeyIsOp = str_starts_with((string) $firstSubKey, '_')
                     && !in_array($firstSubKey, self::LOGICAL_OPS, true);
 
-                if ($subKeyIsOp) {
+                if ($subKeyIsOp && $this->isLinksField($key)) {
+                    // Virtual field of the files table: its links to records
+                    foreach ($valueArr as $op => $val) {
+                        [$sql, $vals] = $this->buildLinksCondition($op, $val);
+                        $parts[]      = $sql;
+                        $values       = array_merge($values, $vals);
+                    }
+                } elseif ($subKeyIsOp) {
                     // Main-table field condition: { field: { _op: val, ... } }
                     $field = $this->validateField($key);
                     $col   = $this->tb . '.' . $field;
@@ -539,6 +546,52 @@ class JsonFilter
             '_nempty'      => $nonText ? ["{$col} IS NOT NULL", []] : ["({$col} IS NOT NULL AND {$col} != '')",  []],
             '_between'     => $this->buildBetween($col, $val),
         };
+    }
+
+    // ── Files: the virtual `links` field ───────────────────────────────────────
+
+    /** Name of the virtual field of the files table that stands for its rows of bdus_file_links. */
+    public const FILES_TABLE = 'bdus_files';
+    public const LINKS_FIELD = 'links';
+
+    private function isLinksField(string $name): bool
+    {
+        return $this->tb === self::FILES_TABLE && $name === self::LINKS_FIELD;
+    }
+
+    /**
+     * A condition on the links of a file (rows of bdus_file_links, N-N with the records):
+     *
+     *   links: { _empty: true }          no link at all (an orphan)      — `_nempty: true` is the opposite
+     *   links: { _eq: "tb" | _in: [...] } linked to a record of that table (or of one of them)
+     *   links: { _neq: "tb" | _nin: [...] } not linked to any record of that table (or of any of them)
+     *
+     * Compiled to EXISTS / NOT EXISTS: a file with several links is still one row.
+     *
+     * @return array{0: string, 1: array}
+     * @throws FilterException on an operator that makes no sense here
+     */
+    private function buildLinksCondition(string $op, mixed $val): array
+    {
+        $sub = "SELECT 1 FROM bdus_file_links fl WHERE fl.file_id = {$this->tb}.id";
+
+        if ($op === '_empty' || $op === '_nempty') {
+            $none = ($op === '_empty') === $this->isTruthy($val);
+            return [($none ? 'NOT EXISTS' : 'EXISTS') . " ({$sub})", []];
+        }
+
+        if (!in_array($op, ['_eq', '_in', '_neq', '_nin'], true)) {
+            throw new FilterException("Operator {$op} is not supported on the files field 'links'.");
+        }
+
+        $tables = array_values(array_filter(array_map('strval', (array) $val), fn($t) => $t !== ''));
+        if (!$tables) {
+            throw new FilterException("The files field 'links' needs at least one table name.");
+        }
+        $in = implode(', ', array_fill(0, count($tables), '?'));
+        $exists = in_array($op, ['_eq', '_in'], true) ? 'EXISTS' : 'NOT EXISTS';
+
+        return ["{$exists} ({$sub} AND fl.table_name IN ({$in}))", $tables];
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────

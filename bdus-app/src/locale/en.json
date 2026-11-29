@@ -1304,6 +1304,11 @@
 
   "files_mng": "File management",
   "files_mng_title": "Files",
+  "files_links_field": "Linked records",
+  "files_links_none": "Has no link (orphan)",
+  "files_links_any": "Is linked to a record",
+  "files_links_to_table": "Linked to table (name)",
+  "files_links_not_to_table": "Not linked to table (name)",
   "files_orphans_only": "Orphans only",
   "files_col_preview": "Preview",
   "files_col_filename": "Filename",

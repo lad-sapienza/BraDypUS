@@ -30,7 +30,13 @@ export function useSearchConfig(table) {
     try {
       const res = await api.get(`/api/search/${tb}/config`)
       if (res.status === 'error') throw new Error(api.responseMessage(res, t))
-      fields.value    = res.fields    ?? []
+      // A field may carry `label_key` (a virtual field, e.g. the links of a file) and its own
+      // `operators` ([{ value, key }]): both are i18n keys the backend cannot translate.
+      fields.value    = (res.fields ?? []).map(f => ({
+        ...f,
+        label:     f.label_key ? t(f.label_key) : f.label,
+        operators: f.operators?.map(op => ({ value: op.value, label: t(op.key) })),
+      }))
       operators.value = res.operators ?? []
       loadedFor = tb
     } catch (e) {

@@ -37,7 +37,7 @@
         />
         <ASelect
           v-model:value="child.operator"
-          :options="operators"
+          :options="operatorsFor(child)"
           size="small"
           class="fg-operator"
         />
@@ -141,9 +141,16 @@ function filterOption(input, option) {
   return String(option?.label ?? '').toLowerCase().includes(String(input).toLowerCase())
 }
 
+// A virtual field (the links of a file) offers only the operators that make sense for it.
+function operatorsFor(leaf) {
+  return fields.value.find(f => f.value === leaf.fld)?.operators ?? operators.value
+}
+
 function onFieldChange(leaf) {
   leaf.value = ''
   leaf._suggestions = null
+  const allowed = operatorsFor(leaf)
+  if (!allowed.some(o => o.value === leaf.operator)) leaf.operator = allowed[0].value
 }
 
 // Autocomplete: distinct values of the chosen field that contain what was typed.

@@ -52,6 +52,23 @@ class Search extends \Bdus\Controller
       $fields[] = $this->advFieldEntry($tb, $f);
     }
 
+    // The files table also offers its links to records (orphans, linked to table X): not a
+    // column, so JsonFilter compiles it to EXISTS on bdus_file_links. The field carries its
+    // own operators (i18n keys) and label key; the frontend translates them.
+    if ($tb === \SQL\Filter\JsonFilter::FILES_TABLE) {
+      $fields[] = [
+        'value'     => $tb . ':' . \SQL\Filter\JsonFilter::LINKS_FIELD,
+        'label'     => \SQL\Filter\JsonFilter::LINKS_FIELD,
+        'label_key' => 'files_links_field',
+        'operators' => [
+          ['value' => '_empty',  'key' => 'files_links_none'],
+          ['value' => '_nempty', 'key' => 'files_links_any'],
+          ['value' => '_eq',     'key' => 'files_links_to_table'],
+          ['value' => '_neq',    'key' => 'files_links_not_to_table'],
+        ],
+      ];
+    }
+
     // Plugin fields grouped by plugin label
     $plugins = $this->cfg->get("tables.{$tb}.plugin");
     if (is_array($plugins)) {
@@ -126,6 +143,22 @@ class Search extends \Bdus\Controller
     }
 
     try {
+      // The virtual `links` field of the files table: its "values" are the tables files are linked to
+      // (only the ones the principal may read, as a table name is schema information).
+      if ($tb === \SQL\Filter\JsonFilter::FILES_TABLE && $fld === \SQL\Filter\JsonFilter::LINKS_FIELD) {
+        if (!\Auth\Authorization::can('read', table: $tb)) {
+          $this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+          return;
+        }
+        $rows   = $this->db->query('SELECT DISTINCT table_name FROM bdus_file_links ORDER BY table_name') ?: [];
+        $values = array_values(array_filter(
+          array_column($rows, 'table_name'),
+          fn($name) => \Auth\Authorization::can('read', table: $name)
+        ));
+        $this->returnJson(['status' => 'success', 'values' => $values]);
+        return;
+      }
+
       // If the field references another table, fetch values from there instead.
       $second_table = $this->cfg->get("tables.{$tb}.fields.{$fld}.id_from_tb");
 

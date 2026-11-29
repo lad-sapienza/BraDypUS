@@ -562,6 +562,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "66"; then
+    header "Phase 66 — Files table: the links filter"
+    run_phase "File links filter" "66_file_links_filter.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   # Phase 10 always runs: drops crud_test tables and logs out
   header "Phase 10 — Cleanup"
   run_phase "Cleanup" "10_cleanup.hurl" \

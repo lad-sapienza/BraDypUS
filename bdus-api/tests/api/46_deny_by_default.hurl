@@ -158,10 +158,12 @@ GET {{base_url}}/{{app_name}}/api/tables
 Authorization: Bearer {{user_jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.tables"         count == 1
-jsonpath "$.tables[0].name" == "crud_test"
-jsonpath "$.tables[0].can.read"   == true
-jsonpath "$.tables[0].can.update" == false
+# plus the files table (#91): its read access is inherited from the readable records
+jsonpath "$.tables"         count == 2
+jsonpath "$.tables[0].name" == "bdus_files"
+jsonpath "$.tables[1].name" == "crud_test"
+jsonpath "$.tables[1].can.read"   == true
+jsonpath "$.tables[1].can.update" == false
 
 
 # ── user: lists only the rows inside the rule ──
@@ -215,10 +217,12 @@ GET {{base_url}}/{{app_name}}/api/tables
 Authorization: Bearer {{scoped_key}}
 HTTP 200
 [Asserts]
-jsonpath "$.tables"         count == 1
-jsonpath "$.tables[0].name" == "crud_test"
-jsonpath "$.tables[0].can.read"   == true
-jsonpath "$.tables[0].can.update" == false
+# plus the files table (#91): its read access is inherited from the readable records
+jsonpath "$.tables"         count == 2
+jsonpath "$.tables[0].name" == "bdus_files"
+jsonpath "$.tables[1].name" == "crud_test"
+jsonpath "$.tables[1].can.read"   == true
+jsonpath "$.tables[1].can.update" == false
 
 
 # ── key: lists only the rows inside the rule ──

@@ -72,6 +72,19 @@
       </div>
     </div>
 
+    <!-- The files table: a row opens the file's details drawer, not the record view (#91) -->
+    <FileDetailsDrawer
+      v-if="isFiles"
+      v-model:open="detailsOpen"
+      :file="detailsFile"
+      :fields="fileFields"
+      :app-name="route.params.app"
+      :saving="detailsSaving"
+      @save="onDetailsSave"
+      @replace="startReplace"
+    />
+    <input v-if="isFiles" ref="replaceInput" type="file" style="display: none" @change="onReplaceFileSelected" />
+
   </AppLayout>
 </template>
 
@@ -80,7 +93,9 @@
 // table's own: its columns, paging and rows. The search is useRecordQuery /
 // QueryBar, the fetch useRecordList, the columns useColumnPrefs, and what the
 // results can be sent to (export, map, …) useResultActions / ResultActions.
-import { computed, reactive, onMounted, watch } from 'vue'
+import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { api } from '@/api'
+import FileDetailsDrawer from '@/components/files/FileDetailsDrawer.vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeftOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { Table as ATable } from 'ant-design-vue'
@@ -186,7 +201,82 @@ const paginationConfig = computed(() => ({
   position: ['bottomCenter'],
 }))
 
-const customRow = record => ({ onClick: () => actions.openRecord(record.id) })
+// ── Files table: a row click opens the details drawer ────────────────────
+const isFiles       = computed(() => selectedTable.value?.name === 'bdus_files')
+const detailsOpen   = ref(false)
+const detailsFile   = ref(null)
+const detailsSaving = ref(false)
+const fileFields    = ref([])
+
+// The generic list carries plain columns; the drawer needs the enriched file
+// (can_update, links, …) and the field descriptors, as the Files page gets them.
+async function openFile(id) {
+  try {
+    const res = await api.get(`/api/files?ids=${encodeURIComponent(id)}`)
+    if (res.status === 'error') {
+      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 4000 })
+      return
+    }
+    const file = res.files?.[0]
+    if (!file) return
+    fileFields.value = res.fields ?? []
+    detailsFile.value = file
+    detailsOpen.value = true
+  } catch (e) {
+    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
+  }
+}
+
+async function onDetailsSave({ file, changes }) {
+  detailsSaving.value = true
+  try {
+    const res = await api.patch(`/api/file/${file.id}`, changes)
+    if (res.status === 'error') {
+      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 4000 })
+      return
+    }
+    toast.add({ severity: 'success', summary: t('files_details'), detail: t('ok_file_updated'), life: 2500 })
+    detailsOpen.value = false
+    list.fetch()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
+  } finally {
+    detailsSaving.value = false
+  }
+}
+
+// Replace the binary of the open file (same call as the Files page)
+const replaceInput = ref(null)
+const replacingFileId = ref(null)
+
+function startReplace(file) {
+  replacingFileId.value = file.id
+  replaceInput.value?.click()
+}
+
+async function onReplaceFileSelected(evt) {
+  const file = evt.target.files?.[0]
+  evt.target.value = ''
+  if (!file || !replacingFileId.value) return
+  try {
+    const res = await api.upload(`/api/file/${replacingFileId.value}/replace`, file, 'file')
+    if (res.status === 'error') {
+      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 5000 })
+      return
+    }
+    toast.add({ severity: 'success', summary: t('replace_file'), detail: t('ok_file_replaced'), life: 3000 })
+    detailsOpen.value = false
+    list.fetch()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 5000 })
+  } finally {
+    replacingFileId.value = null
+  }
+}
+
+const customRow = record => ({
+  onClick: () => (isFiles.value ? openFile(record.id) : actions.openRecord(record.id)),
+})
 const onTableChange = (pagination, _filters, sorter) => list.changeTable(pagination, sorter)
 
 const { wrap: tableWrap, scrollY: tableScrollY } = useFlexTableHeight(records)

@@ -370,8 +370,10 @@ GET {{base_url}}/{{app_name}}/api/tables
 Authorization: Bearer {{g45_reviewer_jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.tables"        count == 1
-jsonpath "$.tables[0].name" == "crud_test"
+# The files table is listed too (#91): its read access is inherited from readable records.
+jsonpath "$.tables"        count == 2
+jsonpath "$.tables[*].name" includes "crud_test"
+jsonpath "$.tables[*].name" includes "bdus_files"
 
 
 GET {{base_url}}/{{app_name}}/api/records/crud_test

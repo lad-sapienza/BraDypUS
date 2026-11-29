@@ -73,7 +73,8 @@ export function useRecordList({ table, prefs, getSearch }) {
 
       lastRequest   = { tb, body }
       total.value   = res.total ?? 0
-      canAdd.value  = res.can_add ?? false
+      // A file row is created by uploading a binary (from a record), never by a blank form
+      canAdd.value  = (res.can_add ?? false) && tb !== 'bdus_files'
       if (res.fields?.length) {
         // `id` is always returned (rows need it); it is a column only when asked for.
         columns.value = res.fields.filter(f => f.name !== 'id' || res.show_id)

@@ -32,6 +32,11 @@
             <span class="records-count" v-if="!loading">
               {{ t('x_record_found', String(total)) }}
             </span>
+            <!-- The files table is also a gallery of cards; the choice is remembered per application -->
+            <ARadioGroup v-if="isFiles" v-model:value="viewMode" size="small" button-style="solid" class="view-switch" data-test="view-switch">
+              <ARadioButton value="table" :title="t('files_view_table')"><TableOutlined /></ARadioButton>
+              <ARadioButton value="cards" :title="t('files_view_cards')"><AppstoreOutlined /></ARadioButton>
+            </ARadioGroup>
           </div>
 
           <!-- ── Table ────────────────────────────────────────── -->
@@ -41,7 +46,7 @@
             measuring the wrapper (see useFlexTableHeight). It also has no
             drag-to-reorder columns; visibility toggling (ResultActions) still works.
           -->
-          <div ref="tableWrap" class="records-table-wrap">
+          <div v-show="!showCards" ref="tableWrap" class="records-table-wrap">
             <ATable
               :columns="antdColumns"
               :dataSource="records"
@@ -55,6 +60,31 @@
               class="clickable-rows"
               @change="onTableChange"
             />
+          </div>
+
+          <!-- ── Cards (files) ───────────────────────────────── -->
+          <div v-if="showCards" class="files-cards-wrap">
+            <FilesCards
+              :files="records"
+              :fields="fileFields"
+              :visible="prefs.visible"
+              :loading="loading"
+              :selectable="false"
+              @open="openFile($event.id)"
+              @edit="openFile($event.id)"
+              @replace="startReplace"
+            />
+            <div class="cards-pagination">
+              <APagination
+                :current="page"
+                :page-size="perPage"
+                :total="total"
+                :page-size-options="['15', '30', '50', '100']"
+                show-size-changer
+                size="small"
+                @change="onCardsPage"
+              />
+            </div>
           </div>
 
         </template>
@@ -96,9 +126,11 @@
 import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { api } from '@/api'
 import FileDetailsDrawer from '@/components/files/FileDetailsDrawer.vue'
+import FilesCards from '@/components/files/FilesCards.vue'
+import { loadPrefs, savePrefs } from '@/utils/filesList'
 import { useRoute } from 'vue-router'
-import { ArrowLeftOutlined, PlusOutlined } from '@ant-design/icons-vue'
-import { Table as ATable } from 'ant-design-vue'
+import { AppstoreOutlined, ArrowLeftOutlined, PlusOutlined, TableOutlined } from '@ant-design/icons-vue'
+import { Table as ATable, Radio, Pagination as APagination } from 'ant-design-vue'
 import { useToast } from '@/composables/useNotify'
 import { useI18n } from '@/i18n'
 import { useTables } from '@/composables/useTables'
@@ -112,6 +144,9 @@ import { useFlexTableHeight } from '@/composables/useFlexTableHeight'
 import AppLayout from '@/components/AppLayout.vue'
 import QueryBar from '@/components/query/QueryBar.vue'
 import ResultActions from '@/components/query/ResultActions.vue'
+
+const ARadioGroup  = Radio.Group
+const ARadioButton = Radio.Button
 
 const { t }  = useI18n()
 const toast  = useToast()
@@ -153,7 +188,7 @@ const actions = useResultActions({ table: selectedTable, query, list })
 
 // Reactive views for the child components: refs nested in them read as plain values.
 const vm = reactive({ config, prefs, query, list })
-const { records, displayColumns, total, loading, canAdd, page, perPage, sortField, sortDir } = list
+const { records, displayColumns, total, loading, canAdd, fileFields, page, perPage, sortField, sortDir } = list
 
 // ── Follow the URL ───────────────────────────────────────────────────────
 function onTableChanged(tb) {
@@ -203,10 +238,25 @@ const paginationConfig = computed(() => ({
 
 // ── Files table: a row click opens the details drawer ────────────────────
 const isFiles       = computed(() => selectedTable.value?.name === 'bdus_files')
+// Table or cards, per application (the same choice the Files page remembers)
+const app = computed(() => route.params.app)
+const viewMode = ref(loadPrefs(window.localStorage, route.params.app).view)
+const showCards = computed(() => isFiles.value && viewMode.value === 'cards')
+watch(viewMode, v => {
+  const prev = loadPrefs(window.localStorage, app.value)
+  savePrefs(window.localStorage, app.value, { view: v, visible: prev.visible })
+})
+function onCardsPage(p, size) {
+  // The current sort is kept (an empty sorter would reset it and go back to page 1)
+  const sorter = sortField.value
+    ? { field: sortField.value, order: sortDir.value === 'desc' ? 'descend' : 'ascend' }
+    : {}
+  list.changeTable({ current: size !== perPage.value ? 1 : p, pageSize: size }, sorter)
+}
+
 const detailsOpen   = ref(false)
 const detailsFile   = ref(null)
 const detailsSaving = ref(false)
-const fileFields    = ref([])
 
 // The generic list carries plain columns; the drawer needs the enriched file
 // (can_update, links, …) and the field descriptors, as the Files page gets them.
@@ -219,7 +269,6 @@ async function openFile(id) {
     }
     const file = res.files?.[0]
     if (!file) return
-    fileFields.value = res.fields ?? []
     detailsFile.value = file
     detailsOpen.value = true
   } catch (e) {
@@ -330,6 +379,10 @@ const { wrap: tableWrap, scrollY: tableScrollY } = useFlexTableHeight(records)
 .records-count     { font-size: 0.82rem; color: var(--p-text-muted-color); }
 
 .records-table-wrap { flex: 1; min-height: 0; overflow: hidden; }
+.view-switch { margin-left: auto; }
+.files-cards-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.files-cards-wrap :deep(.files-cards) { flex: 1; min-height: 0; }
+.cards-pagination { display: flex; justify-content: center; padding: 0.5rem 0; }
 .clickable-rows :deep(.ant-table-tbody > tr) { cursor: pointer; }
 .clickable-rows :deep(.ant-table-tbody > tr:hover > td) { background: var(--p-content-hover-background) !important; }
 

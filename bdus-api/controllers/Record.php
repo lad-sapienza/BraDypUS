@@ -276,6 +276,10 @@ class Record extends \Bdus\Controller
       $qObj->setLimit($offset, $perPage);
 
       $data = $qObj->getResults();
+      if ($tb === 'bdus_files') {
+        // The cards view and the details drawer work from the list itself (#91)
+        $data = \File\RowExtras::apply($this->db, $this->fileAccess(), $data);
+      }
       if ($expand) {
         try {
           $data = $expand->apply($data);
@@ -294,6 +298,10 @@ class Record extends \Bdus\Controller
         'can_add' => \Auth\Authorization::can('add_new', table: $tb),
         'can'     => \Auth\Authorization::tableAbilities($tb),
       ];
+      if ($tb === 'bdus_files') {
+        // What the cards view and the details drawer are built from (type, editable, options…)
+        $response['file_fields'] = \File\Fields::describe($this->cfg);
+      }
       if ($capped) {
         $response['truncated'] = $total > $offset + $perPage;
       }

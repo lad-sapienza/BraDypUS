@@ -131,7 +131,33 @@ HTTP 200
 jsonpath "$.values" includes "crud_test"
 
 
-# ── 66h. Cleanup: the files and the record ───────────────────────────
+# ── 66h. The generic list carries what the cards view and the drawer need ──
+POST {{base_url}}/{{app_name}}/api/records/bdus_files
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "filter": { "links": { "_eq": "crud_test" } }, "columns": ["filename"] }
+HTTP 200
+[Asserts]
+jsonpath "$.data[?(@.id == {{file_linked}})].uuid" exists
+jsonpath "$.data[?(@.id == {{file_linked}})].ext" == "png"
+jsonpath "$.data[?(@.id == {{file_linked}})].is_image" == true
+jsonpath "$.data[?(@.id == {{file_linked}})].links[0].tb" == "crud_test"
+jsonpath "$.data[?(@.id == {{file_linked}})].can_update" == true
+jsonpath "$.data[?(@.id == {{file_linked}})].can_delete" == true
+jsonpath "$.file_fields[?(@.name == 'filename')].editable" == true
+
+# other tables get none of it
+POST {{base_url}}/{{app_name}}/api/records/crud_test
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "filter": { "sigla": { "_eq": "G661" } } }
+HTTP 200
+[Asserts]
+jsonpath "$.file_fields" not exists
+jsonpath "$.data[0].can_update" not exists
+
+
+# ── 66i. Cleanup: the files and the record ───────────────────────────
 DELETE {{base_url}}/{{app_name}}/api/file/{{file_orphan}}
 Authorization: Bearer {{jwt}}
 HTTP 200

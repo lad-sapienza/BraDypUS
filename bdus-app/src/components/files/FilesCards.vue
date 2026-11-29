@@ -9,7 +9,7 @@
       :class="{ selected: isSelected(f.id) }"
       data-test="file-card"
     >
-      <label class="card-check" @click.stop>
+      <label v-if="selectable" class="card-check" @click.stop>
         <ACheckbox :checked="isSelected(f.id)" @change="$emit('toggle', f.id)" />
       </label>
 
@@ -24,9 +24,9 @@
         </div>
 
         <div class="card-badges">
-          <span v-if="!f.links.length" class="badge badge-orphan">{{ t('files_orphan_badge') }}</span>
+          <span v-if="!(f.links?.length)" class="badge badge-orphan">{{ t('files_orphan_badge') }}</span>
           <span v-if="f.public" class="badge badge-public">{{ t('files_public_badge') }}</span>
-          <span v-if="f.links.length" class="badge">{{ t('files_links_count', { n: f.links.length }) }}</span>
+          <span v-if="f.links?.length" class="badge">{{ t('files_links_count', { n: f.links?.length ?? 0 }) }}</span>
         </div>
 
         <ul v-if="lines(f).length" class="card-lines">
@@ -61,6 +61,7 @@ const props = defineProps({
   visible:  { type: Array,  default: () => [] },
   selected: { type: Array,  default: () => [] },
   loading:  { type: Boolean, default: false },
+  selectable: { type: Boolean, default: true },   // false: no checkbox (no bulk actions here)
 })
 defineEmits(['toggle', 'open', 'edit', 'replace', 'delete'])
 

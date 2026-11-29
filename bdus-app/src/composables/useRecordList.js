@@ -21,6 +21,7 @@ export function useRecordList({ table, prefs, getSearch }) {
   const columns   = ref([])     // the columns the backend returned (id only when displayed)
   const total     = ref(0)
   const loading   = ref(false)
+  const fileFields = ref([])  // the files table only: how its fields are described (cards, drawer)
   const canAdd    = ref(false)  // backend-controlled: can the user add a record
   const page      = ref(1)
   const perPage   = ref(30)
@@ -74,6 +75,7 @@ export function useRecordList({ table, prefs, getSearch }) {
       lastRequest   = { tb, body }
       total.value   = res.total ?? 0
       // A file row is created by uploading a binary (from a record), never by a blank form
+      fileFields.value = res.file_fields ?? []
       canAdd.value  = (res.can_add ?? false) && tb !== 'bdus_files'
       if (res.fields?.length) {
         // `id` is always returned (rows need it); it is a column only when asked for.
@@ -116,7 +118,7 @@ export function useRecordList({ table, prefs, getSearch }) {
   onScopeDispose(abort)
 
   return {
-    records, columns, displayColumns, total, loading, canAdd,
+    records, columns, displayColumns, total, loading, canAdd, fileFields,
     page, perPage, sortField, sortDir,
     fetch, refresh, changeTable, request, abort,
   }

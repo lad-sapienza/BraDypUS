@@ -1807,6 +1807,7 @@
   "files_view_table": "Table view",
   "files_view_cards": "Cards view",
   "files_selected": "{n} selected",
+  "files_mng": "Files",
   "files_bulk_public": "Make public",
   "files_bulk_private": "Make not public",
   "files_bulk_delete": "Delete ({n})",

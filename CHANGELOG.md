@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `_neq`/`_nin` on `POST /api/records/bdus_files`; compiled to `EXISTS` on `bdus_file_links`, tested on SQLite,
   PostgreSQL and MySQL). Table and cards views are both there (the choice is remembered), with a thumbnail
   column, selection with *Make public* / *Delete*, the details drawer (click a row) and the preview with
-  Previous/Next over the files the current query matches. `/files` redirects to the table and the *File
-  management* menu entry is gone (the table is in the list). The rows of the files table carry `uuid`, `ext`,
+  Previous/Next over the files the current query matches. `/files` redirects to the table, which keeps its own **Files** entry in the sidebar
+  (outside *Data management*, and in the command palette). The rows of the files table carry `uuid`, `ext`,
   `public`, `is_image`, `links` and the per-file `can_update` / `can_delete`, and the response `file_fields`
   describes the fields; the generic record endpoints still refuse to create or delete a file
   (`files_are_uploaded`, `files_are_deleted_as_files`).

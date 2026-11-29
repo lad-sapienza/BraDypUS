@@ -61,7 +61,8 @@ export function useCommands({ onOpenProfile } = {}) {
   // so it follows the same READER threshold as that nav item.
   const tableCommands = computed(() => {
     if (!allowed(PRIVILEGE.READER)) return []
-    return tables.value.map(tbl => ({
+    // the files table is already a nav destination of its own
+    return tables.value.filter(tbl => tbl.name !== 'bdus_files').map(tbl => ({
       id:        `table:${tbl.name}`,
       type:      'table',
       label:     tbl.label,

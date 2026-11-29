@@ -30,6 +30,8 @@ export function buildNavGroups(app) {
       labelKey: 'nav_data',
       items: [
         { labelKey: 'data_mng',             icon: 'pi-database',    to: `${a}/data`,            minPrivilege: PRIVILEGE.READER, groupAction: 'read' },
+        // The files table is a table of the data view, but a destination of its own in the menu
+        { labelKey: 'files_mng',            icon: 'pi-images',      to: `${a}/data?tb=bdus_files`, minPrivilege: PRIVILEGE.READER, groupAction: 'read' },
         { labelKey: 'find_replace',         icon: 'pi-search-plus', to: `${a}/find-replace`,    minPrivilege: PRIVILEGE.ADMIN },
         { labelKey: 'vocabulary_mng',       icon: 'pi-book',        to: `${a}/vocabularies`,    minPrivilege: PRIVILEGE.READER, groupAction: 'read' },
         { labelKey: 'assemblage_analysis',  icon: 'pi-th-large',    to: `${a}/assemblages`,     minPrivilege: PRIVILEGE.READER, groupAction: 'read' },

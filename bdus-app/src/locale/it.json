@@ -1807,6 +1807,7 @@
   "files_view_table": "Vista tabella",
   "files_view_cards": "Vista schede",
   "files_selected": "{n} selezionati",
+  "files_mng": "File",
   "files_bulk_public": "Rendi pubblici",
   "files_bulk_private": "Rendi non pubblici",
   "files_bulk_delete": "Elimina ({n})",

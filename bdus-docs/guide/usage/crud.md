@@ -134,7 +134,7 @@ standard web format (WebP/JPG) if format conversion is enabled there too.
 
 ### Files table
 
-The **Files** table (sidebar → *Data management* → *Files*) lists all files
+The **Files** table (sidebar → *Files*) lists all files
 uploaded to the application, regardless of which record they are attached to,
 with the same query bar as any table. For each file you can:
 

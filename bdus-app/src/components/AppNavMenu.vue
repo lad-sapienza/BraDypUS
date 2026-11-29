@@ -26,7 +26,7 @@
               <LoadingOutlined spin />
             </AMenuItem>
             <AMenuItem
-              v-for="tbl in navTables"
+              v-for="tbl in dataTables"
               :key="`tbl:${tbl.name}`"
               @click="go(`/${route.params.app}/data?tb=${encodeURIComponent(tbl.name)}`)"
             >
@@ -83,6 +83,10 @@ if (auth.user && auth.user.privilege_value > 30) loadTables().catch(() => {})
 
 const navGroups = computed(() => buildNavGroups(route.params.app))
 
+// The files table has its own entry in the menu (see navItems), not one under Data management
+const FILES_TABLE = 'bdus_files'
+const dataTables  = computed(() => navTables.value.filter(tbl => tbl.name !== FILES_TABLE))
+
 function isDisabled(item) {
   return !navAllowed(item, auth.user?.privilege_value, navTables.value)
 }
@@ -95,6 +99,7 @@ function go(to) {
 // ── Selection / open state driven by the current route ─────────────────
 const isDataRoute = computed(() => {
   const app = route.params.app
+  if (route.query.tb === FILES_TABLE) return false
   return route.path === `/${app}/data` ||
     route.path.startsWith(`/${app}/record/`) ||
     route.path.startsWith(`/${app}/geoface/`) ||
@@ -111,6 +116,7 @@ watch(isDataRoute, (val) => {
 }, { immediate: true })
 
 const selectedKeys = computed(() => {
+  if (route.query.tb === FILES_TABLE) return [`/${route.params.app}/data?tb=${FILES_TABLE}`]
   if (route.query.tb) return [`tbl:${route.query.tb}`]
   if (route.params.tb) return [`tbl:${route.params.tb}`]
   const app = route.params.app

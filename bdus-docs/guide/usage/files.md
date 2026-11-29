@@ -4,8 +4,8 @@ title: Files
 
 # Files <Badge type="tip" text="v5.0.0" />
 
-Every file uploaded to the application is a row of the **Files** table, listed under
-*Data management* in the sidebar like any other table, independent of which record it may be attached to.
+Every file uploaded to the application is a row of the **Files** table, opened from **Files** in the sidebar
+(a table of the data view like any other), independent of which record it may be attached to.
 Since <Badge type="tip" text="v5.32.0" /> it is searched with the **same query bar** as the other tables
 (see [Searching](/guide/usage/search)): the text box, the **Filters** builder with nested AND/OR groups,
 expert SQL, saved searches and export. The old address `/files` still works and opens this table.

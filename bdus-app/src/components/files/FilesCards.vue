@@ -84,6 +84,7 @@ function fileUrl(f) {
   padding: 0.9rem 1rem;
   overflow: auto;
   align-content: start;
+  grid-auto-rows: max-content;   /* a card is as tall as its content, whatever the height of the container */
 }
 .cards-empty { grid-column: 1 / -1; text-align: center; color: var(--p-text-muted-color); padding: 2rem; font-style: italic; }
 
@@ -103,13 +104,14 @@ function fileUrl(f) {
 .card-media {
   display: flex; align-items: center; justify-content: center;
   height: 150px;
+  flex: none;            /* never squeezed when the grid is shorter than its content */
   border: none; padding: 0; cursor: zoom-in;
   background: var(--p-content-hover-background);
 }
 .card-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-icon { font-size: 3rem; color: var(--p-text-muted-color); }
 
-.card-body { padding: 0.5rem 0.65rem 0.3rem; display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 0; }
+.card-body { padding: 0.5rem 0.65rem 0.3rem; display: flex; flex-direction: column; gap: 0.3rem; flex: 1 0 auto; min-width: 0; }
 .card-name { display: flex; font-size: 0.86rem; font-weight: 600; min-width: 0; }
 .card-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-ext { color: var(--p-text-muted-color); font-weight: 400; flex: none; }
@@ -123,7 +125,7 @@ function fileUrl(f) {
 .card-lines li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-line-label { color: var(--p-text-muted-color); margin-right: 0.25rem; }
 
-.card-actions { display: flex; justify-content: flex-end; gap: 0.3rem; padding: 0.2rem 0.5rem 0.4rem; }
+.card-actions { flex: none; display: flex; justify-content: flex-end; gap: 0.3rem; padding: 0.2rem 0.5rem 0.4rem; }
 .action-btn { background: none; border: none; padding: 0.2rem; cursor: pointer; color: var(--p-text-muted-color); font-size: 0.9rem; line-height: 1; border-radius: 3px; }
 .action-btn:hover:not(:disabled) { color: var(--p-primary-color); background: var(--p-content-hover-background); }
 .action-btn-danger:hover:not(:disabled) { color: var(--p-red-500); }

@@ -62,12 +62,7 @@ class Chrono extends \Bdus\Controller
 
             $tbLabel = $this->cfg->get("tables.{$tbName}.label") ?? $tbName;
 
-            $preview      = $this->cfg->get("tables.{$tbName}.preview") ?? [];
-            $displayField = $preview[0] ?? 'id';
-            // Guard the field name the same way
-            if (!preg_match('/^[a-zA-Z0-9_]+$/', $displayField)) {
-                $displayField = 'id';
-            }
+            $displayField = $this->labelField($tbName);
 
             $table      = $tbName;
             $conditions = ['(chrono_from IS NOT NULL OR chrono_to IS NOT NULL)'];
@@ -186,11 +181,7 @@ class Chrono extends \Bdus\Controller
             [$andReadable, $readableValues] = $this->andReadable($linkedTb);
 
             $tbLabel = $this->cfg->get("tables.{$linkedTb}.label") ?? $linkedTb;
-            $preview      = $this->cfg->get("tables.{$linkedTb}.preview") ?? [];
-            $displayField = $preview[0] ?? 'id';
-            if (!preg_match('/^[a-zA-Z0-9_]+$/', $displayField)) {
-                $displayField = 'id';
-            }
+            $displayField = $this->labelField($linkedTb);
 
             $sql = "SELECT id, {$displayField} AS display_label,
                            chrono_from, chrono_to,
@@ -284,11 +275,7 @@ class Chrono extends \Bdus\Controller
         }
 
         $tbLabel      = $this->cfg->get("tables.{$leafTb}.label") ?? $leafTb;
-        $preview      = $this->cfg->get("tables.{$leafTb}.preview") ?? [];
-        $displayField = $preview[0] ?? 'id';
-        if (!preg_match('/^[a-zA-Z0-9_]+$/', $displayField)) {
-            $displayField = 'id';
-        }
+        $displayField = $this->labelField($leafTb);
 
         $placeholders = implode(', ', array_fill(0, count($ids), '?'));
         $sql = "SELECT id, {$displayField} AS display_label,
@@ -346,5 +333,15 @@ class Chrono extends \Bdus\Controller
             'certainty'    => (int) $certainty,
             'period'       => $row['chrono_period'] ?? null,
         ];
+    }
+
+    /**
+     * Column shown as the record label on the timeline: the table's human
+     * primary key (`id_field`), falling back to `id`.
+     */
+    private function labelField(string $tb): string
+    {
+        $f = $this->cfg->get("tables.{$tb}.id_field");
+        return (is_string($f) && preg_match('/^[a-zA-Z0-9_]+$/', $f)) ? $f : 'id';
     }
 }

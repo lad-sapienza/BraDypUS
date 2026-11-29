@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Chronological Timeline row labels use the table's ID field.** Records were labelled with the first `preview`
+  field; they now show `id_field` (the human primary key, e.g. `US012`), falling back to `id`.
+
 ## [5.32.0] - 2026-11-29
 
 ### Changed

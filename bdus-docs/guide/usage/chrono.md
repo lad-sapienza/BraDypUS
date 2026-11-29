@@ -36,7 +36,7 @@ the toolbar. The view opens full-page.
 ### Reading the view
 
 - The rows are grouped by table: a **table header row**, then **one row per
-  record** (`US012`, `US024`, …) below it.
+  record** below it, labelled with the table's **ID field** (`US012`, `US024`, …).
 - Each **coloured bar** is a record and spans from `chrono_from` to `chrono_to`.
 - **Colour encodes the table**, not the certainty — each table gets its own hue
   (e.g. blue for *Stratigraphic units*, orange for *Finds*).

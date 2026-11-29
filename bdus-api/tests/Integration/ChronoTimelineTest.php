@@ -138,6 +138,28 @@ class ChronoTimelineTest extends BdusTestCase
 
     // ── Undated records are excluded ──────────────────────────────────────────
 
+    /** The row label is the table's human primary key (id_field), not preview[0]. */
+    public function testLabelIsIdFieldNotPreview(): void
+    {
+        $orig = static::$cfg->get('tables.' . self::TB) ?: [];
+        $tbData             = $orig;
+        $tbData['name']     = self::TB;
+        $tbData['id_field'] = 'name';
+        $tbData['preview']  = ['id'];
+        static::$cfg->setTable($tbData);
+
+        try {
+            $this->setPrivilege(30);
+            $ctrl  = $this->makeController('Bdus\\Controllers\\Chrono', []);
+            $res   = $this->callController($ctrl, 'timeline');
+            $group = array_values(array_filter($res['tables'], fn($g) => $g['tb_id'] === self::TB))[0];
+            $byId  = array_column($group['records'], 'label', 'id');
+            $this->assertSame('R-EARLY', $byId[self::$idEarly]);
+        } finally {
+            static::$cfg->setTable($orig + ['name' => self::TB]);
+        }
+    }
+
     public function testUndatedRecordExcluded(): void
     {
         $this->setPrivilege(30);

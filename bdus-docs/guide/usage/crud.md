@@ -95,7 +95,7 @@ In RecordView, click the **Delete** button in the record header. A confirmation
 dialog prevents accidental deletion.
 
 If the record has **files that only it uses**, the dialog lists them and asks, **for each one**, whether to
-**keep** it (it stays in the files page without any record, as an *orphan*, and you can attach or delete it
+**keep** it (it stays in the Files table without any record, as an *orphan*, and you can attach or delete it
 later) or **delete** it together with the record; *Keep all* / *Delete all* set them at once. The default is
 *keep*: a file is never lost without being asked. A file that is also attached to another record is not
 listed and is never deleted: only the link to the deleted record goes.
@@ -132,18 +132,20 @@ Images are automatically downscaled on upload if **Max image size** is set in
 [App settings](/guide/setup/main-app-config), and optionally converted to a
 standard web format (WebP/JPG) if format conversion is enabled there too.
 
-### File management view
+### Files table
 
-The **File management** page (sidebar → *File management*) lists all files
-uploaded to the application, regardless of which record they are attached to.
-For each file you can:
+The **Files** table (sidebar → *Data management* → *Files*) lists all files
+uploaded to the application, regardless of which record they are attached to,
+with the same query bar as any table. For each file you can:
 
-- Browse thumbnails and previews (click to open inline)
-- Edit the description, keywords and attribution in-place (auto-saved on blur / Enter)
+- Browse thumbnails and previews (click a thumbnail to open it inline), as a table or as cards
+- Open its details to edit the description, keywords, attribution and any custom field
 - See which records the file is linked to
-- Filter for **orphan files** — files not linked to any record
+- Filter for **orphan files** (*Linked records → has no link*) and for files linked to a given table
 - **Replace** the file binary while keeping metadata
-- **Delete** the file permanently
+- **Delete** the file permanently, one by one or a selection at once
+
+See [Files](/guide/usage/files).
 
 ## Duplicating a record
 

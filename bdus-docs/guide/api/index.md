@@ -394,7 +394,8 @@ Originals and derived versions are served without authentication and ids are seq
 | Request | Returns |
 |---|---|
 | `GET /{app}/api/vocabularies` | All the vocabularies, grouped by name: `{id, def, label, sort}` for each value |
-| `GET /{app}/api/files?search=TEXT` | Library files whose name contains the text, with `id` and `ext`; `page`, `per_page` (5–100, default 25) |
+| `GET /{app}/api/files?search=TEXT` | Look up files by text (name, description, keywords…), newest first, with `id`, `uuid`, `ext`; `page`, `per_page` (5–100, default 25); `ids=1,2,3` fetches exactly those files |
+| `POST /{app}/api/records/bdus_files` | The files table, listed, filtered and sorted like any table. Its rows carry `uuid`, `ext`, `public`, `is_image`, `links`, `can_update`, `can_delete`; the filter accepts the virtual field `links`: `{"links": {"_empty": true}}` for orphans, `_nempty`, `_eq` / `_in` (linked to a table), `_neq` / `_nin` |
 | `GET /{app}/api/record/{table}/{id}` | One record in full, with its files |
 
 ## Errors

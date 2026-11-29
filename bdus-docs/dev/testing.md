@@ -261,7 +261,7 @@ ID record) che le fasi successive consumano. Tutte sono gestite da
 | 31 | `31_fk_indexes.hurl` | Indici FK definiti dall'utente |
 | 32 | `32_duplicate.hurl` | Duplicazione record (`POST /api/record/{tb}/{id}/duplicate`) |
 | 33 | `33_upgrade_status.hurl` | Endpoint stato upgrade (`GET /api/upgrade/status`) |
-| 34 | `34_file_management.hurl` | Gestione file: list, patch, replace |
+| 34 | `34_file_management.hurl` | Gestione file: lookup, orfani (filtro `links`), patch, replace |
 | 35 | `35_file_link_unlink.hurl` | Link/unlink file a record |
 | 36 | `36_dbml.hurl` | Import/export schema via DBML |
 | 37 | `37_chrono_timeline.hurl` | Endpoint timeline cronologica comparata |
@@ -271,7 +271,7 @@ ID record) che le fasi successive consumano. Tutte sono gestite da
 | 41 | `41_error_handling.hurl` | Gli errori sono sempre JSON |
 | 42 | `42_app_scoped_api.hurl` | API con prefisso `/{app}/api/…` |
 | 43 | `43_pleiades.hurl` | Plugin Pleiades (link a toponimi) |
-| 44 | `44_ids_only.hurl` | `ids_only` per Precedente/Successivo |
+| 44 | `44_ids_only.hurl` | `ids_only` dei record per Precedente/Successivo |
 | 45 | `45_groups_permissions.hurl` | Gruppi, regole, blocchi, chiavi API con gruppo |
 | 46 | `46_deny_by_default.hurl` | Negato per default per utente e chiave con gruppo |
 | 47 | `47_seed_profiles.hurl` | Profili demo sui dati del seed (solo con `--seed`) |
@@ -280,12 +280,13 @@ ID record) che le fasi successive consumano. Tutte sono gestite da
 | 50 | `50_group_variables.hurl` | Variabili di gruppo e valori imposti dal server |
 | 51 | `51_groups_declared_behaviour.hurl` | I gruppi di sistema fanno ciò che dichiarano |
 | 52 | `52_group_layouts.hurl` | Layout del record per gruppo (non è un permesso) |
+| 66 | `66_file_links_filter.hurl` | Tabella file come le altre: filtro virtuale `links` (orfani, collegato a tabella), righe arricchite, `ids_only`, config del builder |
 
 ### Fasi di seed (run con `--seed`)
 
 | Fase | File | Cosa fa |
 |---|---|---|
-| 19 | `19_seed_demo.hurl` | Popola l'app con il dataset demo completo (siti, complessi, saggi, US, reperti, sepolture, RS relations, geodata, chart) |
+| 19 | `19_seed_demo.hurl` | Popola l'app con il dataset demo completo (siti, complessi, saggi, US, reperti, sepolture, RS relations, geodata, chart, 7 immagini CC0 reali da `tests/api/fixtures/demo/`, vedi `CREDITS.md`) |
 
 ---
 

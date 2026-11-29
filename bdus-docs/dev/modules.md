@@ -201,7 +201,7 @@ Admin access to `bdus_log` entries.
 
 | Method | Path | Action |
 |---|---|---|
-| `GET` | `/api/files` | Paginated list of all app files (with orphan filter) |
+| `GET` | `/api/files` | Lookup of files by `search` / `ids` (picker, drawer, preview). The files table itself is listed through `POST /api/records/bdus_files` (`File\RowExtras`, virtual `links` filter in `JsonFilter`) |
 | `PATCH` | `/api/file/{fileId}` | Update file metadata (description, keywords, attribution, public) |
 | `POST` | `/api/file/{fileId}/replace` | Replace the file binary, keep metadata |
 | `POST` | `/api/files/sort` | Update display order of files attached to a record |

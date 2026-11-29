@@ -41,7 +41,7 @@ to open the [command palette](/guide/usage/command-palette) from any screen.
 | View chronological density of related records | Record body → Chronological density panel |
 | Manage vocabularies | Sidebar → Vocabulary management |
 | Find and replace values | Sidebar → Find & replace |
-| Browse all uploaded files | Sidebar → File management |
+| Browse all uploaded files | Sidebar → Data management → Files |
 | Download a backup | Sidebar → Backup |
 | Manage users | Sidebar → Users |
 | Configure the application | Sidebar → Config (super-admin only) |

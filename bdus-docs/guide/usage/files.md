@@ -1,26 +1,21 @@
 ---
-title: File management
+title: Files
 ---
 
-# File management <Badge type="tip" text="v5.0.0" />
+# Files <Badge type="tip" text="v5.0.0" />
 
-The **File management** page (sidebar → *File management*) gives a centralised
-view of every file uploaded to the current application, independent of which
-record it may be attached to.
+Every file uploaded to the application is a row of the **Files** table, listed under
+*Data management* in the sidebar like any other table, independent of which record it may be attached to.
+Since <Badge type="tip" text="v5.32.0" /> it is searched with the **same query bar** as the other tables
+(see [Searching](/guide/usage/search)): the text box, the **Filters** builder with nested AND/OR groups,
+expert SQL, saved searches and export. The old address `/files` still works and opens this table.
 
 ## Browsing files
 
-Files are listed in a paginated table. Each row shows:
-
-| Column | Description |
-|---|---|
-| Preview | Thumbnail for images, file-type icon for documents |
-| Filename | The filename (without extension) — editable inline |
-| Description | Free-text description — editable inline |
-| Keywords | Comma-separated keywords — editable inline |
-| Attribution | Credit or licence line, e.g. `© Jane Doe, CC BY 4.0` — editable inline; shown under the image in the record's file gallery |
-| Linked records | Badges linking to each record the file is attached to |
-| Actions | Replace binary, delete permanently |
+The list is a table with a **Preview** column first (a thumbnail for images, a file-type icon for documents),
+then the fields as columns (**Columns** chooses which; by default the descriptive fields and your custom
+ones). Click a header to sort. Click a row to open the file's **details** (all its fields, custom ones
+included, in a side panel, with *Replace file* when you may change it).
 
 Click a thumbnail to open an **in-app preview**:
 - **Images** → a near-full-screen preview titled with the file's name and
@@ -33,7 +28,7 @@ Click a thumbnail to open an **in-app preview**:
 
 The preview window has **‹ 3 / 7 ›** buttons at the bottom, and the **←** and
 **→** keys do the same: they step through **every file the list matches** —
-the current search and **Orphans only** filter included — not just the page
+the current query (search, filters) included — not just the page
 on screen. The files follow the order of the table (newest first), and **Esc**
 closes the preview at any time.
 
@@ -78,48 +73,53 @@ licence, an author, a campaign, a vocabulary term, a link to another table, with
 checks and vocabularies as anywhere else.
 
 Custom fields appear in the file list and the file details, are saved with the other metadata (validated,
-and kept in the file's history like any record change), travel in the API (`GET /api/files`,
+and kept in the file's history like any record change), travel in the API (`POST /api/records/bdus_files`,
 `PATCH /api/file/{id}`) and are included in the search box (text fields). The columns that belong to the
 binary (`uuid`, `ext`, `creator`, `id`) are never written from a request. A file cannot be created or
 deleted as a record of the table: it is created by uploading it and deleted with the file actions.
 
 ## Table and cards views <Badge type="tip" text="v5.30.0" />
 
-The files page has two views, switched with the buttons at the top left and remembered for you (the first time you see **cards**):
+The Files table has two views, switched with the buttons at the right of the title and remembered for you
+(the first time you see **cards**):
 
-- **Table**: one row per file with a **preview** column (the `thumb` version, an icon for other types), the
-  fields as columns (**Columns** chooses which; by default the descriptive fields and your custom ones), sortable
-  by clicking a header, with the cells editable in place when you may change the file.
+- **Table**: one row per file with the **preview** column, the fields as columns and a checkbox to select.
 - **Cards**: a grid with the preview large, the name, a few lines of description, and badges (*orphan*,
   *public*, how many records use it): the best way to browse photographs.
 
 In both, tick files to **select** them: a bar offers **Make public** / **Make not public** and **Delete** for the
-selected files you may change or delete (the others are left alone). The **Details** button opens every field (and, for the files you may change, the **Replace file** button),
-custom ones included, in a side panel. The filters are the search box, **Orphans only** and **Public** /
-**Not public**; Previous/Next in the preview follows the same filter and order.
+selected files you may change or delete (the others are left alone). The query, the sort and the page
+are the same in both views.
 
 ## Filtering and searching
 
-Toggle **Orphans only** in the toolbar to show only files that are not linked
-to any record — useful for cleaning up the library after deleting records.
+The text box searches the name, description, keywords, attribution and every textual field; **Filters** opens the
+builder, with every field of the table (custom ones included) and nested AND/OR groups.
+Besides the fields, the builder offers **Linked records**:
 
-The search box filters by filename, description, keywords, attribution, or an exact file
-id, and can be combined with **Orphans only**.
+| Condition | Shows |
+|---|---|
+| *Has no link (orphan)* | files attached to no record — useful to clean up after deleting records |
+| *Is linked to a record* | files attached to at least one record |
+| *Linked to table* (name) | files attached to a record of that table (the box suggests the tables in use) |
+| *Not linked to table* (name) | files with no record in that table, orphans included |
+
+They combine with any other condition (e.g. orphans **and** keywords containing *scavo*). Orphans are only
+listed to those who may read them (see *Who can see and change a file*).
 
 ## Editing metadata
 
-Click any cell in the **Filename**, **Description**, **Keywords** or **Attribution** column to
-edit its value. Changes are saved automatically when you press Enter or click
-outside the cell.
+Click a file (a row or the pencil on a card) to open its details: every editable field uses the same editor as
+the record form (vocabularies, lookups, dates and checks included). **Save** writes the changes; an empty
+filename is rejected.
 
 Renaming a file only changes this label — the file's actual location on the
-server is always based on its internal id, never on the filename, so renaming
-never breaks a link, an embedded image, or a download URL. An empty filename
-is rejected.
+server is always based on its random identifier, never on the filename, so renaming
+never breaks a link, an embedded image, or a download URL.
 
 ## Replacing a file
 
-Click the **sync** icon (↺) in the Actions column to upload a new binary for an
+Use **Replace file** in the file's details (or the **sync** icon (↺) on a card) to upload a new binary for an
 existing file. The original description, keywords, attribution, and all record links are
 preserved. If the new file has a different extension, the old physical file is
 deleted.
@@ -184,10 +184,10 @@ e.g. /myapp/api/file/thumb/3f2b8c1e-5d4a-4b7e-9a10-6c2d8e4f1a77.webp
   A file that cannot be processed leaves a small `.fail` marker in the cache and is not
   retried (nor logged again) until the file changes.
 
-The gallery and this page show the `thumb` version; clicking an image opens the original.
+The gallery and the Files table show the `thumb` version; clicking an image opens the original.
 
 ::: tip Publishing images to a website
-Mark the files you want to publish **public** (one by one, or select several on the files page and use
+Mark the files you want to publish **public** (one by one, or select several in the Files table and use
 *Make public*), and give the preset your website uses *Who may be sent it: anyone, for files marked public*.
 Nothing else is reachable without a login.
 :::
@@ -217,7 +217,7 @@ per-record file operations:
 |---|---|
 | **Upload** | Upload a new file and attach it to this record |
 | **Link existing** | Pick a file already in the library and attach it without re-uploading |
-| **Edit** (pencil icon) | Open the file's details in a side panel, the same as on the Files page |
+| **Edit** (pencil icon) | Open the file's details in a side panel, the same as in the Files table |
 | **Unlink** (chain icon) | Remove the file from this record only — the file remains in the library |
 | **Delete** (trash icon) | Permanently delete the file from the whole application |
 | **Reorder** | Drag the grip handle to change the display order within this record |

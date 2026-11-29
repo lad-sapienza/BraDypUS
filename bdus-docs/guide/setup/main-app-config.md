@@ -81,10 +81,10 @@ Switching a preset on or off, or changing who may be sent it, keeps its cached v
 are the same); changing its size, fit, format, quality or watermark deletes them.
 
 Use *Cover* for a grid of identical tiles (a `200x200` square thumbnail), *Inside* when
-the image must not be cut. See [File management](../usage/files.md#derived-images) for how they are served.
+the image must not be cut. See [Files](../usage/files.md#derived-images) for how they are served.
 
 The preset `thumb` (200 × 200 *Inside*, WebP) always exists, even if you define nothing, and is always
-listed here: the file gallery, the files page (table and cards) and the record view use it for their
+listed here: the file gallery, the Files table (table and cards) and the record view use it for their
 thumbnails, so it **cannot be removed or switched off**. It follows the original by default; define it here
 to change its size, fit or who may be sent it (a public `thumb` is what a website embedding your
 thumbnails needs). Applications upgraded to this version keep what they had: their presets, `thumb`
@@ -114,7 +114,7 @@ The font is bundled (DejaVu Sans); custom fonts are not supported. Changing the 
 attribution regenerates the versions on the next request.
 
 ::: warning A watermark does not protect the original
-If the original file is public (and it is: see [File management](../usage/files.md#derived-images)),
+If the original file is public (and it is: see [Files](../usage/files.md#derived-images)),
 anyone can still download it without the text. Use the watermark to credit images, not to protect them.
 :::
 

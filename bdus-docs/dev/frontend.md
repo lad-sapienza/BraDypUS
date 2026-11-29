@@ -119,7 +119,7 @@ or shared link without any extra context.
 | `/:app/users` | `UsersView` |
 | `/:app/vocabularies` | `VocabulariesView` |
 | `/:app/templates` | `TemplatesView` |
-| `/:app/files` | `FilesView` |
+| `/:app/files` | redirects to `/:app/data?tb=bdus_files` (the files table of `DataView`) |
 | `/:app/import` | `ImportView` |
 | `/:app/backups` | `BackupView` |
 | `/:app/history` | `HistoryView` |
@@ -174,12 +174,16 @@ Key behaviours:
   `originalPath()` / `thumbPath()` from `utils/filePaths.js`, from the file's `uuid`, never from the
   integer id; asset
   trees already carry the app in the path and are **not** rewritten.
-- **Files page** (`views/FilesView.vue`, `components/files/`): built from the `fields` the server describes in
-  `GET /api/files` (system and custom fields), with a table and a cards view (`FilesCards.vue`), a details drawer
-  for every field (`FileDetailsDrawer.vue`), selection and bulk actions limited by the per-file `can_update` /
-  `can_delete`. The logic that needs no Vue (visible columns, what changed, card lines, the remembered view,
-  who a bulk action touches) lives in `utils/filesList.js` and is unit-tested (`tests/filesList.test.mjs`); file
-  addresses come from `utils/filePaths.js`, the delete-a-record question from `utils/deleteFiles.js`.
+- **Files** (the `bdus_files` table of `views/DataView.vue`, `components/files/`): a table like any other, with the
+  query bar (`QueryBar`, `useRecordQuery`) and the generic list (`useRecordList`: for this table the rows carry
+  `uuid`, `ext`, `public`, `is_image`, `links`, `can_update` / `can_delete`, and the response `file_fields`, the
+  description of the fields). `DataView` adds a thumbnail column, a table/cards switch (`FilesCards.vue`, remembered
+  per app by `utils/filesList.js`) and a checkbox column. What can be done with a file lives in
+  `composables/useFileActions.js` (details drawer `FileDetailsDrawer.vue`, preview with Previous/Next
+  `FilePreviewModal.vue`, replace, delete, bulk make public / delete) and always goes through `/api/file/…`, never
+  the generic record endpoints (a file is more than a row). The logic that needs no Vue (visible columns, what
+  changed, card lines, who a bulk action touches) is `utils/filesList.js`, unit-tested (`tests/filesList.test.mjs`);
+  file addresses come from `utils/filePaths.js`, the delete-a-record question from `utils/deleteFiles.js`.
 - **`apiUrl(path)`** — absolute, app-scoped URL for browser-native navigations
   (`window.open` CSV export, backup download) where no `fetch` (and no auth
   header) is involved.
@@ -248,16 +252,15 @@ Loads a single record via `GET /api/record/:tb/:id` and renders:
 
 New records use `:id = 'new'` and POST to `POST /api/record/:tb`.
 
-### `FilesView` — file management
+### Files — the files table of `DataView`
 
-Lists all files uploaded to the current application (`GET /api/files`, lazy
-paginated). Each row shows a thumbnail/icon preview, inline-editable description,
-keywords and attribution (auto-saved on blur), linked-record badges, and an orphan
-indicator. Actions: replace binary (`POST /api/file/{id}/replace`), delete
-permanently (`DELETE /api/file/{id}`). Clicking a thumbnail or filename opens
-an in-app preview Dialog (lightbox for images, iframe for documents). Thumbnails use the
-`thumb` derived version (`utils/thumbUrl.js`; types that cannot be derived, such as SVG, keep the
-original); the preview and downloads always use the original.
+`/:app/files` redirects to `/:app/data?tb=bdus_files`. The list is the generic one (`POST /api/records/bdus_files`),
+so it has the same query bar, filters, saved searches and export as any table; the **Linked records** field of the
+builder (virtual `links`, compiled by `JsonFilter` to `EXISTS` on `bdus_file_links`) gives orphans and "linked to
+table X". A row click opens the details drawer (`GET /api/files?ids=` reads the whole file, as the list carries only
+the shown columns), a thumbnail click the preview (`FilePreviewModal`, Previous/Next over the ids the same query
+returns with `ids_only`). Thumbnails use the `thumb` derived version (`utils/thumbUrl.js`; types that cannot be
+derived, such as SVG, keep the original); the preview and downloads always use the original.
 
 ### `MatrixView` — Harris matrix
 

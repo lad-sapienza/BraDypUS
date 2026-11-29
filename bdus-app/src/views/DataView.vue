@@ -39,6 +39,17 @@
             </ARadioGroup>
           </div>
 
+          <!-- Bulk actions: only when something is selected -->
+          <div v-if="isFiles && selected.length" class="files-bulk" data-test="bulk-bar">
+            <span class="bulk-count">{{ t('files_selected', { n: selected.length }) }}</span>
+            <AButton size="small" :disabled="!selectedUpdatable.length" @click="bulkPublic(true)">{{ t('files_bulk_public') }}</AButton>
+            <AButton size="small" :disabled="!selectedUpdatable.length" @click="bulkPublic(false)">{{ t('files_bulk_private') }}</AButton>
+            <AButton size="small" danger :disabled="!selectedDeletable.length" @click="confirmBulkDelete">
+              <template #icon><DeleteOutlined /></template>{{ t('files_bulk_delete', { n: selectedDeletable.length }) }}
+            </AButton>
+            <AButton size="small" type="text" @click="selected = []">{{ t('files_clear_selection') }}</AButton>
+          </div>
+
           <!-- ── Table ────────────────────────────────────────── -->
           <!--
             AntD's Table has no `scrollHeight="flex"`: `scroll.y` wants a concrete
@@ -53,6 +64,7 @@
               :loading="loading"
               :pagination="paginationConfig"
               :customRow="customRow"
+              :rowSelection="rowSelection"
               :locale="{ emptyText: t('no_record_found') }"
               :scroll="{ y: tableScrollY }"
               size="small"
@@ -69,10 +81,12 @@
               :fields="fileFields"
               :visible="prefs.visible"
               :loading="loading"
-              :selectable="false"
-              @open="openFile($event.id)"
-              @edit="openFile($event.id)"
+              :selected="selected"
+              @open="openDetails($event.id)"
+              @edit="openDetails($event.id)"
+              @toggle="toggleSelected"
               @replace="startReplace"
+              @delete="confirmDelete"
             />
             <div class="cards-pagination">
               <APagination
@@ -110,10 +124,10 @@
       :fields="fileFields"
       :app-name="route.params.app"
       :saving="detailsSaving"
-      @save="onDetailsSave"
+      @save="saveDetails"
       @replace="startReplace"
     />
-    <input v-if="isFiles" ref="replaceInput" type="file" style="display: none" @change="onReplaceFileSelected" />
+    <input v-if="isFiles" ref="replaceInput" type="file" style="display: none" @change="onReplaceSelected" />
 
   </AppLayout>
 </template>
@@ -124,19 +138,19 @@
 // QueryBar, the fetch useRecordList, the columns useColumnPrefs, and what the
 // results can be sent to (export, map, …) useResultActions / ResultActions.
 import { computed, reactive, ref, onMounted, watch } from 'vue'
-import { api } from '@/api'
 import FileDetailsDrawer from '@/components/files/FileDetailsDrawer.vue'
 import FilesCards from '@/components/files/FilesCards.vue'
 import { loadPrefs, savePrefs } from '@/utils/filesList'
 import { useRoute } from 'vue-router'
-import { AppstoreOutlined, ArrowLeftOutlined, PlusOutlined, TableOutlined } from '@ant-design/icons-vue'
-import { Table as ATable, Radio, Pagination as APagination } from 'ant-design-vue'
+import { AppstoreOutlined, ArrowLeftOutlined, DeleteOutlined, PlusOutlined, TableOutlined } from '@ant-design/icons-vue'
+import { Table as ATable, Radio, Pagination as APagination, Button as AButton } from 'ant-design-vue'
 import { useToast } from '@/composables/useNotify'
 import { useI18n } from '@/i18n'
 import { useTables } from '@/composables/useTables'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useSearchConfig } from '@/composables/useSearchConfig'
 import { useColumnPrefs } from '@/composables/useColumnPrefs'
+import { useFileActions } from '@/composables/useFileActions'
 import { useRecordList } from '@/composables/useRecordList'
 import { useRecordQuery } from '@/composables/useRecordQuery'
 import { useResultActions } from '@/composables/useResultActions'
@@ -254,77 +268,27 @@ function onCardsPage(p, size) {
   list.changeTable({ current: size !== perPage.value ? 1 : p, pageSize: size }, sorter)
 }
 
-const detailsOpen   = ref(false)
-const detailsFile   = ref(null)
-const detailsSaving = ref(false)
+// Details, replace, delete and bulk actions: the file endpoints, per file (see useFileActions)
+const fileActions = useFileActions({ records, reload: () => list.fetch() })
+const {
+  selected, selectedUpdatable, selectedDeletable, toggleSelected,
+  detailsOpen, detailsFile, detailsSaving, openDetails, saveDetails,
+  replaceInput, startReplace, onReplaceSelected,
+  confirmDelete, confirmBulkDelete, bulkPublic,
+} = fileActions
 
-// The generic list carries plain columns; the drawer needs the enriched file
-// (can_update, links, …) and the field descriptors, as the Files page gets them.
-async function openFile(id) {
-  try {
-    const res = await api.get(`/api/files?ids=${encodeURIComponent(id)}`)
-    if (res.status === 'error') {
-      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 4000 })
-      return
-    }
-    const file = res.files?.[0]
-    if (!file) return
-    detailsFile.value = file
-    detailsOpen.value = true
-  } catch (e) {
-    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
-  }
-}
-
-async function onDetailsSave({ file, changes }) {
-  detailsSaving.value = true
-  try {
-    const res = await api.patch(`/api/file/${file.id}`, changes)
-    if (res.status === 'error') {
-      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 4000 })
-      return
-    }
-    toast.add({ severity: 'success', summary: t('files_details'), detail: t('ok_file_updated'), life: 2500 })
-    detailsOpen.value = false
-    list.fetch()
-  } catch (e) {
-    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
-  } finally {
-    detailsSaving.value = false
-  }
-}
-
-// Replace the binary of the open file (same call as the Files page)
-const replaceInput = ref(null)
-const replacingFileId = ref(null)
-
-function startReplace(file) {
-  replacingFileId.value = file.id
-  replaceInput.value?.click()
-}
-
-async function onReplaceFileSelected(evt) {
-  const file = evt.target.files?.[0]
-  evt.target.value = ''
-  if (!file || !replacingFileId.value) return
-  try {
-    const res = await api.upload(`/api/file/${replacingFileId.value}/replace`, file, 'file')
-    if (res.status === 'error') {
-      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 5000 })
-      return
-    }
-    toast.add({ severity: 'success', summary: t('replace_file'), detail: t('ok_file_replaced'), life: 3000 })
-    detailsOpen.value = false
-    list.fetch()
-  } catch (e) {
-    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 5000 })
-  } finally {
-    replacingFileId.value = null
-  }
-}
+// Files: a checkbox column for the bulk actions (other tables have none)
+const rowSelection = computed(() => isFiles.value
+  ? { selectedRowKeys: selected.value, onChange: keys => { selected.value = keys }, columnWidth: 40 }
+  : undefined)
 
 const customRow = record => ({
-  onClick: () => (isFiles.value ? openFile(record.id) : actions.openRecord(record.id)),
+  onClick: e => {
+    if (!isFiles.value) return actions.openRecord(record.id)
+    // The checkbox column is for selecting, not for opening
+    if (e.target.closest?.('.ant-table-selection-column')) return
+    openDetails(record.id)
+  },
 })
 const onTableChange = (pagination, _filters, sorter) => list.changeTable(pagination, sorter)
 
@@ -380,6 +344,8 @@ const { wrap: tableWrap, scrollY: tableScrollY } = useFlexTableHeight(records)
 
 .records-table-wrap { flex: 1; min-height: 0; overflow: hidden; }
 .view-switch { margin-left: auto; }
+.files-bulk { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; flex-shrink: 0; }
+.bulk-count { font-size: 0.85rem; opacity: 0.75; }
 .files-cards-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .files-cards-wrap :deep(.files-cards) { flex: 1; min-height: 0; }
 .cards-pagination { display: flex; justify-content: center; padding: 0.5rem 0; }

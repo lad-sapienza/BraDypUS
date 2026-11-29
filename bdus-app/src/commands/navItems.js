@@ -30,7 +30,6 @@ export function buildNavGroups(app) {
       labelKey: 'nav_data',
       items: [
         { labelKey: 'data_mng',             icon: 'pi-database',    to: `${a}/data`,            minPrivilege: PRIVILEGE.READER, groupAction: 'read' },
-        { labelKey: 'files_mng',            icon: 'pi-images',      to: `${a}/files`,           minPrivilege: PRIVILEGE.READER, groupAction: 'read' },
         { labelKey: 'find_replace',         icon: 'pi-search-plus', to: `${a}/find-replace`,    minPrivilege: PRIVILEGE.ADMIN },
         { labelKey: 'vocabulary_mng',       icon: 'pi-book',        to: `${a}/vocabularies`,    minPrivilege: PRIVILEGE.READER, groupAction: 'read' },
         { labelKey: 'assemblage_analysis',  icon: 'pi-th-large',    to: `${a}/assemblages`,     minPrivilege: PRIVILEGE.READER, groupAction: 'read' },

@@ -100,8 +100,9 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    // The files page is the files table of the data view (#91); the old address still works
     path: '/:app/files',
-    component: () => import('@/views/FilesView.vue'),
+    redirect: to => ({ path: `/${to.params.app}/data`, query: { tb: 'bdus_files' } }),
     meta: { requiresAuth: true }
   },
   {

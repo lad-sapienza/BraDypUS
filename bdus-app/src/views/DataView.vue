@@ -82,7 +82,7 @@
               :visible="prefs.visible"
               :loading="loading"
               :selected="selected"
-              @open="openDetails($event.id)"
+              @open="openPreview"
               @edit="openDetails($event.id)"
               @toggle="toggleSelected"
               @replace="startReplace"
@@ -127,6 +127,15 @@
       @save="saveDetails"
       @replace="startReplace"
     />
+    <FilePreviewModal
+      v-if="isFiles"
+      v-model:open="previewOpen"
+      :file="previewFile"
+      :nav="previewNav"
+      :truncated="previewTruncated"
+      @prev="goToPreview(previewNav?.prev)"
+      @next="goToPreview(previewNav?.next)"
+    />
     <input v-if="isFiles" ref="replaceInput" type="file" style="display: none" @change="onReplaceSelected" />
 
   </AppLayout>
@@ -137,10 +146,15 @@
 // table's own: its columns, paging and rows. The search is useRecordQuery /
 // QueryBar, the fetch useRecordList, the columns useColumnPrefs, and what the
 // results can be sent to (export, map, …) useResultActions / ResultActions.
-import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { computed, h, reactive, ref, onMounted, watch } from 'vue'
 import FileDetailsDrawer from '@/components/files/FileDetailsDrawer.vue'
+import FilePreviewModal from '@/components/files/FilePreviewModal.vue'
 import FilesCards from '@/components/files/FilesCards.vue'
 import { loadPrefs, savePrefs } from '@/utils/filesList'
+import { fileIcon } from '@/components/files/fileIcon'
+import { thumbUrl } from '@/utils/thumbUrl'
+import { originalPath } from '@/utils/filePaths'
+import { apiUrl } from '@/api'
 import { useRoute } from 'vue-router'
 import { AppstoreOutlined, ArrowLeftOutlined, DeleteOutlined, PlusOutlined, TableOutlined } from '@ant-design/icons-vue'
 import { Table as ATable, Radio, Pagination as APagination, Button as AButton } from 'ant-design-vue'
@@ -223,8 +237,23 @@ onMounted(async () => {
 watch(() => route.query, syncRoute)
 
 // ── The table: columns, paging, rows ─────────────────────────────────────
+const originalUrl = f => { const p = originalPath(f); return p ? apiUrl(p) : '' }
+
+// Files: a thumbnail column first; a click on it opens the preview, not the details
+const previewColumn = {
+  title: '', key: '__preview', width: 64, align: 'center',
+  customRender: ({ record }) => h('span', {
+    style: 'cursor: zoom-in; display: inline-flex',
+    title: t('files_preview_hint'),
+    onClick: e => { e.stopPropagation(); openPreview(record) },
+  }, [
+    record.is_image
+      ? h('img', { src: thumbUrl(record, originalUrl(record)), alt: '', loading: 'lazy', style: 'width: 40px; height: 40px; object-fit: cover; border-radius: 4px' })
+      : h(fileIcon(record.ext), { style: 'font-size: 1.6rem' }),
+  ]),
+}
 const antdColumns = computed(() =>
-  displayColumns.value.map(col => ({
+  [...(isFiles.value ? [previewColumn] : []), ...displayColumns.value].map(col => col === previewColumn ? col : ({
     title: col.label,
     dataIndex: col.name,
     key: col.name,
@@ -269,10 +298,11 @@ function onCardsPage(p, size) {
 }
 
 // Details, replace, delete and bulk actions: the file endpoints, per file (see useFileActions)
-const fileActions = useFileActions({ records, reload: () => list.fetch() })
+const fileActions = useFileActions({ records, reload: () => list.fetch(), listRequest: () => list.request() })
 const {
   selected, selectedUpdatable, selectedDeletable, toggleSelected,
   detailsOpen, detailsFile, detailsSaving, openDetails, saveDetails,
+  previewOpen, previewFile, previewNav, previewTruncated, openPreview, goToPreview,
   replaceInput, startReplace, onReplaceSelected,
   confirmDelete, confirmBulkDelete, bulkPublic,
 } = fileActions

@@ -13,8 +13,9 @@ import { deletable, updatable } from '@/utils/filesList'
  * @param {object} deps
  * @param {import('vue').Ref<object[]>} deps.records  the rows of the list (carry can_update / can_delete)
  * @param {() => Promise<void>} deps.reload           refetch the list
+ * @param {() => ({ body: object }|null)} deps.listRequest  the last list request (for Previous/Next in the preview)
  */
-export function useFileActions({ records, reload }) {
+export function useFileActions({ records, reload, listRequest = () => null }) {
   const { t } = useI18n()
   const toast = useToast()
   const confirm = useConfirm()
@@ -67,6 +68,51 @@ export function useFileActions({ records, reload }) {
       detailsSaving.value = false
     }
   }
+
+  // ── Preview, with Previous/Next across every file the list matches ──────────
+  const previewOpen      = ref(false)
+  const previewFile      = ref(null)
+  const previewIds       = ref([])
+  const previewTruncated = ref(false)
+  let previewToken = 0
+
+  async function openPreview(file) {
+    previewFile.value = file
+    previewOpen.value = true
+    previewIds.value = []
+    previewTruncated.value = false
+    const body = listRequest()?.body
+    if (!body) return
+    const token = ++previewToken
+    try {
+      // The same query, columns and sort as the list, the whole result set (capped)
+      const res = await api.post('/api/records/bdus_files', { ...body, ids_only: 1 })
+      // Closed, or reopened on another file, while the request was in flight.
+      if (token !== previewToken || res.status !== 'success') return
+      previewIds.value = res.ids ?? []
+      previewTruncated.value = !!res.truncated
+    } catch {
+      // No list → no Previous/Next; the preview itself still works.
+    }
+  }
+
+  const previewNav = computed(() => {
+    if (!previewFile.value) return null
+    const ids = previewIds.value
+    const index = ids.indexOf(previewFile.value.id)
+    if (index < 0) return null
+    return { index, total: ids.length, prev: ids[index - 1] ?? null, next: ids[index + 1] ?? null }
+  })
+
+  async function goToPreview(id) {
+    if (id == null) return
+    try {
+      const res = await api.get(`/api/files?ids=${encodeURIComponent(id)}`)
+      if (res.files?.[0]) previewFile.value = res.files[0]
+    } catch { /* stays on the current file */ }
+  }
+
+  watch(previewOpen, open => { if (!open) previewToken++ })
 
   // ── Replace the binary ──────────────────────────────────────────────────────
   const replaceInput    = ref(null)   // the hidden <input type="file">, bound by the view
@@ -154,6 +200,7 @@ export function useFileActions({ records, reload }) {
   return {
     selected, selectedUpdatable, selectedDeletable, toggleSelected,
     detailsOpen, detailsFile, detailsSaving, openDetails, saveDetails,
+    previewOpen, previewFile, previewNav, previewTruncated, openPreview, goToPreview,
     replaceInput, startReplace, onReplaceSelected,
     confirmDelete, confirmBulkDelete, bulkPublic,
   }

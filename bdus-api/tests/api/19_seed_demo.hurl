@@ -3282,15 +3282,15 @@ jsonpath "$.status" == "success"
 
 
 # ── 19r. File allegati — immagini demo ────────────────────────────────
-# Riusa la stessa fixture della fase 34 (unico asset immagine disponibile
-# nel repo) su alcuni record di reperti/sepolture/siti, con descrizione
-# e keyword realistiche via PATCH /api/file/{id}. Prima di questa fase il
-# seed demo non allegava alcuna immagine.
+# Allega immagini vere (fixtures/demo/, CC0 dal Met Open Access: vedi CREDITS.md)
+# a record di reperti/sepolture/siti, con descrizione, keyword e attribuzione
+# via PATCH /api/file/{id}. Sono leggere (~40-110 KB) e decodificabili: miniature,
+# anteprima e versioni derivate si vedono funzionare nella demo.
 
 POST {{base_url}}/{{app_name}}/api/record/reperti/{{rep_id_1}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/fibula.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3300,7 +3300,7 @@ img_rep_1: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_rep_1}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "Fibula in bronzo, vista dall'alto", "keywords": "reperto, metallo, fibula", "attribution": "Foto: LAD Sapienza, CC BY 4.0" }
+{ "description": "Fibula in argento, vista dall'alto", "keywords": "reperto, metallo, fibula", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3308,7 +3308,7 @@ jsonpath "$.status" == "success"
 POST {{base_url}}/{{app_name}}/api/record/reperti/{{rep_id_2}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/sherd.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3318,7 +3318,7 @@ img_rep_2: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_rep_2}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "Frammento ceramico decorato", "keywords": "reperto, ceramica", "attribution": "Foto: LAD Sapienza, CC BY 4.0" }
+{ "description": "Frammento ceramico decorato", "keywords": "reperto, ceramica", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3326,7 +3326,7 @@ jsonpath "$.status" == "success"
 POST {{base_url}}/{{app_name}}/api/record/reperti/{{rep_id_3}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/denarius.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3336,7 +3336,7 @@ img_rep_3: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_rep_3}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "Moneta in argento, dritto e rovescio", "keywords": "reperto, numismatica", "attribution": "Foto: M. Rossi, CC BY-NC 4.0" }
+{ "description": "Denario in argento", "keywords": "reperto, numismatica", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3344,7 +3344,7 @@ jsonpath "$.status" == "success"
 POST {{base_url}}/{{app_name}}/api/record/sepolture/{{sep001_id}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/pompeii-casts.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3354,7 +3354,7 @@ img_sep_1: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_sep_1}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "SEP001 — inumazione in connessione anatomica parziale", "keywords": "sepoltura, scavo, foto di scavo" }
+{ "description": "SEP001 — calchi di corpi in connessione anatomica", "keywords": "sepoltura, scavo, foto di scavo", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3362,7 +3362,7 @@ jsonpath "$.status" == "success"
 POST {{base_url}}/{{app_name}}/api/record/sepolture/{{sep002_id}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/sphinx-excavation.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3372,7 +3372,7 @@ img_sep_2: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_sep_2}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "SEP002 — inumazione infantile", "keywords": "sepoltura, scavo, foto di scavo" }
+{ "description": "SEP002 — fase di scavo, foto storica", "keywords": "sepoltura, scavo, foto di scavo", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3380,7 +3380,7 @@ jsonpath "$.status" == "success"
 POST {{base_url}}/{{app_name}}/api/record/siti/{{sito_urbano}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/pompeii-view.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -3390,7 +3390,7 @@ img_sito_1: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_sito_1}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "Veduta generale dell'area di scavo", "keywords": "sito, panoramica" }
+{ "description": "Veduta generale dell'area di scavo", "keywords": "sito, panoramica", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -4995,7 +4995,7 @@ jsonpath "$.status" == "success"
 POST {{base_url}}/{{app_name}}/api/record/siti/{{sito_subacqueo}}/file
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
-file: file,fixtures/test_image.png;image/png
+file: file,fixtures/demo/temple-jupiter.jpg;image/jpeg
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -5005,7 +5005,7 @@ img_sito_3: jsonpath "$.file.id"
 PATCH {{base_url}}/{{app_name}}/api/file/{{img_sito_3}}
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "description": "Immersione di ricognizione sul relitto minore", "keywords": "sito, subacqueo, immersione" }
+{ "description": "Veduta del tempio nell'area monumentale", "keywords": "sito, monumento", "attribution": "Immagine: The Metropolitan Museum of Art, Open Access (CC0)" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"

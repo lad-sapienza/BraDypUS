@@ -145,7 +145,8 @@ GET {{base_url}}/{{app_name}}/api/tables
 Authorization: Bearer {{editor_jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.tables" count == 6
+# the six data tables plus the files table (#91)
+jsonpath "$.tables" count == 7
 
 
 GET {{base_url}}/{{app_name}}/api/records/us?per_page=1
@@ -248,12 +249,14 @@ GET {{base_url}}/{{app_name}}/api/tables
 Authorization: Bearer {{rev_jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.tables"               count == 2
-jsonpath "$.tables[0].name"       == "us"
-jsonpath "$.tables[1].name"       == "sepolture"
-jsonpath "$.tables[0].can.read"   == true
-jsonpath "$.tables[0].can.update" == false
-jsonpath "$.tables[1].can.create" == false
+# the files table comes first (#91): the reviewer reads the files of the records it can read
+jsonpath "$.tables"               count == 3
+jsonpath "$.tables[0].name"       == "bdus_files"
+jsonpath "$.tables[1].name"       == "us"
+jsonpath "$.tables[2].name"       == "sepolture"
+jsonpath "$.tables[1].can.read"   == true
+jsonpath "$.tables[1].can.update" == false
+jsonpath "$.tables[2].can.create" == false
 
 
 GET {{base_url}}/{{app_name}}/api/records/us?per_page=1

@@ -5,6 +5,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.32.0] - 2026-11-29
+
+### Changed
+
+- **The Files page is the Files table of the data view (#91).** Files are listed under *Data management → Files*
+  with the same query bar as every other table: live text search, the **Filters** builder with nested AND/OR
+  groups, expert SQL, saved searches and export. A new builder field **Linked records** finds orphans, files
+  linked to a table and files not linked to it (`{"links": {"_empty": true}}`, `_nempty`, `_eq`/`_in`,
+  `_neq`/`_nin` on `POST /api/records/bdus_files`; compiled to `EXISTS` on `bdus_file_links`, tested on SQLite,
+  PostgreSQL and MySQL). Table and cards views are both there (the choice is remembered), with a thumbnail
+  column, selection with *Make public* / *Delete*, the details drawer (click a row) and the preview with
+  Previous/Next over the files the current query matches. `/files` redirects to the table, which keeps its own **Files** entry in the sidebar
+  (outside *Data management*, and in the command palette). The rows of the files table carry `uuid`, `ext`,
+  `public`, `is_image`, `links` and the per-file `can_update` / `can_delete`, and the response `file_fields`
+  describes the fields; the generic record endpoints still refuse to create or delete a file
+  (`files_are_uploaded`, `files_are_deleted_as_files`).
+- **The demo seed uses real images.** Seven light CC0 photographs (Met Open Access, 460 KB, credited in
+  `tests/api/fixtures/demo/CREDITS.md`) replace a 1×1 PNG, with correct attributions, so thumbnails, preview and
+  derived images can be seen working.
+
+### Removed
+
+- **BREAKING for integrators: `GET /api/files` is only a lookup.** `orphans_only`, `public`, `sort_field`,
+  `sort_dir` and `ids_only` are gone; it keeps `search`, `page`, `per_page` and `ids` (the "attach an existing
+  file" picker, the details drawer and the preview use them). Use `POST /api/records/bdus_files` for lists,
+  filters, sorting, `ids_only` and export: orphans are `{"links": {"_empty": true}}`, public files
+  `{"public": {"_eq": 1}}`.
+- `FilesView.vue` and the translation keys only it used.
+
 ## [5.31.0] - 2026-11-28
 
 ### Fixed

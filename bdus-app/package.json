@@ -22,21 +22,21 @@
     "@ant-design/icons-vue": "^7.0.1",
     "@vue/devtools-api": "^8.2.1",
     "ant-design-vue": "^4.2.6",
-    "chart.js": "^4.6.1",
+    "chart.js": "^4.6.2",
     "cytoscape": "^3.35.0",
     "cytoscape-dagre": "^4.1.0",
     "maplibre-gl": "^6.19.0",
     "maplibre-gl-draw": "^1.6.9",
-    "marked": "^18.2.1",
+    "marked": "^18.3.0",
     "pinia": "^4.1.0",
-    "vue": "^3.5.45",
-    "vue-chartjs": "^5.3.4",
-    "vue-router": "^5.5.1"
+    "vue": "^3.5.46",
+    "vue-chartjs": "^5.3.7",
+    "vue-router": "^5.5.3"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
     "sortablejs": "^1.10.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "overrides": {
     "vue-router": {

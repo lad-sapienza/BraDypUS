@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Chronological Timeline row labels use the table's ID field.** Records were labelled with the first `preview`
   field; they now show `id_field` (the human primary key, e.g. `US012`), falling back to `id`.
+- **A thumbnail that cannot be produced no longer shows a broken-image glyph.** When the server answers 404 for
+  a thumbnail (an image it cannot decode), the Files cards and table, the record gallery, the file details and
+  the delete-files list try the original file and, if that cannot be shown either, a neutral picture icon.
 
 ## [5.32.0] - 2026-11-29
 

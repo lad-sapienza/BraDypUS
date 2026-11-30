@@ -8,7 +8,7 @@
   >
     <template v-if="file">
       <div class="drawer-media">
-        <img v-if="file.is_image" :src="thumbUrl(file, '')" :alt="file.filename" class="drawer-thumb" />
+        <img v-if="file.is_image" :src="thumbSrc(file, '')" :alt="file.filename" class="drawer-thumb" @error="onThumbError($event, file)" />
         <component v-else :is="fileIcon(file.ext)" class="drawer-icon" />
       </div>
       <div v-if="file.can_update" class="drawer-replace">
@@ -56,7 +56,7 @@ import { RouterLink } from 'vue-router'
 import { Drawer as ADrawer, Button as AButton, Alert as AAlert } from 'ant-design-vue'
 import FieldEditor from '@/components/record/FieldEditor.vue'
 import { useI18n } from '@/i18n'
-import { thumbUrl } from '@/utils/thumbUrl'
+import { thumbSrc, onThumbError } from '@/utils/thumbUrl'
 import { changedFields, editableNames, snapshotOf, stripExt } from '@/utils/filesList'
 import { SyncOutlined } from '@ant-design/icons-vue'
 import { fileIcon } from './fileIcon'

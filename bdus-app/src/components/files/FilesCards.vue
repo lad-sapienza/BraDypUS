@@ -14,7 +14,7 @@
       </label>
 
       <button type="button" class="card-media" :title="t('files_preview_hint')" @click="$emit('open', f)">
-        <img v-if="f.is_image" :src="thumbUrl(f, fileUrl(f))" :alt="f.filename" loading="lazy" class="card-thumb" />
+        <img v-if="f.is_image" :src="thumbSrc(f, fileUrl(f))" :alt="f.filename" loading="lazy" class="card-thumb" @error="onThumbError($event, f)" />
         <component v-else :is="fileIcon(f.ext)" class="card-icon" />
       </button>
 
@@ -50,7 +50,7 @@ import { Checkbox as ACheckbox } from 'ant-design-vue'
 import { DeleteOutlined, EditOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import { apiUrl } from '@/api'
 import { useI18n } from '@/i18n'
-import { thumbUrl } from '@/utils/thumbUrl'
+import { thumbSrc, onThumbError } from '@/utils/thumbUrl'
 import { originalPath } from '@/utils/filePaths'
 import { cardLines } from '@/utils/filesList'
 import { fileIcon } from './fileIcon'

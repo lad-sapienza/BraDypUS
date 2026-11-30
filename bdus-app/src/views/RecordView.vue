@@ -313,7 +313,7 @@
         </div>
         <ul class="delete-files-list">
           <li v-for="f in pluginDeleteDialog.files" :key="f.id">
-            <img v-if="f.is_image" :src="thumbUrl(f, '')" class="delete-files-thumb" alt="" />
+            <img v-if="f.is_image" :src="thumbSrc(f, '')" class="delete-files-thumb" alt="" @error="onThumbError($event, f)" />
             <span class="delete-files-name" :title="`${f.filename}.${f.ext}`">{{ f.filename }}.{{ f.ext }}</span>
             <ARadio.Group v-model:value="pluginDeleteDialog.choices[f.id]" size="small" button-style="solid">
               <ARadio.Button value="keep">{{ t('file_keep') }}</ARadio.Button>
@@ -362,7 +362,7 @@ import {
   Radio as ARadio
 } from 'ant-design-vue'
 import { api }        from '@/api'
-import { thumbUrl }   from '@/utils/thumbUrl'
+import { thumbSrc, onThumbError } from '@/utils/thumbUrl'
 import { choicesFor, setAll as setAllChoices, filesParam, summary as filesSummary } from '@/utils/deleteFiles'
 import { useI18n }    from '@/i18n'
 import { appStorage } from '@/utils/storage'

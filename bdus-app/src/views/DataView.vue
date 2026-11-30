@@ -152,7 +152,7 @@ import FilePreviewModal from '@/components/files/FilePreviewModal.vue'
 import FilesCards from '@/components/files/FilesCards.vue'
 import { loadPrefs, savePrefs } from '@/utils/filesList'
 import { fileIcon } from '@/components/files/fileIcon'
-import { thumbUrl } from '@/utils/thumbUrl'
+import { thumbSrc, onThumbError } from '@/utils/thumbUrl'
 import { originalPath } from '@/utils/filePaths'
 import { apiUrl } from '@/api'
 import { useRoute } from 'vue-router'
@@ -248,7 +248,7 @@ const previewColumn = {
     onClick: e => { e.stopPropagation(); openPreview(record) },
   }, [
     record.is_image
-      ? h('img', { src: thumbUrl(record, originalUrl(record)), alt: '', loading: 'lazy', style: 'width: 40px; height: 40px; object-fit: cover; border-radius: 4px' })
+      ? h('img', { src: thumbSrc(record, originalUrl(record)), alt: '', onError: ev => onThumbError(ev, record), loading: 'lazy', style: 'width: 40px; height: 40px; object-fit: cover; border-radius: 4px' })
       : h(fileIcon(record.ext), { style: 'font-size: 1.6rem' }),
   ]),
 }

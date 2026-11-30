@@ -20,7 +20,9 @@
           <!-- thumbnail for images, icon for docs -->
           <AImage
             v-if="f.is_image"
-            :src="thumbUrl(f, fileUrl(f))"
+            :src="thumbSrc(f, fileUrl(f))"
+            :fallback="IMAGE_PLACEHOLDER"
+            @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
             :preview="{ src: fileUrl(f) }"
             :width="60"
@@ -135,7 +137,7 @@
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'thumb'">
-              <img v-if="record.is_image" :src="thumbUrl(record, fileUrl(record))" class="picker-thumb" />
+              <img v-if="record.is_image" :src="thumbSrc(record, fileUrl(record))" class="picker-thumb" @error="onThumbError($event, record)" />
               <component v-else :is="fileIcon(record.ext)" class="picker-icon" />
             </template>
             <template v-else-if="column.key === 'filename'">
@@ -160,7 +162,9 @@
       <div class="images-grid">
         <div v-for="f in images" :key="f.id" class="img-thumb">
           <AImage
-            :src="thumbUrl(f, fileUrl(f))"
+            :src="thumbSrc(f, fileUrl(f))"
+            :fallback="IMAGE_PLACEHOLDER"
+            @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
             :title="[f.description, f.attribution].filter(Boolean).join(' — ')"
             :preview="{ src: fileUrl(f) }"
@@ -216,7 +220,8 @@ const { t }   = useI18n()
 const toast   = useToast()
 const confirm = useConfirm()
 
-import { thumbUrl } from '@/utils/thumbUrl'
+import { thumbSrc, onThumbError, IMAGE_PLACEHOLDER } from '@/utils/thumbUrl'
+import { markThumbFailed } from '@/utils/thumbFallback'
 import { originalPath } from '@/utils/filePaths'
 import { useRoute } from 'vue-router'
 import FileDetailsDrawer from '@/components/files/FileDetailsDrawer.vue'

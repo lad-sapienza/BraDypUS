@@ -24,7 +24,7 @@ use SQL\QueryFromRequest;
  *
  * Every block is evaluated with the VIEWER's permissions: the data go through
  * QueryFromRequest, which applies the group row rules, and a block on a table the viewer cannot
- * read is dropped. See bdus-docs/dev/dashboard-plan.md.
+ * read is dropped. Design notes: bdus-docs/guide/usage/dashboard.md and dev/database.md.
  */
 final class Blocks
 {

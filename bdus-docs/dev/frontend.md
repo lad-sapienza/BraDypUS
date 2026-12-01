@@ -247,7 +247,7 @@ dashboard* (hide, personal order → `PUT /api/dashboard/mine`) and, for adminis
 edit, delete, order → `/api/dashboard/blocks`, `/api/dashboard/order`); `BlockEditor.vue` is the add/edit modal.
 The generated default blocks have string ids (`default:*`), no data and cannot be moved or hidden until an
 administrator edits the project (`POST /api/dashboard/materialise`). `utils/dashboard.js` holds the module
-table for `link` blocks and the saved-search → Data view route. Design notes: [dashboard plan](./dashboard-plan).
+table for `link` blocks and the saved-search → Data view route.
 
 ### `RecordView` — record detail
 

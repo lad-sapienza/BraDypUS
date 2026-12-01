@@ -54,6 +54,6 @@ gets a **Slow** badge in edit mode: prefer saved queries on indexed fields and a
 filters in counters.
 
 ::: tip For developers
-`GET /api/dashboard` and the other `/api/dashboard` endpoints; design and storage in the
-[dashboard plan](/dev/dashboard-plan) and [database](/dev/database).
+`GET /api/dashboard` and the other `/api/dashboard` endpoints; storage in
+[database](/dev/database).
 :::

@@ -588,6 +588,7 @@ class Config extends \Bdus\Controller
         throw new \Exception('Both field name and field type are required');
       }
       if ($this->rejectSourceConflict($post)) return;
+      if ($this->rejectAutoField($tb, $post)) return;
 
       // A system field of the files table keeps its name, type and database type (labels,
       // hints and checks may change): the code relies on them.
@@ -624,6 +625,81 @@ class Config extends \Bdus\Controller
     return true;
   }
 
+  /**
+   * A field with `auto` (a system field, see Config\AutoFields) is always read-only; its kind must
+   * be known, fit the database type and be held by no other field of the table. True when refused.
+   * (`$post` is updated in place: the read-only flag is the server's call, not the form's.)
+   */
+  private function rejectAutoField(?string $tb, array &$post): bool
+  {
+    if (empty($post['auto'])) {
+      return false;
+    }
+    $err = \Config\AutoFields::validate($this->cfg, (string) $tb, $post);
+    if ($err !== null) {
+      $this->returnJson(['status' => 'error', 'code' => $err]);
+      return true;
+    }
+    $post['readonly'] = true;
+    return false;
+  }
+
+  /**
+   * POST /api/config/table/{tb}/system-fields
+   * Adds the standard system fields (created_at, updated_at, updated_by) the table does not have
+   * yet, and marks the table's `creator` column as the `creator` system field. Idempotent: what is
+   * there is left as it is. Answers with the names of the fields it added.
+   */
+  public function addSystemFields(): void
+  {
+    if (!$this->requireSuperAdmin()) return;
+    $tb = $this->get['tb'] ?? null;
+    try {
+      if (!$tb || !in_array($tb, $this->cfg->get('tables.*.name') ?: [], true)) {
+        $this->returnJson(['status' => 'error', 'code' => 'unknown_table']);
+        return;
+      }
+      if ($this->rejectIfView($tb)) return;
+      if ($this->isFilesTable($tb) || str_starts_with($tb, 'bdus_') || $this->cfg->get("tables.{$tb}.is_plugin")) {
+        $this->returnJson(['status' => 'error', 'code' => 'system_fields_not_available']);
+        return;
+      }
+
+      $have    = \Config\AutoFields::forTable($this->cfg, $tb);
+      $present = array_map('strval', $this->cfg->get("tables.{$tb}.fields.*.name") ?: []);
+      $alter   = new Alter($this->db);
+      $added   = [];
+
+      foreach (\Config\AutoFields::STANDARD as $name => [$kind, $label, $dbType]) {
+        if (isset($have[$kind])) {
+          continue;
+        }
+        if (in_array($name, $present, true)) {
+          // A column of that name is already configured: it is not touched, say so
+          $this->returnJson(['status' => 'error', 'code' => 'fld_already_available', 'detail' => $name]);
+          return;
+        }
+        $fld = ['name' => $name, 'label' => $label, 'type' => 'text', 'db_type' => $dbType, 'readonly' => true, 'auto' => $kind];
+        $this->cfg->setFld($tb, $name, $fld);
+        $alter->addFld($tb, $name, $dbType);
+        $added[] = $name;
+      }
+
+      // The creator column is already there on every table: just mark it
+      if (!isset($have['creator']) && $this->cfg->get("tables.{$tb}.fields.creator")) {
+        $creator = $this->cfg->get("tables.{$tb}.fields.creator");
+        $creator['auto']     = 'creator';
+        $creator['readonly'] = true;
+        $this->cfg->setFld($tb, 'creator', $creator);
+      }
+
+      $this->returnJson(['status' => 'success', 'code' => 'ok_cfg_data_updated', 'added' => $added]);
+    } catch (\Throwable $e) {
+      $this->log->error($e);
+      $this->returnJson(['status' => 'error', 'code' => 'error_cfg_data_updated']);
+    }
+  }
+
   public function add_new_fld()
   {
     if (!$this->requireSuperAdmin()) return;
@@ -645,6 +721,7 @@ class Config extends \Bdus\Controller
         return;
       }
       if ($this->rejectSourceConflict($post)) return;
+      if ($this->rejectAutoField($tb, $post)) return;
       $available_flds = array_values($this->cfg->get("tables.$tb.fields.*.name"));
       if (in_array($fld, $available_flds)) {
         $this->returnJson(['status' => 'error', 'code' => 'fld_already_available']);

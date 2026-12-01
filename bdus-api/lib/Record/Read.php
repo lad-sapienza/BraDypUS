@@ -751,6 +751,54 @@ EOD;
         }
     }
 
+    /**
+     * System fields that hold a user (`auto`: `creator`, `updated_by`): the record carries who it
+     * is next to the stored id. `val_label` is the user's name (what lists and forms show) and
+     * `val_user` the user as `{ id, name }`, with the `email` for administrators only. A user that
+     * no longer exists gets nothing. The stored `val` never changes.
+     */
+    private function addAutoUserLabels(string $tb, array &$core): void
+    {
+        foreach (\Config\AutoFields::forTable($this->cfg, $tb) as $kind => $name) {
+            if (!in_array($kind, ['creator', 'updated_by'], true) || !isset($core[$name])) {
+                continue;
+            }
+            $val = $core[$name]['val'] ?? null;
+            if ($val === null || $val === '' || !is_numeric($val)) {
+                continue;
+            }
+            $user = $this->userForLabel((int) $val);
+            if ($user === null) {
+                continue;
+            }
+            $core[$name]['val_label'] = $user['name'];
+            $core[$name]['val_user']  = $user;
+        }
+    }
+
+    /** @return array{id:int,name:string,email?:string}|null */
+    private function userForLabel(int $id): ?array
+    {
+        if (!array_key_exists($id, $this->cache['users'] ?? [])) {
+            $row = null;
+            try {
+                $rows = $this->db->query('SELECT id, name, email FROM bdus_users WHERE id = ?', [$id], 'read');
+                $row  = $rows[0] ?? null;
+            } catch (\Throwable) {
+                // no users table (tests, fresh install): no label
+            }
+            $user = null;
+            if ($row) {
+                $user = ['id' => (int) $row['id'], 'name' => (string) $row['name']];
+                if (\Auth\Authorization::can('admin')) {
+                    $user['email'] = (string) $row['email'];
+                }
+            }
+            $this->cache['users'][$id] = $user;
+        }
+        return $this->cache['users'][$id];
+    }
+
     /** value => label of the labelled entries of a vocabulary (empty when none, or before M057). */
     private function vocabularyLabels(string $set): array
     {
@@ -837,6 +885,7 @@ EOD;
                 }
             }
             $this->addVocabularyLabels($tb, $ret);
+            $this->addAutoUserLabels($tb, $ret);
             $return_arr[(int)$res['id']] = $ret;
         }
 

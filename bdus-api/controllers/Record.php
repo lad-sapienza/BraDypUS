@@ -896,6 +896,14 @@ class Record extends \Bdus\Controller
         }
       }
 
+      // The copy is a new record: its system fields (`auto`) are written now, not copied.
+      if (!$isPluginTb) {
+        $source = array_replace($source, array_intersect_key(
+          \Config\AutoFields::stamp($this->cfg, $tb, true),
+          $source
+        ));
+      }
+
       $fields       = array_keys($source);
       $placeholders = implode(', ', array_fill(0, count($fields), '?'));
       $quotedFields = implode(', ', $fields);

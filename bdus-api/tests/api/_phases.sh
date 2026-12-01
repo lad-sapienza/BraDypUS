@@ -538,6 +538,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "72"; then
+    header "Phase 72 — System fields (created_at, updated_at, updated_by)"
+    run_phase "System fields" "72_system_fields.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   if should_run "70"; then
     header "Phase 70 — projects/ is not served as files (except files/ and geodata/)"
     run_phase "Static access" "70_static_access.hurl" \

@@ -62,6 +62,7 @@ class Save
           $editor->setCore($core);
         }
 
+        $pluginTouched = false;
         foreach ($plgs as $plgTb => $rows) {
           foreach ($rows as $row) {
             $rowId  = !empty($row['id']) ? (int)$row['id'] : null;
@@ -70,14 +71,31 @@ class Save
             $fields = $row['fields'] ?? [];
 
             if ($delete && $rowId) {
+              $pluginTouched = true;
               $editor->setPluginRow($plgTb, $rowId, []);
             } elseif ($isNew && !empty($fields)) {
+              $pluginTouched = true;
               $fields = $this->maybeCalibrateRadiocarbon($plgTb, $fields);
               $editor->setPluginRow($plgTb, null, $fields);
             } elseif ($rowId && !empty($fields)) {
+              $pluginTouched = true;
               $fields = $this->maybeCalibrateRadiocarbon($plgTb, $fields);
               $editor->setPluginRow($plgTb, $rowId, $fields);
             }
+          }
+        }
+
+        // System fields (`auto`): when the save changes anything — a field of the record or a
+        // row of its plugins — the server stamps the update time and user.
+        $coreModel = $editor->getModel()['core'] ?? [];
+        $changed   = $pluginTouched;
+        foreach ($coreModel as $c) {
+          if (is_array($c) && array_key_exists('_val', $c)) { $changed = true; break; }
+        }
+        if ($changed) {
+          $stamp = array_intersect_key(\Config\AutoFields::stamp($this->cfg, $tb, false), $coreModel);
+          if ($stamp) {
+            $editor->setCore($stamp);
           }
         }
 
@@ -111,6 +129,11 @@ class Save
 
         $coreModel = [];
         foreach ($core as $fld => $val) {
+          $coreModel[$fld] = ['name' => $fld, '_val' => $val];
+        }
+
+        // System fields (`auto`): the server's own values; whatever the client sent was dropped.
+        foreach (\Config\AutoFields::stamp($this->cfg, $tb, true) as $fld => $val) {
           $coreModel[$fld] = ['name' => $fld, '_val' => $val];
         }
 
@@ -294,6 +317,11 @@ class Save
       if ($isFile) {
         unset($core['uuid'], $core['ext']);
       }
+    }
+
+    // System fields (`auto`) are the server's, on create as on update: a client value is dropped.
+    if (is_array($core)) {
+      $core = \Config\AutoFields::strip($this->cfg, $tb, $core);
     }
 
     // Group rules may pin the value of some fields (`enforce`, #51): refuse a value

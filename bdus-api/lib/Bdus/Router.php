@@ -230,6 +230,7 @@ class Router
         'Bdus\\Controllers\\Config::getFldStructure'               => 'super_admin',
         'Bdus\\Controllers\\Config::getFldList'                    => 'super_admin',
         'Bdus\\Controllers\\Config::add_new_fld'                   => 'super_admin',
+        'Bdus\\Controllers\\Config::addSystemFields'               => 'super_admin',
         'Bdus\\Controllers\\Config::save_fld_properties'           => 'super_admin',
         'Bdus\\Controllers\\Config::delete_column'                 => 'super_admin',
         'Bdus\\Controllers\\Config::rename_column'                 => 'super_admin',
@@ -599,6 +600,7 @@ class Router
             $r->addRoute('GET',    '/api/config/field-structure', ['Bdus\\Controllers\\Config', 'getFldStructure']);
             $r->addRoute('GET',    '/api/config/table/{tb}/fields',              ['Bdus\\Controllers\\Config', 'getFldList']);
             $r->addRoute('POST',   '/api/config/table/{tb}/field',               ['Bdus\\Controllers\\Config', 'add_new_fld']);
+            $r->addRoute('POST',   '/api/config/table/{tb}/system-fields',       ['Bdus\\Controllers\\Config', 'addSystemFields']);
             $r->addRoute('POST',   '/api/config/table/{tb}/fields/sort',         ['Bdus\\Controllers\\Config', 'sortFields']);
             $r->addRoute('PUT',    '/api/config/table/{tb}/field/{fld}',         ['Bdus\\Controllers\\Config', 'save_fld_properties']);
             $r->addRoute('DELETE', '/api/config/table/{tb}/field/{fld}',         ['Bdus\\Controllers\\Config', 'delete_column']);

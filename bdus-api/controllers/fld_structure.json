@@ -71,6 +71,12 @@
         "help": "If enabled the field is hidden from users. Its value is sent to the server (like `readonly`) but it is not editable.",
         "required": false
     },
+    "auto": {
+        "type": "select",
+        "values": ["created_at", "updated_at", "updated_by", "creator"],
+        "help": "System field: its value is written by the server, always read-only, whatever the client sends. `created_at`: date and time of creation; `updated_at`: date and time of the last save; `updated_by`: user of the last save; `creator`: author of the record. At most one field per kind and table.",
+        "required": false
+    },
     "def_value": {
         "type": "input",
         "help": "Default value pre-filled on new record creation. The user can change it unless `readonly` or `hide` are also enabled. Variables: %today% (current date), %current_user% (current user id).",

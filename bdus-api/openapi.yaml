@@ -3548,6 +3548,37 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/config/table/{tb}/system-fields:
+    post:
+      operationId: postConfigTableSystemFieldsByTb
+      tags: [config]
+      summary: Add the system fields to a table
+      description: |
+        Adds the standard system fields the table does not have yet — `created_at`, `updated_at`
+        (`TIMESTAMP`) and `updated_by` (`INTEGER`) — and marks the table's `creator` column as the
+        `creator` system field (see `auto` in `FieldConfig`). Idempotent: what is already there is left
+        as it is. `added` lists the fields created. Errors: `unknown_table`, `fld_already_available`
+        (a column of one of those names exists without being a system field),
+        `system_fields_not_available` (plugin, system and files tables).
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CodedResult'
+                  - type: object
+                    properties:
+                      added:
+                        type: array
+                        items:
+                          type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/config/table/{tb}/field/{fld}:
     put:
       operationId: putConfigTableFieldByTbAndFld
@@ -8580,6 +8611,17 @@ components:
         db_type:
           type: string
           enum: [TEXT, INTEGER, REAL]
+        auto:
+          type: string
+          enum: [created_at, updated_at, updated_by, creator]
+          description: >
+            System field: the server writes its value on every save and ignores what a client sends
+            (the field is always read-only). `created_at`: date and time of creation; `updated_at`:
+            of the last save; `updated_by`: user of the last save; `creator`: author. At most one
+            field per kind and table; `created_at`/`updated_at` need `db_type` `TIMESTAMP` or `DATE`,
+            the others `INTEGER`. Errors: `invalid_auto_field`, `auto_field_db_type`,
+            `auto_field_duplicate`. A record carries, for `creator` and `updated_by`, `val_label` (the
+            user's name) and `val_user` (`{ id, name }`, plus `email` for administrators).
         readonly:
           oneOf:
             - type: boolean

@@ -86,6 +86,8 @@ class Manage
         'bdus_cfg_indexes',
         // text templates offered to MCP clients (no FK deps)
         'bdus_mcp_prompts',
+        // blocks of the home page (no FK deps: owner_id points at a user or a group by scope)
+        'bdus_dashboard_blocks',
     ];
 
     /**

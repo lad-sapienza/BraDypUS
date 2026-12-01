@@ -142,6 +142,8 @@ tags:
     description: Chronological timeline and density distribution views
   - name: mcp
     description: Model Context Protocol endpoint for AI clients (JSON-RPC, not the status/code envelope)
+  - name: dashboard
+    description: Blocks of the home page, per project, per group and per user
 
 # ──────────────────────────────────────────────────────────────────────────────
 paths:
@@ -6962,6 +6964,262 @@ paths:
         '429':
           description: Rate limit exceeded (`Retry-After` header)
 
+  /api/dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: The dashboard of the current user (no data)
+      description: |
+        Project blocks, then the blocks of every group the user belongs to, then their own, minus what
+        they hid, in their own order. Blocks on tables the user cannot read, and links they could not
+        use, are left out. `defaults: true` means nobody has edited the dashboard yet and the blocks
+        are generated (ids are strings `default:*`; they have no data endpoint). Each block carries
+        `editable` for this user. The data of a block comes from its own endpoint, so blocks load
+        and fail independently.
+      responses:
+        '200':
+          description: The composed dashboard
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      defaults: { type: boolean }
+                      blocks:
+                        type: array
+                        items: { $ref: '#/components/schemas/DashboardBlock' }
+                      hidden: { type: array, items: { type: integer } }
+                      order:  { type: array, items: { type: integer } }
+                      limits:
+                        type: object
+                        properties:
+                          per_scope: { type: integer }
+                          shown: { type: integer }
+                          slow_ms: { type: integer }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dashboard/blocks:
+    get:
+      operationId: getDashboardBlocks
+      tags: [dashboard]
+      summary: The blocks of one scope, for the editor
+      description: Hidden blocks included. `project` and `group` need an administrator. For an unedited project the generated defaults are returned.
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [project, group, user], default: user } }
+        - { name: owner_id, in: query, description: Group id, for `scope=group`, schema: { type: integer } }
+      responses:
+        '200':
+          description: Blocks, or an error code
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/Success'
+                      - type: object
+                        properties:
+                          blocks:
+                            type: array
+                            items: { $ref: '#/components/schemas/DashboardBlock' }
+                  - $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: postDashboardBlocks
+      tags: [dashboard]
+      summary: Create a dashboard block
+      description: |
+        Administrators create `project` and `group` blocks (the first project block turns the
+        generated defaults into rows); anyone who may enter creates their own (`scope=user`). Errors
+        (HTTP 200, `code`): `invalid_block_scope`, `invalid_block_type`, `invalid_block_config`
+        (`detail` names the field), `query_not_found`, `query_access_denied`, `chart_not_found`,
+        `chart_access_denied`, `dashboard_text_too_long`, `dashboard_limit_reached` (20 per scope),
+        `group_not_found`, `not_enough_privilege`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope, type, config]
+              properties:
+                scope: { type: string, enum: [project, group, user] }
+                owner_id: { type: integer, description: Group id, for `scope=group` }
+                type: { $ref: '#/components/schemas/DashboardBlockType' }
+                config: { type: object, additionalProperties: true }
+                lock_mode: { type: string, enum: [locked, hideable], description: Project and group blocks only; default `hideable` }
+      responses:
+        '200':
+          description: The stored block, or an error code
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/CodedSuccess'
+                      - type: object
+                        properties:
+                          block: { $ref: '#/components/schemas/DashboardBlock' }
+                  - $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dashboard/blocks/{id}:
+    put:
+      operationId: putDashboardBlockById
+      tags: [dashboard]
+      summary: Replace the configuration of a block
+      description: The type and the scope of a block never change. `block_not_found` when it does not exist; same refusals as the creation.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [config]
+              properties:
+                config: { type: object, additionalProperties: true }
+                lock_mode: { type: string, enum: [locked, hideable] }
+      responses:
+        '200':
+          description: The stored block, or an error code
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/CodedSuccess'
+                      - type: object
+                        properties:
+                          block: { $ref: '#/components/schemas/DashboardBlock' }
+                  - $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: deleteDashboardBlockById
+      tags: [dashboard]
+      summary: Delete a block
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Deleted (`ok_erase`), `block_not_found` or `not_enough_privilege`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dashboard/blocks/{id}/data:
+    get:
+      operationId: getDashboardBlockData
+      tags: [dashboard]
+      summary: Evaluate one block with the permissions of the caller
+      description: |
+        Never an error for a block that cannot be shown: `available: false` with a `reason`
+        (`object_not_available` when the saved query or chart was deleted or the table is not
+        readable, `block_not_found`, `block_error`). Shape by block type: `query_count` →
+        `count`, `level` (`ok|warn|danger`); `query_list` → `columns`, `rows`, `total`; `chart` →
+        `definition` (draw it with `POST /api/chart/data`); `recent_activity` → `rows`.
+        The duration of the last evaluation is stored (`last_ms`) and drives the `slow` flag.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Block data
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    additionalProperties: true
+                    properties:
+                      available: { type: boolean }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dashboard/materialise:
+    post:
+      operationId: postDashboardMaterialise
+      tags: [dashboard]
+      summary: Turn the generated default dashboard into editable blocks (admin)
+      description: Does nothing when the project already has blocks.
+      responses:
+        '200':
+          description: Done (`ok_save`) or `not_enough_privilege`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dashboard/order:
+    put:
+      operationId: putDashboardOrder
+      tags: [dashboard]
+      summary: Set the order of the blocks of one scope
+      description: The listed ids come first, in that order; ids of other scopes are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope, ids]
+              properties:
+                scope: { type: string, enum: [project, group, user] }
+                owner_id: { type: integer }
+                ids: { type: array, items: { type: integer } }
+      responses:
+        '200':
+          description: Order saved (`ok_save`), `parameter_missing` or `not_enough_privilege`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/dashboard/mine:
+    put:
+      operationId: putDashboardMine
+      tags: [dashboard]
+      summary: The caller's own choices about their dashboard
+      description: |
+        `hidden` lists blocks of the project and the groups the user does not want to see, `order`
+        the preferred order of the blocks that are not `locked`. Locked blocks can be neither hidden
+        nor moved; unknown ids are ignored. The stored lists are returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hidden: { type: array, items: { type: integer } }
+                order:  { type: array, items: { type: integer } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CodedSuccess'
+                  - type: object
+                    properties:
+                      hidden: { type: array, items: { type: integer } }
+                      order:  { type: array, items: { type: integer } }
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/mcp-prompts:
     get:
       operationId: getMcpPrompts
@@ -8047,6 +8305,33 @@ components:
         differences:
           type: array
           items: {type: object}
+
+    DashboardBlockType:
+      type: string
+      enum: [query_list, query_count, chart, recent_activity, text, link]
+
+    DashboardBlock:
+      type: object
+      properties:
+        id:
+          description: Integer, or a string `default:*` for a generated default block
+          oneOf: [{ type: integer }, { type: string }]
+        scope: { type: string, enum: [project, group, user] }
+        owner_id: { type: [integer, 'null'] }
+        type: { $ref: '#/components/schemas/DashboardBlockType' }
+        config:
+          type: object
+          additionalProperties: true
+          description: |
+            `query_list`: `query_id`, `limit` (≤ 20), `columns`; `query_count`: `query_id`,
+            `thresholds` {`warn_above`, `danger_above`}; `chart`: `chart_id`; `recent_activity`:
+            `scope` (`mine|all`), `limit`, `tables`; `text`: `markdown`; `link`: `module` or
+            `new_record_tb`. Every type accepts an optional `title`.
+        position: { type: integer }
+        lock_mode: { type: [string, 'null'], enum: [locked, hideable, null] }
+        last_ms: { type: [integer, 'null'] }
+        slow: { type: boolean }
+        editable: { type: boolean }
 
     CodedResult:
       oneOf:

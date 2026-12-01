@@ -56,6 +56,7 @@ class FrontpageEditor extends \Bdus\Controller
 
 		try {
 			\Config\AppSettings::saveWelcome($this->db, $content);
+			\Dashboard\Blocks::syncWelcome($this->db, $content);
 			$this->returnJson(['status' => 'success', 'code' => 'ok_save']);
 		} catch (\Throwable $e) {
 			$this->returnJson(['status' => 'error', 'code' => 'db_error', 'detail' => $e->getMessage()]);

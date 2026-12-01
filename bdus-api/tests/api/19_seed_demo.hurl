@@ -2331,6 +2331,8 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
+[Captures]
+chart_us_id: jsonpath "$.chart.id"
 
 POST {{base_url}}/{{app_name}}/api/charts
 Authorization: Bearer {{jwt}}
@@ -3447,6 +3449,34 @@ saved_query_id_1: jsonpath "$.query.id"
 
 POST {{base_url}}/{{app_name}}/api/saved-query/{{saved_query_id_1}}/share
 Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+
+# ── 19t-bis. Dashboard — blocchi di esempio (progetto) ───────────────────
+# Il primo blocco di progetto trasforma la dashboard predefinita in righe modificabili.
+POST {{base_url}}/{{app_name}}/api/dashboard/blocks
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "scope": "project", "type": "query_count", "lock_mode": "hideable",
+  "config": { "title": "Reperti in ceramica", "query_id": {{saved_query_id_1}}, "thresholds": { "warn_above": 5, "danger_above": 50 } } }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+POST {{base_url}}/{{app_name}}/api/dashboard/blocks
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "scope": "project", "type": "chart", "config": { "chart_id": {{chart_us_id}} } }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+POST {{base_url}}/{{app_name}}/api/dashboard/blocks
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "scope": "project", "type": "recent_activity", "config": { "limit": 5 } }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"

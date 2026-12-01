@@ -544,6 +544,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "73"; then
+    header "Phase 73 — Dashboard blocks (M064)"
+    run_phase "Dashboard" "73_dashboard.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   if should_run "70"; then
     header "Phase 70 — projects/ is not served as files (except files/ and geodata/)"
     run_phase "Static access" "70_static_access.hurl" \

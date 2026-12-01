@@ -193,6 +193,17 @@ class Router
         'Bdus\\Controllers\\McpPrompts::deletePrompt'              => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::reorderPrompts'            => 'super_admin',
 
+        // ── Dashboard: every principal that may enter; Dashboard\Blocks decides who edits what ──
+        'Bdus\\Controllers\\Dashboard::getDashboard'                          => 'read',
+        'Bdus\\Controllers\\Dashboard::listBlocks'                            => 'read',
+        'Bdus\\Controllers\\Dashboard::getBlockData'                          => 'read',
+        'Bdus\\Controllers\\Dashboard::materialise'                           => 'read',
+        'Bdus\\Controllers\\Dashboard::createBlock'                           => 'read',
+        'Bdus\\Controllers\\Dashboard::updateBlock'                           => 'read',
+        'Bdus\\Controllers\\Dashboard::deleteBlock'                           => 'read',
+        'Bdus\\Controllers\\Dashboard::reorder'                               => 'read',
+        'Bdus\\Controllers\\Dashboard::saveMine'                              => 'read',
+
         // ── Groups & permissions (#78) — admin only ──────────────────────────
         'Bdus\\Controllers\\Groups::listGroups'                    => 'admin',
         'Bdus\\Controllers\\Groups::getGroup'                      => 'admin',
@@ -710,6 +721,17 @@ class Router
             $r->addRoute('POST',   '/api/locks',                    ['Bdus\\Controllers\\Groups', 'createLock']);
             $r->addRoute('PUT',    '/api/lock/{id:\d+}',            ['Bdus\\Controllers\\Groups', 'updateLock']);
             $r->addRoute('DELETE', '/api/lock/{id:\d+}',            ['Bdus\\Controllers\\Groups', 'deleteLock']);
+
+            // ── Dashboard ─────────────────────────────────────────────────────
+            $r->addRoute('GET',    '/api/dashboard',                    ['Bdus\\Controllers\\Dashboard', 'getDashboard']);
+            $r->addRoute('GET',    '/api/dashboard/blocks',             ['Bdus\\Controllers\\Dashboard', 'listBlocks']);
+            $r->addRoute('POST',   '/api/dashboard/blocks',             ['Bdus\\Controllers\\Dashboard', 'createBlock']);
+            $r->addRoute('POST',   '/api/dashboard/materialise',        ['Bdus\\Controllers\\Dashboard', 'materialise']);
+            $r->addRoute('PUT',    '/api/dashboard/order',              ['Bdus\\Controllers\\Dashboard', 'reorder']);
+            $r->addRoute('PUT',    '/api/dashboard/mine',               ['Bdus\\Controllers\\Dashboard', 'saveMine']);
+            $r->addRoute('GET',    '/api/dashboard/blocks/{id:\d+}/data', ['Bdus\\Controllers\\Dashboard', 'getBlockData']);
+            $r->addRoute('PUT',    '/api/dashboard/blocks/{id:\d+}',    ['Bdus\\Controllers\\Dashboard', 'updateBlock']);
+            $r->addRoute('DELETE', '/api/dashboard/blocks/{id:\d+}',    ['Bdus\\Controllers\\Dashboard', 'deleteBlock']);
 
             // ── History ───────────────────────────────────────────────────────
             $r->addRoute('GET', '/api/history', ['Bdus\\Controllers\\MyHistory', 'getHistory']);

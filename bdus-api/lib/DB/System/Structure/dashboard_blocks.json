@@ -1,0 +1,19 @@
+{
+    "columns": [
+        { "name": "id",         "type": "INTEGER", "pk": true, "notnull": false },
+        { "name": "scope",      "type": "TEXT",                "notnull": true  },
+        { "name": "owner_id",   "type": "INTEGER",             "notnull": false },
+        { "name": "type",       "type": "TEXT",                "notnull": true  },
+        { "name": "config",     "type": "TEXT",                "notnull": false },
+        { "name": "position",   "type": "INTEGER",             "notnull": false, "default": 0 },
+        { "name": "lock_mode",  "type": "TEXT",                "notnull": false },
+        { "name": "last_ms",    "type": "INTEGER",             "notnull": false },
+        { "name": "last_run",   "type": "INTEGER",             "notnull": false },
+        { "name": "created_by", "type": "INTEGER",             "notnull": false },
+        { "name": "created_at", "type": "INTEGER",             "notnull": false }
+    ],
+    "indexes": [
+        { "name": "dashboard_blocks_scope_idx", "columns": ["scope", "owner_id"] }
+    ],
+    "relations": []
+}

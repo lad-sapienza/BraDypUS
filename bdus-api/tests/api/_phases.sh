@@ -532,6 +532,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "71"; then
+    header "Phase 71 — Image settings saved on their own"
+    run_phase "Image settings" "71_image_settings_partial.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   if should_run "70"; then
     header "Phase 70 — projects/ is not served as files (except files/ and geodata/)"
     run_phase "Static access" "70_static_access.hurl" \

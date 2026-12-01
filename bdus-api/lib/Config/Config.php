@@ -171,19 +171,28 @@ class Config
             $bootstrap = array_intersect_key($this->cfg['main'], array_flip(self::BOOTSTRAP_KEYS));
             ToFiles::writeMain($this->path2cfg, $bootstrap);
 
-            // Write runtime settings to DB.
-            AppSettings::save($this->db, [
-                'status'         => $main['status']       ?? 'on',
-                'max_image_size' => $main['maxImageSize']  ?? 0,
-                'lang'           => $main['lang']          ?? 'en',
-                'image_convert'  => $main['imageConvert']  ?? false,
-                'image_format'   => $main['imageFormat']   ?? 'webp',
-                'image_quality'  => $main['imageQuality']  ?? 85,
-                'image_dpi'      => $main['imageDpi']      ?? 72,
-            ]);
+            // Write runtime settings to DB: only the ones that were sent. A panel that owns a
+            // subset (the Images panel) must not reset the others (status, lang…) to defaults.
+            $map = [
+                'status'       => 'status',
+                'maxImageSize' => 'max_image_size',
+                'lang'         => 'lang',
+                'imageConvert' => 'image_convert',
+                'imageFormat'  => 'image_format',
+                'imageQuality' => 'image_quality',
+                'imageDpi'     => 'image_dpi',
+            ];
+            $settings = [];
+            foreach ($map as $key => $col) {
+                if (array_key_exists($key, $main)) {
+                    $settings[$col] = $main[$key];
+                }
+            }
+            if ($settings !== []) {
+                AppSettings::save($this->db, $settings);
+            }
 
-            // Presets are written only when sent: the other settings above fall
-            // back to defaults when absent, which would silently wipe them.
+            // Presets are written only when sent.
             // The caller validates with Image\Presets::normalize() first.
             if (array_key_exists('imagePresets', $main)) {
                 AppSettings::saveImagePresets($this->db, $main['imagePresets']);

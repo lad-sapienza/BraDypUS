@@ -325,6 +325,7 @@ goes through it and gets the same rules, in this order:
    `Authorization::can('add_new')` or `WriteGate::mayAddPluginRow()` for a new one;
 3. the shape of the payload — `Record\Validator::payloadShapeErrors()`: only
    fields of the table and of its plugin tables, plain values;
+3. bis. system fields (`auto`, `Config\AutoFields`): a client value for them is dropped, on create and on update;
 4. the values a group rule pins — `Access::enforceValues()`;
 5. validation — `Record\Validator::validatePayload()`: `required`, `int`,
    `real`, `email`, `min` / `max`, `max_length`, `pattern`, `no_dupl`,
@@ -338,6 +339,12 @@ goes through it and gets the same rules, in this order:
    numeric, boolean, date or timestamp column (by the field's `db_type`) is written as
    `NULL`, because PostgreSQL refuses `''` there; text columns keep it. The CSV import
    applies the same rule.
+
+System fields (`created_at`, `updated_at`, `updated_by`; `creator` is only a marker, it has always been forced)
+are stamped in step 6 by `Config\AutoFields::stamp()`: all on an INSERT, `updated_*` on an UPDATE only when the
+save changes a core field or a plugin row. `duplicateRecord` stamps the copy the same way. `Record\Read` adds
+`val_label` / `val_user` for the fields of kind `creator` and `updated_by`. Any other write path that must keep
+them right (import, migrations) goes around `Save` on purpose and leaves them alone.
 
 `Record\Validator` never writes. `Record\Save::check()` runs steps 1–5 without
 step 6 — a dry run — and returns the values as they would be written and the

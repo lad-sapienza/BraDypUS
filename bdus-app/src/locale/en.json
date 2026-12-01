@@ -1268,6 +1268,13 @@
   "fld_max": "Max value",
   "fld_pattern": "Regex pattern",
   "fld_help": "Help text",
+  "fld_auto": "System field",
+  "add_system_fields": "Add system fields",
+  "add_system_fields_hint": "Adds created at, updated at and updated by: written by the server, always read-only.",
+  "invalid_auto_field": "Unknown system field kind",
+  "auto_field_db_type": "The database type does not fit this system field (dates need TIMESTAMP or DATE, users INTEGER)",
+  "auto_field_duplicate": "Another field of this table already holds this system field",
+  "system_fields_not_available": "System fields are not available for this kind of table",
   "fld_widget": "Widget",
 
   "select_table": "Select table",

@@ -2,10 +2,16 @@
   <div class="cfg-panel">
     <div class="cfg-panel-header">
       <h2><UnorderedListOutlined /> {{ t('fields') }}: <em>{{ tb }}</em></h2>
-      <AButton v-if="!isView" size="small" @click="addNew">
-        <template #icon><PlusOutlined /></template>
-        {{ t('add_field') }}
-      </AButton>
+      <div v-if="!isView" class="cfg-header-actions">
+        <AButton v-if="canAddSystemFields" size="small" :loading="addingSystem" :title="t('add_system_fields_hint')" data-test="add-system-fields" @click="addSystemFields">
+          <template #icon><SafetyCertificateOutlined /></template>
+          {{ t('add_system_fields') }}
+        </AButton>
+        <AButton size="small" @click="addNew">
+          <template #icon><PlusOutlined /></template>
+          {{ t('add_field') }}
+        </AButton>
+      </div>
     </div>
 
     <div v-if="loading" class="cfg-loading-center">
@@ -105,7 +111,7 @@
 </template>
 
 <script setup>
-import { ArrowLeftOutlined, BarsOutlined, CheckOutlined, DeleteOutlined, EditOutlined, LoadingOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
+import { ArrowLeftOutlined, BarsOutlined, CheckOutlined, DeleteOutlined, EditOutlined, LoadingOutlined, PlusOutlined, SafetyCertificateOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import Sortable from 'sortablejs'
 import { useConfigStore } from '@/stores/config'
@@ -121,6 +127,7 @@ const props = defineProps({
 
 const configStore = useConfigStore()
 const isView = computed(() => !!configStore.tables.find(x => x.name === props.tb)?.is_view)
+const isPlugin = computed(() => configStore.tables.find(x => x.name === props.tb)?.is_plugin === '1')
 
 const { t }   = useI18n()
 const toast   = useToast()
@@ -132,6 +139,31 @@ const fields      = ref([])
 const structure   = ref({})
 const selectedFld = ref(null)
 const addingNew   = ref(false)
+
+// System fields (created_at, updated_at, updated_by): offered while the table lacks one of them
+const addingSystem = ref(false)
+const canAddSystemFields = computed(() =>
+  !isPlugin.value && !props.tb.startsWith('bdus_') &&
+  ['created_at', 'updated_at', 'updated_by'].some(kind => !fields.value.some(f => f.auto === kind))
+)
+
+async function addSystemFields() {
+  addingSystem.value = true
+  try {
+    const res = await api.post(`/api/config/table/${props.tb}/system-fields`, {})
+    toast.add({
+      severity: res.status === 'success' ? 'success' : 'error',
+      summary:  res.status === 'success' ? t('saved') : t(res.code),
+      detail:   res.status === 'success' ? api.responseMessage(res, t) : res.detail,
+      life: 4000
+    })
+    if (res.status === 'success') await load()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: e.message, life: 4000 })
+  } finally {
+    addingSystem.value = false
+  }
+}
 
 // Rename state
 const renameVisible = ref(false)
@@ -325,6 +357,7 @@ onMounted(load)
 </script>
 
 <style scoped>
+.cfg-header-actions { display: flex; align-items: center; gap: 0.5rem; }
 .cfg-panel {
   flex: 1;
   display: flex;

@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **System fields: `created_at`, `updated_at`, `updated_by` (and `creator`).** A field with `auto` set is
+  written by the server and ignores whatever a client sends (always read-only); `updated_*` change only when a
+  save changes something, a duplicate gets new values, migrations and imports leave them alone. *Config → (table)
+  → Fields → Add system fields* (`POST /api/config/table/{tb}/system-fields`) creates them; the **System field**
+  setting turns an existing column into one. For `creator` and `updated_by` the record carries `val_label` (the
+  user's name) and `val_user` (`{ id, name }`, plus `email` for administrators).
 - **Per-table switch for "Duplicate record".** *Configuration → Tables → (table) → Allow duplicating records*
   (stored as `no_duplicate` in the table config, on by default). When off, the Duplicate button is hidden
   (`metadata.can_duplicate` in the record response) and `POST /api/record/{tb}/{id}/duplicate` answers

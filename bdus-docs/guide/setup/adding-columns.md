@@ -24,6 +24,7 @@ shown in the form:
 | **Read-only** | The field is visible and its value is sent to the server, but users cannot edit it |
 | **Hidden** | The field is not shown to users; its value is still sent to the server and cannot be edited |
 | **Default value** | Pre-filled value for new records. Variables: `%today%` (current date), `%current_user%` (id of the current user) |
+| **System field** <Badge type="tip" text="v5.33.0" /> | The field holds a value written by the server, see [System fields](#system-fields) |
 
 The **Validation** group of the form collects everything that limits the accepted values.
 Each rule is checked as soon as it is filled in:
@@ -106,6 +107,28 @@ A map of your own is written as text, with a live preview of the buttons under i
 
 Names are 2–40 characters: lowercase letters, digits and hyphens, starting with a letter; they cannot be the
 name of a built-in map. Updating from an earlier version needs the pending minor upgrade (migration M056).
+
+## System fields <Badge type="tip" text="v5.33.0" />
+
+A **system field** is an ordinary field of the table (you choose its name, label and position) whose value
+is **written by the server and can never be changed by a user or through the API**: whatever a form or a
+request sends for it is ignored, so it is always read-only. Four kinds exist:
+
+| Kind | Holds | Written |
+|---|---|---|
+| **created_at** | date and time of creation (`TIMESTAMP`, UTC) | once, when the record is created |
+| **updated_at** | date and time of the last save (`TIMESTAMP`, UTC) | on creation and every time a save changes something |
+| **updated_by** | the user who made the last save (`INTEGER`, id of the user) | same as `updated_at` |
+| **creator** | the author of the record | on creation (every table already has this column) |
+
+In **Config → (table) → Fields**, **Add system fields** creates `created_at`, `updated_at` and `updated_by`
+and marks the table's `creator` column as a system field; rename or relabel them like any other field. To use
+an existing column instead, choose the kind in the **System field** setting of the field (at most one field
+per kind and table; dates need `TIMESTAMP` or `DATE`, users `INTEGER`).
+
+A save that changes nothing does not touch `updated_at`/`updated_by`. A duplicated record gets new values;
+records imported or migrated keep the dates they have. For `creator` and `updated_by` the record shows the
+name of the user instead of the id; administrators also get the email in the API (`val_user`).
 
 ## Value sources for select fields
 

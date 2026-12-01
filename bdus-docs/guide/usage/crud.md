@@ -154,7 +154,7 @@ is immediately created with all the same field values. You are then taken direct
 to the new record so you can review and adjust it before saving.
 
 The `creator` field of the duplicate is automatically set to the logged-in user.
-Privilege required: **add new**.
+Privilege required: **add new**. If the table has [system fields](../setup/adding-columns.md#system-fields), the copy gets new creation and update values.
 
 The administrator can switch the action off table by table: in
 *Configuration → Tables → (table)*, turn off **Allow duplicating records**

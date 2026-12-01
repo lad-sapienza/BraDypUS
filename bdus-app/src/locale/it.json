@@ -1268,6 +1268,13 @@
   "fld_max": "Valore massimo",
   "fld_pattern": "Pattern regex",
   "fld_help": "Testo di aiuto",
+  "fld_auto": "Campo di sistema",
+  "add_system_fields": "Aggiungi campi di sistema",
+  "add_system_fields_hint": "Aggiunge data di creazione, data di ultima modifica e autore dell'ultima modifica: scritti dal server, sempre in sola lettura.",
+  "invalid_auto_field": "Tipo di campo di sistema sconosciuto",
+  "auto_field_db_type": "Il tipo di database non è adatto a questo campo di sistema (le date richiedono TIMESTAMP o DATE, gli utenti INTEGER)",
+  "auto_field_duplicate": "Un altro campo di questa tabella ha già questo ruolo di sistema",
+  "system_fields_not_available": "I campi di sistema non sono disponibili per questo tipo di tabella",
   "fld_widget": "Widget",
 
   "select_table": "Seleziona tabella",

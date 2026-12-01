@@ -28,6 +28,7 @@ to open the [command palette](/guide/usage/command-palette) from any screen.
 
 | Task | Where |
 |---|---|
+| Customise the home page | Home → **Customise** → [dashboard](/guide/usage/dashboard) |
 | Jump anywhere fast | Ctrl+K / Cmd+K → [command palette](/guide/usage/command-palette) |
 | Browse and search records | DataView (Data → Data management) |
 | Create a new record | DataView → **New** button, or the FAB |

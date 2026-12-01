@@ -2,9 +2,9 @@
 title: Customisable dashboard (plan)
 ---
 
-# Customisable dashboard: plan <Badge type="warning" text="design, not started" />
+# Customisable dashboard: plan <Badge type="tip" text="implemented in v5.33.0 — delete this file at release" />
 
-Design agreed 2026-12-01; **no code yet**. Today `HomeView.vue` shows an admin-editable
+Design agreed 2026-12-01; **implemented** (see the notes below for what differs from this plan). Today `HomeView.vue` shows an admin-editable
 Markdown welcome text plus a static grid of module cards. This plan makes the dashboard a
 list of **blocks** configured per project, per [group](./groups-permissions) and per user.
 
@@ -169,3 +169,15 @@ a project's dashboard).
 3. `query_count`, `query_list`, `chart`.
 4. Edit mode (project, then group, then user), order, limits, slow badge.
 5. `recent_activity`; docs, seed, screenshots; release.
+
+## 13. Implementation notes (differences from the plan)
+
+- Column `lock` is `lock_mode` (LOCK is reserved in MySQL).
+- The limit is **20** blocks per scope, not 12: the materialised defaults are already 10 rows.
+- Saved-query `fast` searches, filters and SQL expert searches are all supported by `query_*` blocks.
+- Edit mode uses move up/down buttons, not drag and drop.
+- The generated default blocks cannot be hidden or reordered by a non-administrator until the project is edited.
+- `link` targets are a fixed module list (`Dashboard\Blocks::MODULES`) plus "new record in table X", not the
+  command-palette registry.
+- Not done: the short TTL cache for `query_count` (open point 1), an index on the history table (open point 3),
+  user-guide screenshots, demo seed blocks.

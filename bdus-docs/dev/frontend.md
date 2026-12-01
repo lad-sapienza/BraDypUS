@@ -238,6 +238,17 @@ given table. Accepts search parameters via route query:
 When a user clicks a "linked records" link in `RecordView`, they are
 navigated to `DataView` with a `shortSql` where expression pre-populated.
 
+### `HomeView` — the dashboard
+
+Renders `GET /api/dashboard` (the composed list, no data) as a grid of `components/dashboard/DashboardBlock.vue`,
+which dispatches on `type` and fetches its own data (`GET /api/dashboard/blocks/{id}/data`; a chart block then
+draws through `POST /api/chart/data`), so each block loads and fails alone. *Customise* turns on edit mode: *My
+dashboard* (hide, personal order → `PUT /api/dashboard/mine`) and, for administrators, *Project* and *Group* (add,
+edit, delete, order → `/api/dashboard/blocks`, `/api/dashboard/order`); `BlockEditor.vue` is the add/edit modal.
+The generated default blocks have string ids (`default:*`), no data and cannot be moved or hidden until an
+administrator edits the project (`POST /api/dashboard/materialise`). `utils/dashboard.js` holds the module
+table for `link` blocks and the saved-search → Data view route. Design notes: [dashboard plan](./dashboard-plan).
+
 ### `RecordView` — record detail
 
 Loads a single record via `GET /api/record/:tb/:id` and renders:

@@ -278,6 +278,7 @@ bdus_cfg_tables        — Table configurations
 bdus_cfg_templates     — Print templates (JSON, one row per table + name)
 bdus_assemblage_analyses — Saved assemblage analyses
 bdus_charts            — User-defined charts
+bdus_dashboard_blocks  — Blocks of the home page, per project / group / user (type, JSON config, position, lock_mode; one `override` row per user holds hidden blocks and own order)
 bdus_file_links        — File ↔ record associations
 bdus_files             — Uploaded file metadata (integer id = internal key; uuid = disk name and URLs; public flag)
 bdus_group_rules       — Per-group, per-table CRUD grants (optional JSON row filter, optional `enforce` map of accepted values)

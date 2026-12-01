@@ -135,6 +135,7 @@ function guideSidebar() {
         { text: 'Application log',     link: '/guide/usage/log' },
         { text: 'Version history',     link: '/guide/usage/versions' },
         { text: 'Deleted records',     link: '/guide/usage/deleted-records' },
+        { text: 'Dashboard',           link: '/guide/usage/dashboard' },
         { text: 'Charts',              link: '/guide/usage/charts' },
         { text: 'Chronology',          link: '/guide/usage/chrono' },
         { text: 'Assemblage analysis', link: '/guide/usage/assemblage-analysis' },

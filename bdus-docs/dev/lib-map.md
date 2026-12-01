@@ -87,6 +87,8 @@ without going through a lib/ abstraction.
 | `Mcp\Server` | `lib/Mcp/Server.php` | MCP protocol layer: one JSON-RPC message in, status + body out; both protocol generations ([MCP server](./mcp)) |
 | `Mcp\Tool`, `Mcp\Context`, `Mcp\ToolError` | `lib/Mcp/` | Contract of a tool, what it receives, how it refuses |
 | `Mcp\ValidationToken` | `lib/Mcp/ValidationToken.php` | The token of the validate → write pairs (scope `records`, `rs`) |
+| `Dashboard\Blocks`, `Dashboard\BlockError` | `lib/Dashboard/` | The home page blocks (`bdus_dashboard_blocks`, M064): composition project → groups → user, validation, limits, evaluation with the viewer's permissions, the user's `override` row |
+| `Record\HistoryScope` | `lib/Record/HistoryScope.php` | Which history rows the current user may see (shared by the history page and the dashboard's recent-activity block) |
 | `Mcp\Prompts`, `Mcp\PromptError` | `lib/Mcp/` | The prompts of an application (`bdus_mcp_prompts`, M054): validation, order, `{{argument}}` rendering |
 | `Mcp\Tools\*` | `lib/Mcp/Tools/` | The generic tools: `guide`, `schema`, `vocabulary`, `records_read`, `aggregate`, `resolve`, `history`, `rs_read`, `records_validate`, `records_write`, `rs_validate`, `rs_write`, `records_delete` |
 | `SQL\Aggregate` | `lib/SQL/Aggregate.php` | COUNT / SUM / AVG / MIN / MAX over the rows of a `QueryFromRequest` request, grouped by up to two fields; used by the charts and by the MCP `aggregate` tool |

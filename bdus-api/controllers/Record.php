@@ -508,6 +508,7 @@ class Record extends \Bdus\Controller
         $full['metadata']['locked']     = false;
       }
       $full['metadata']['can_add']    = \Auth\Authorization::can('add_new', table: $tb);
+      $full['metadata']['can_duplicate'] = $full['metadata']['can_add'] && $this->duplicateEnabled($tb);
       $full['schema'] = $schema;
 
       // Template loading
@@ -810,6 +811,17 @@ class Record extends \Bdus\Controller
   // ── Duplicate ─────────────────────────────────────────────────────────────
 
   /**
+   * Whether "duplicate record" is switched on for a table. On by default; the table config
+   * carries `no_duplicate` only when it is switched off (the config form drops falsy values,
+   * so the flag is stored as "disabled" rather than "enabled").
+   */
+  private function duplicateEnabled(string $tb): bool
+  {
+    $off = $this->cfg->get("tables.{$tb}.no_duplicate");
+    return !filter_var($off, FILTER_VALIDATE_BOOLEAN);
+  }
+
+  /**
    * Duplicates an existing record, creating a new one with the same core fields.
    * `id` is omitted (auto-assigned); `creator` is overwritten with the current user.
    *
@@ -844,6 +856,12 @@ class Record extends \Bdus\Controller
     $knownTables = array_keys($this->cfg->get('tables') ?? []);
     if (!in_array($tb, $knownTables, true)) {
       $this->returnJson(['status' => 'error', 'code' => 'unknown_table']);
+      return;
+    }
+
+    // Per-table switch (Config → table → "Allow duplicating records").
+    if (!$this->duplicateEnabled($tb)) {
+      $this->returnJson(['status' => 'error', 'code' => 'duplicate_not_allowed']);
       return;
     }
 

@@ -19,6 +19,7 @@ HTTP 200
 [Asserts]
 jsonpath "$.status"              == "success"
 jsonpath "$.metadata.can_add"   == true
+jsonpath "$.metadata.can_duplicate" == true
 
 
 # ── 32b. Duplicate record — happy path ──────────────────────────
@@ -59,6 +60,61 @@ HTTP 200
 [Asserts]
 jsonpath "$.status" == "error"
 jsonpath "$.code"   == "record_not_found"
+
+
+# ── 32e-1. Switch duplication off for the table ─────────────────
+# setTable() replaces the whole entry: repeat every flag set in phase 03, or later phases lose them.
+PUT {{base_url}}/{{app_name}}/api/config/table/crud_test
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{
+  "name": "crud_test", "label": "CRUD Test", "is_plugin": "0",
+  "order": "sigla", "id_field": "sigla", "preview": ["sigla"],
+  "rs": "sigla", "geodata": 1, "zotero": 1, "plugin": ["crud_test_plg"],
+  "no_duplicate": 1
+}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+
+# ── 32e-2. Button flag is off and the API refuses ───────────────
+GET {{base_url}}/{{app_name}}/api/record/crud_test/{{us_id_1}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.metadata.can_add"       == true
+jsonpath "$.metadata.can_duplicate" == false
+
+
+POST {{base_url}}/{{app_name}}/api/record/crud_test/{{us_id_1}}/duplicate
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "error"
+jsonpath "$.code"   == "duplicate_not_allowed"
+
+
+# ── 32e-3. Switch it back on ────────────────────────────────────
+PUT {{base_url}}/{{app_name}}/api/config/table/crud_test
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{
+  "name": "crud_test", "label": "CRUD Test", "is_plugin": "0",
+  "order": "sigla", "id_field": "sigla", "preview": ["sigla"],
+  "rs": "sigla", "geodata": 1, "zotero": 1, "plugin": ["crud_test_plg"],
+  "no_duplicate": 0
+}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+
+GET {{base_url}}/{{app_name}}/api/record/crud_test/{{us_id_1}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.metadata.can_duplicate" == true
 
 
 # ── 32f. Clean up the duplicate ─────────────────────────────────

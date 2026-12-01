@@ -128,4 +128,37 @@ class RecordCtrlDuplicateTest extends BdusTestCase
 
         static::$db->query('DELETE FROM tags WHERE id = ?', [$newId], 'boolean');
     }
+
+    public function testDuplicateRefusedWhenSwitchedOffForTheTable(): void
+    {
+        $setFlag = function (bool $off): void {
+            $tbData = static::$cfg->get('tables.' . self::TB) ?: [];
+            $tbData['name'] = self::TB;
+            if ($off) {
+                $tbData['no_duplicate'] = '1';
+            } else {
+                unset($tbData['no_duplicate']);
+            }
+            static::$cfg->setTable($tbData);
+        };
+
+        $before = (int) static::$db->query('SELECT COUNT(*) FROM items', [], 0);
+        $setFlag(true);
+        try {
+            $ctrl = $this->makeController('Bdus\\Controllers\\Record', ['tb' => self::TB, 'id' => 1], []);
+            $res  = $this->callController($ctrl, 'duplicateRecord');
+            $this->assertSame('error', $res['status']);
+            $this->assertSame('duplicate_not_allowed', $res['code']);
+            $this->assertSame($before, (int) static::$db->query('SELECT COUNT(*) FROM items', [], 0), 'no row may be created');
+        } finally {
+            // setTable() writes the fixture files in test mode: leave them as they were.
+            $setFlag(false);
+        }
+
+        // Back on: duplicating works again
+        $ctrl = $this->makeController('Bdus\\Controllers\\Record', ['tb' => self::TB, 'id' => 1], []);
+        $res  = $this->callController($ctrl, 'duplicateRecord');
+        $this->assertSame('success', $res['status'], $res['code'] ?? '');
+        static::$db->query('DELETE FROM items WHERE id = ?', [(int) $res['id']], 'boolean');
+    }
 }

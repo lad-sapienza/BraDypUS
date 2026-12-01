@@ -1069,7 +1069,8 @@ paths:
           description: >
             On success `{ status: "success", code: "success_duplicated",
             id: <new record id> }`. Error codes: `parameter_missing`,
-            `unknown_table`, `record_not_found`, `not_enough_privilege`.
+            `unknown_table`, `record_not_found`, `not_enough_privilege`,
+            `duplicate_not_allowed` (switched off for the table in its config).
           content:
             application/json:
               schema:
@@ -8151,6 +8152,11 @@ components:
                   type: boolean
                 can_add:
                   type: boolean
+                can_duplicate:
+                  type: boolean
+                  description: >
+                    `can_add` and the table has not switched duplication off
+                    (`no_duplicate` in the table config).
                 locked:
                   type: boolean
                   description: >

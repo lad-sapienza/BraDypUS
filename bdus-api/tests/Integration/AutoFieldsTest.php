@@ -157,6 +157,23 @@ class AutoFieldsTest extends BdusTestCase
         $this->assertSame('ada@example.test', $core['updated_by']['val_user']['email'] ?? null, 'an administrator sees the email');
     }
 
+    public function testListsShowTheNameOfTheUserAndSortOnIt(): void
+    {
+        $id = $this->create();
+
+        $q = new \SQL\QueryFromRequest(
+            static::$db, static::$cfg,
+            ['tb' => self::TB, 'type' => 'all', 'fields' => ['id' => 'ID', 'updated_by' => 'Updated by']],
+            false, true
+        );
+        $q->setOrder('updated_by', 'asc');
+        $q->setLimit(0, 500);
+        $byId = array_column($q->getResults(), null, 'id');
+
+        $this->assertSame('Ada Tester', $byId[$id]['@updated_by'] ?? null);
+        $this->assertSame(self::USER, (int) $byId[$id]['updated_by'], 'the stored id is still there');
+    }
+
     public function testValidation(): void
     {
         $cfg = static::$cfg;

@@ -89,7 +89,22 @@ class QueryFromRequest
     $fkMap      = $this->cfg->get("tables.{$this->tb}.fields.*.id_from_tb") ?: [];
     $readAccess = \Auth\Access::forCurrentUser($this->db, $this->cfg);
 
+    // System fields that hold a user (`auto`: creator, updated_by) show the user's name.
+    $autoUsers = array_flip(array_filter(
+      \Config\AutoFields::forTable($this->cfg, $this->tb),
+      fn($kind) => in_array($kind, ['creator', 'updated_by'], true),
+      ARRAY_FILTER_USE_KEY
+    ));
+
     foreach (array_keys($this->fields) as $fld) {
+      if (isset($autoUsers[$fld])) {
+        $alias = uniqid('fk');
+        $this->fkJoin .= " LEFT JOIN bdus_users AS {$alias} ON {$alias}.id = {$this->tb}.{$fld} ";
+        $this->fkSelectExtra[] = "{$alias}.name AS \"@{$fld}\"";
+        $this->fkOrderBy[$fld] = "{$alias}.name";
+        continue;
+      }
+
       $refTb = $fkMap[$fld] ?? null;
       if (!$refTb || $refTb === $this->tb) {
         continue;

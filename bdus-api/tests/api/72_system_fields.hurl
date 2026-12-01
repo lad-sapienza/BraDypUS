@@ -78,6 +78,16 @@ jsonpath "$.core.created_at.val" == "{{created_before}}"
 jsonpath "$.core.updated_at.val" matches /^20\d\d-/
 
 
+# ── 72d-bis. Lists show the user's name next to the stored id ──
+GET {{base_url}}/{{app_name}}/api/records/crud_test?filter[sigla][_eq]=T972&fields=id,updated_by&limit=5
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status"                == "success"
+jsonpath "$.data[0].updated_by"    isInteger
+jsonpath "$.data[0]['@updated_by']" isString
+
+
 # ── 72e. A second field of the same kind is refused ─────────────
 POST {{base_url}}/{{app_name}}/api/config/table/crud_test/field
 Authorization: Bearer {{jwt}}

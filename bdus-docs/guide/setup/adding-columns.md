@@ -127,8 +127,8 @@ an existing column instead, choose the kind in the **System field** setting of t
 per kind and table; dates need `TIMESTAMP` or `DATE`, users `INTEGER`).
 
 A save that changes nothing does not touch `updated_at`/`updated_by`. A duplicated record gets new values;
-records imported or migrated keep the dates they have. For `creator` and `updated_by` the record shows the
-name of the user instead of the id; administrators also get the email in the API (`val_user`).
+records imported or migrated keep the dates they have. For `creator` and `updated_by` the record and the
+lists show the name of the user instead of the id (and sort on it); administrators also get the email in the API (`val_user`).
 
 ## Value sources for select fields
 

@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.33.0] - 2026-12-01
+
 ### Changed
 
 - **Image settings have their own panel: Config → Images.** Max image size, format conversion and the
@@ -14,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Customisable dashboard.** The home page is a list of **blocks** set per project, per group and per user:
+  text (Markdown), shortcuts (a module, or "new record in table X"), a **counter** or a **list** from a saved
+  query, a saved **chart** and **recent activity**. Administrators edit the project and group blocks (a block can
+  be *locked*: users cannot hide or move it); every user adds their own, hides what they do not need and orders
+  the rest (*Customise*). Each block is evaluated with the **viewer's** permissions (row rules included), one request
+  per block, so a slow block never holds the others (a *Slow* badge appears above 1 s); a block whose saved query or
+  chart was deleted shows "no longer available". Until someone edits it, the dashboard is the old one (welcome text +
+  the module cards) and `GET/PUT /api/welcome` keeps working. Limits: 20 blocks per scope, 30 shown. New table
+  `bdus_dashboard_blocks` (M064); API under `/api/dashboard` (not exposed through MCP).
 - **System fields: `created_at`, `updated_at`, `updated_by` (and `creator`).** A field with `auto` set is
   written by the server and ignores whatever a client sends (always read-only); `updated_*` change only when a
   save changes something, a duplicate gets new values, migrations and imports leave them alone. *Config → (table)

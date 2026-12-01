@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.33.0] - 2026-12-01
+
 ### Changed
 
 - **Image settings have their own panel: Config → Images.** Max image size, format conversion and the

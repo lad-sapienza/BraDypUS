@@ -5,6 +5,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Per-table switch for "Duplicate record".** *Configuration → Tables → (table) → Allow duplicating records*
+  (stored as `no_duplicate` in the table config, on by default). When off, the Duplicate button is hidden
+  (`metadata.can_duplicate` in the record response) and `POST /api/record/{tb}/{id}/duplicate` answers
+  `duplicate_not_allowed`.
+
 ## [5.32.2] - 2026-12-01
 
 ### Fixed

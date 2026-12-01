@@ -59,7 +59,7 @@
             {{ t('version_history') }}
           </AButton>
           <AButton
-            v-if="!isNew && record.metadata?.can_add"
+            v-if="!isNew && record.metadata?.can_duplicate"
             size="small"
             :loading="duplicating"
             @click="duplicateRecord"

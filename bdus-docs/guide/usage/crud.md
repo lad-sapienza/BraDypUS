@@ -156,6 +156,11 @@ to the new record so you can review and adjust it before saving.
 The `creator` field of the duplicate is automatically set to the logged-in user.
 Privilege required: **add new**.
 
+The administrator can switch the action off table by table: in
+*Configuration → Tables → (table)*, turn off **Allow duplicating records**
+<Badge type="tip" text="v5.33.0" />. The **Duplicate** button then disappears for that table and the API
+answers `duplicate_not_allowed`. Duplication is on by default.
+
 ## Manual links
 
 Manual links connect any two records across any two tables without requiring a

@@ -101,6 +101,13 @@
             />
             <small class="cfg-hint">{{ t('help_table_plugin_of') }}</small>
           </div>
+
+          <!-- Per-table switch of the "Duplicate" action on the record page -->
+          <div v-if="tb && !isView && !isSystem" class="cfg-form-field">
+            <label>{{ t('table_allow_duplicate') }}</label>
+            <ASwitch class="cfg-switch" v-model:checked="form.allow_duplicate" />
+            <small class="cfg-hint">{{ t('help_table_allow_duplicate') }}</small>
+          </div>
         </div>
       </section>
 
@@ -467,6 +474,7 @@ async function load() {
       rs:                   !!td.rs,
       geodata:              !!td.geodata,
       zotero:               !!td.zotero,
+      allow_duplicate:      !td.no_duplicate,
       preview:              Array.isArray(td.preview)              ? [...td.preview]              : [],
       plugin:               Array.isArray(td.plugin)               ? [...td.plugin]               : [],
       backlinks:            Array.isArray(td.backlinks)            ? [...td.backlinks]            : [],
@@ -529,6 +537,7 @@ function buildPayload() {
     rs:                   f.rs ? 1 : 0,
     geodata:              f.geodata ? 1 : 0,
     zotero:               f.zotero  ? 1 : 0,
+    no_duplicate:         f.allow_duplicate ? 0 : 1,
     preview:              f.preview.filter(v => v),
     backlinks:            f.backlinks.filter(v => v),
     chrono_density_path:  f.chrono_density_path.filter(v => v),

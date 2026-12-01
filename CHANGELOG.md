@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A dropdown field can be emptied again.** Single-choice dropdowns (`select`, `combo_select`) had no way to go
+  back to empty once a value was saved. They now show a clear (✕) button, and clearing stores an explicit `null`.
+
 ## [5.32.1] - 2026-11-30
 
 ### Fixed

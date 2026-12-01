@@ -88,6 +88,7 @@
         :value="modelValue"
         @update:value="onInput"
         :options="staticOptions"
+        allow-clear
         :placeholder="t('select_placeholder')"
         :status="showError ? 'error' : undefined"
         class="field-input w-full"
@@ -110,6 +111,7 @@
           :value="asyncModelValue"
           @update:value="onInput"
           :options="asyncOptions"
+          allow-clear
           :loading="loadingOptions"
           :placeholder="t('select_placeholder')"
           :status="showError ? 'error' : undefined"
@@ -132,6 +134,7 @@
           :value="asyncModelValue"
           @update:value="onInput"
           :options="asyncOptions"
+          allow-clear
           :placeholder="t('select_placeholder')"
           :status="showError ? 'error' : undefined"
           :filter-option="partialSource ? false : filterOption"
@@ -233,7 +236,7 @@ import { useToast } from '@/composables/useNotify'
 import { api }     from '@/api'
 import { useI18n } from '@/i18n'
 import { validateField } from '@/utils/fieldValidation'
-import { normalizeOptions, selectedValues, withSelected } from '@/utils/fieldOptions'
+import { normalizeOptions, selectedValues, withSelected, clearedToNull } from '@/utils/fieldOptions'
 import CharPalette from './CharPalette.vue'
 import { onMounted, watch } from 'vue'
 
@@ -377,7 +380,8 @@ defineExpose({ hasError })
 
 function onInput(value) {
   dirty.value = true
-  emit('update:modelValue', value)
+  // AntD emits undefined when a select is cleared: store an explicit null
+  emit('update:modelValue', clearedToNull(value))
 }
 
 // ── Static options (dic) ───────────────────────────────────────

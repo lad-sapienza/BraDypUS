@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeOptions, selectedValues, withSelected } from '../src/utils/fieldOptions.js'
+import { normalizeOptions, selectedValues, withSelected, clearedToNull } from '../src/utils/fieldOptions.js'
 
 test('normalizeOptions turns values into strings and tolerates junk', () => {
   assert.deepEqual(normalizeOptions([{ value: 3, label: 'a' }, { value: null, label: 'n' }]),
@@ -25,4 +25,12 @@ test('withSelected keeps selected values that fell outside the list', () => {
 test('withSelected returns the same list when nothing is missing', () => {
   const opts = [{ value: '1', label: 'a' }]
   assert.equal(withSelected(opts, new Map(), ['1']), opts)
+})
+
+test('clearedToNull: a cleared select (undefined) becomes null, other values untouched', () => {
+  assert.equal(clearedToNull(undefined), null)
+  assert.equal(clearedToNull(null), null)
+  assert.equal(clearedToNull(''), '')
+  assert.equal(clearedToNull(0), 0)
+  assert.equal(clearedToNull('a'), 'a')
 })

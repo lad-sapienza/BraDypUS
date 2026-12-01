@@ -34,3 +34,9 @@ export function withSelected(options, known, selected) {
   }
   return extra.length ? [...options, ...extra] : options
 }
+
+/** AntD Select emits `undefined` when cleared: store an explicit null instead,
+ *  so the save payload carries the empty value rather than dropping the key. */
+export function clearedToNull(value) {
+  return value === undefined ? null : value
+}

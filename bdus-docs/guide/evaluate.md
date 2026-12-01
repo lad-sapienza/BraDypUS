@@ -51,7 +51,7 @@ versions of every record, files, maps and print templates on top of them.
 - Files (photos, documents) have to be **attached to records**, in bulk if needed
   ([files](/guide/usage/files), [import](/guide/usage/import)). A separate frontend or
   website can ask for them in **smaller sizes** (thumbnails, previews): you define named
-  *presets* in the app settings and the images are generated on first request and cached
+  *presets* in the configuration (**Config → Images**) and the images are generated on first request and cached
   ([derived images](/guide/usage/files#derived-images)).
 
 ## It is probably not the right tool when

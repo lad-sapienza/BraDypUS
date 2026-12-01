@@ -149,7 +149,7 @@ instead.
 ## Derived images <Badge type="tip" text="v5.18.0" />
 
 For every image, BraDypUS can serve smaller versions defined as **presets** in
-*System configuration → App settings → Images* (see
+*System configuration → Images* (see
 [Derived images](../setup/main-app-config.md#derived-images-presets)). A version is
 created the first time it is requested and then kept in a cache, so the application stays
 light until a version is actually needed:

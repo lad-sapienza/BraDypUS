@@ -3068,6 +3068,11 @@ paths:
       description: |
         `mcp` (`{ enabled, write, delete, guide }`) holds the MCP settings; sent
         alone, only those are changed. Everything is off by default.
+
+        Only the settings present in the body are written; the others keep their value. The
+        **Config → Images** panel sends just `maxImageSize`, `imageConvert`, `imageFormat`
+        (`webp`|`jpg`), `imageQuality` (1–100), `imageDpi` and `imagePresets` (the whole array of
+        derived-image presets; an invalid one answers `invalid_image_presets`).
       requestBody:
         required: true
         content:

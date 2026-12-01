@@ -183,7 +183,7 @@ POST {base}/{app}/api/import/data
 - Image sizes for a frontend or website: define **presets** (`name` `[a-z0-9_-]` up to 32
   chars, `width` and/or `height` 16–10000, `fit` `cover` (exact width×height, crops centred, enlarges; needs both;
   default when both given) or `inside` (whole image, never enlarged), `format` `webp`|`jpg`, `quality` 1–100, max 20;
-  `thumb`, 200×200 inside WebP, always exists) in the app settings (super-admin: `GET`/`PUT /api/config/app`, send the
+  `thumb`, 200×200 inside WebP, always exists) in the app configuration (UI: Config → Images; super-admin: `GET`/`PUT /api/config/app`, send the
   whole `imagePresets` array; a preset may add `watermark` `{text, position, color, background, opacity, margin, size}` — text ≤ 200 chars, only `{{attribution}}` as placeholder, drawn on derived versions only, no protection for the public original). Each image is then served, generated on first request and
   cached, at the public URL `GET /{app}/api/file/{preset}/{file_uuid}.{webp|jpg}` (`uuid` is returned with every file; the integer id is not an address); unknown preset,
   wrong extension or non-image is a plain 404. Derived versions are sent without login only when the preset is `access: "public"` AND the file is marked `public` (new files start private; presets default to `inherit`, i.e. whoever may read the original; a preset can be `enabled: false`, and the built-in `thumb` is always on); otherwise they need a principal who may read the file. Originals are read with

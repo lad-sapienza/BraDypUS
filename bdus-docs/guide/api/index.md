@@ -369,7 +369,7 @@ associated RS data.
 
 ## Images in several sizes <Badge type="tip" text="v5.18.0" />
 
-For a website or frontend that shows the images, define **presets** in the app settings (name,
+For a website or frontend that shows the images, define **presets** in **Config → Images** (name,
 width and/or height, *cover* or *inside*, WebP/JPG, quality) and use
 
 ```

@@ -97,6 +97,7 @@ const ConfigValidation = defineAsyncComponent(() => import('@/components/config/
 const ConfigGeoface    = defineAsyncComponent(() => import('@/components/config/ConfigGeoface.vue'))
 const ConfigApiKeys    = defineAsyncComponent(() => import('@/components/config/ApiKeysPanel.vue'))
 const ConfigMcp        = defineAsyncComponent(() => import('@/components/config/McpPanel.vue'))
+const ConfigImages     = defineAsyncComponent(() => import('@/components/config/ConfigImages.vue'))
 const ConfigCharMaps   = defineAsyncComponent(() => import('@/components/config/CharMapsPanel.vue'))
 const ConfigRelations  = defineAsyncComponent(() => import('@/components/config/ConfigRelations.vue'))
 const ConfigTableForm  = defineAsyncComponent(() => import('@/components/config/ConfigTableForm.vue'))
@@ -111,7 +112,7 @@ const route  = useRoute()
 const router = useRouter()
 
 // ── Navigation state derived from URL ─────────────────────────────────
-// panel: 'app' | 'validation' | 'geoface' | 'charmaps' | 'apikeys' | 'mcp' | 'relations' | 'table' | 'fields' | null
+// panel: 'app' | 'validation' | 'images' | 'geoface' | 'charmaps' | 'apikeys' | 'mcp' | 'relations' | 'table' | 'fields' | null
 const panel         = computed(() => route.params.panel ?? null)
 const selectedTable = computed(() => route.params.tb    ?? null)
 
@@ -135,6 +136,7 @@ function onNavSelect(fn, arg) {
 const PANEL_LABEL_KEY = {
   app:        'app_settings',
   validation: 'validate_app',
+  images:     'images',
   geoface:    'geoface',
   charmaps:   'char_maps_title',
   apikeys:    'api_keys',
@@ -157,6 +159,7 @@ const currentSectionLabel = computed(() => {
 const activeComponent = computed(() => {
   if (panel.value === 'app')        return ConfigAppForm
   if (panel.value === 'validation') return ConfigValidation
+  if (panel.value === 'images')     return ConfigImages
   if (panel.value === 'geoface')    return ConfigGeoface
   if (panel.value === 'charmaps')   return ConfigCharMaps
   if (panel.value === 'apikeys')    return ConfigApiKeys

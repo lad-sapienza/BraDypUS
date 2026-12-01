@@ -5,6 +5,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Image settings have their own panel: Config → Images.** Max image size, format conversion and the
+  derived-image presets (with watermark and cache clearing) moved out of *App settings* and are saved on their
+  own. `PUT /api/config/app` now writes only the settings present in the request: before, the ones left out
+  (status, language, image conversion…) were reset to their defaults, so a partial save is now safe.
+
 ### Added
 
 - **Per-table switch for "Duplicate record".** *Configuration → Tables → (table) → Allow duplicating records*

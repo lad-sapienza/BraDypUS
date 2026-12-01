@@ -52,154 +52,6 @@
           <ATextarea v-model:value="form.definition" :rows="3" style="width:100%" />
         </div>
 
-        <div class="cfg-form-row">
-          <div class="cfg-form-field">
-            <label>{{ t('max_image_size') }}</label>
-            <AInput v-model:value="form.maxImageSize" size="small" placeholder="1500" />
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ── Images ──────────────────────────────────────────────── -->
-      <section class="cfg-section">
-        <div class="cfg-section-title">{{ t('images') }}</div>
-
-        <div class="cfg-form-row">
-          <div class="cfg-form-field">
-            <label>{{ t('image_convert') }}</label>
-            <ASwitch class="cfg-switch" v-model:checked="form.imageConvert" />
-            <small class="cfg-hint">{{ t('image_convert_hint') }}</small>
-          </div>
-        </div>
-
-        <div v-if="form.imageConvert" class="cfg-form-row">
-          <div class="cfg-form-field">
-            <label>{{ t('image_format') }}</label>
-            <ASelect v-model:value="form.imageFormat" :options="imageFormatOptions" size="small" />
-          </div>
-          <div class="cfg-form-field">
-            <label>{{ t('image_quality') }}</label>
-            <AInputNumber v-model:value="form.imageQuality" :min="1" :max="100" size="small" />
-          </div>
-          <div class="cfg-form-field">
-            <label>{{ t('image_dpi') }}</label>
-            <AInputNumber v-model:value="form.imageDpi" :min="1" size="small" />
-          </div>
-        </div>
-        <small v-if="form.imageConvert" class="cfg-hint">{{ t('image_convert_exif_hint') }}</small>
-
-        <!-- Derived-image presets -->
-        <div class="cfg-form-field" style="margin-top:1rem">
-          <label>{{ t('image_presets') }}</label>
-          <small class="cfg-hint">{{ t('image_presets_hint') }}</small>
-          <div v-for="(p, i) in form.imagePresets" :key="i" class="cfg-preset">
-          <div class="cfg-form-row" style="align-items:flex-end">
-            <div class="cfg-form-field">
-              <label>{{ t('preset_name') }}</label>
-              <AInput v-model:value="p.name" size="small" placeholder="thumb-large" :maxlength="32" :disabled="isSystemPreset(p)" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('preset_width') }}</label>
-              <AInputNumber v-model:value="p.width" :min="16" :max="10000" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('preset_height') }}</label>
-              <AInputNumber v-model:value="p.height" :min="16" :max="10000" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('preset_fit') }}</label>
-              <ASelect v-model:value="p.fit" :options="presetFitOptions" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('image_format') }}</label>
-              <ASelect v-model:value="p.format" :options="imageFormatOptions" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('image_quality') }}</label>
-              <AInputNumber v-model:value="p.quality" :min="1" :max="100" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('preset_watermark') }}</label>
-              <ASwitch class="cfg-switch" :checked="!!p.watermark" @change="on => toggleWatermark(p, on)" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('preset_access') }}</label>
-              <ASelect v-model:value="p.access" :options="presetAccessOptions" size="small" style="min-width:11rem" data-test="preset-access" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('preset_enabled') }}</label>
-              <ASwitch class="cfg-switch" :checked="p.enabled !== false" :disabled="isSystemPreset(p)" data-test="preset-enabled"
-                @change="on => p.enabled = on" />
-            </div>
-            <APopconfirm
-              v-if="isSavedPreset(p)"
-              :title="t('preset_clear_cache_confirm', p.name)"
-              :ok-text="t('yes')"
-              :cancel-text="t('no')"
-              @confirm="clearCache(p.name)"
-            >
-              <AButton size="small" :loading="clearing === p.name">{{ t('preset_clear_cache') }}</AButton>
-            </APopconfirm>
-            <APopconfirm
-              v-if="!isSystemPreset(p)"
-              :title="p.name ? t('preset_delete_confirm', p.name) : t('preset_delete_confirm_unnamed')"
-              :ok-text="t('delete')"
-              :cancel-text="t('cancel')"
-              ok-type="danger"
-              @confirm="form.imagePresets.splice(i, 1)"
-            >
-              <AButton size="small" danger>{{ t('delete') }}</AButton>
-            </APopconfirm>
-          </div>
-          <!-- What this preset does: published to anyone, switched off, or the built-in one -->
-          <div class="cfg-preset-notes">
-            <ATag v-if="p.access === 'public' && p.enabled !== false" color="orange" data-test="preset-public-tag">{{ t('preset_public_warning') }}</ATag>
-            <ATag v-if="p.enabled === false" data-test="preset-disabled-tag">{{ t('preset_disabled_tag') }}</ATag>
-            <ATag v-if="isSystemPreset(p)" color="blue">{{ t('preset_builtin_tag') }}</ATag>
-          </div>
-          <div v-if="p.watermark" class="cfg-form-row" style="align-items:flex-end; margin-left:1rem">
-            <div class="cfg-form-field" style="flex:2; min-width:14rem">
-              <label>{{ t('wm_text') }}</label>
-              <AInput v-model:value="p.watermark.text" size="small" :maxlength="200" placeholder="© {{attribution}}" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('wm_position') }}</label>
-              <ASelect v-model:value="p.watermark.position" :options="watermarkPositionOptions" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('wm_color') }}</label>
-              <input type="color" v-model="p.watermark.color" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('wm_background') }}</label>
-              <span>
-                <ASwitch class="cfg-switch" :checked="!!p.watermark.background"
-                  @change="on => p.watermark.background = on ? '#000000' : null" />
-                <input v-if="p.watermark.background" type="color" v-model="p.watermark.background" style="margin-left:.5rem" />
-              </span>
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('wm_opacity') }}</label>
-              <AInputNumber v-model:value="p.watermark.opacity" :min="0" :max="100" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('wm_size') }}</label>
-              <AInputNumber v-model:value="p.watermark.size" :min="1" :max="20" size="small" />
-            </div>
-            <div class="cfg-form-field">
-              <label>{{ t('wm_margin') }}</label>
-              <AInputNumber v-model:value="p.watermark.margin" :min="0" :max="25" size="small" />
-            </div>
-          </div>
-          <small v-if="p.watermark" class="cfg-hint" style="margin-left:1rem">{{ t('wm_hint') }}</small>
-          </div>
-          <div>
-            <AButton size="small" :disabled="form.imagePresets.length >= 20" @click="addPreset">{{ t('add_preset') }}</AButton>
-          </div>
-          <small class="cfg-hint">{{ t('preset_url_hint') }}</small>
-        </div>
-
       </section>
 
       <!-- ── Access ──────────────────────────────────────────────── -->
@@ -321,7 +173,7 @@
 import { LoadingOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Button as AButton, Input, Select as ASelect, Alert as AAlert, Popconfirm as APopconfirm, Switch as ASwitch, InputNumber as AInputNumber, Tag as ATag } from 'ant-design-vue'
+import { Button as AButton, Input, Select as ASelect, Alert as AAlert, Popconfirm as APopconfirm, Switch as ASwitch } from 'ant-design-vue'
 import { useToast, useConfirm } from '@/composables/useNotify'
 import { useI18n, availableLocales } from '@/i18n'
 import { api, assetUrl } from '@/api'
@@ -342,7 +194,6 @@ const error         = ref(null)
 const form          = ref(null)
 // JSON of the form as last loaded or saved: what "unsaved changes" is measured against.
 const saved         = ref('')
-const clearing      = ref(null)   // name of the preset whose cache is being emptied
 // Available UI languages — owned by the frontend, not fetched from the backend.
 // To add a new locale: add the JSON file to src/locale/ and add an entry here.
 const langs         = availableLocales.map(l => l.code)
@@ -352,24 +203,6 @@ const dbEngines     = ref([])
 const statusSelectOptions = computed(() => statusOptions.value.map(v => ({ value: v, label: v })))
 const dbEngineOptions     = computed(() => dbEngines.value.map(v => ({ value: v, label: v })))
 const colorPalette  = COLOR_PALETTE
-const presetFitOptions = computed(() => [
-  { value: 'cover',  label: t('preset_fit_cover') },
-  { value: 'inside', label: t('preset_fit_inside') },
-])
-const WM_POSITIONS = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right']
-const watermarkPositionOptions = computed(() => WM_POSITIONS.map(v => ({ value: v, label: t('wm_pos_' + v.replace('-', '_')) })))
-function toggleWatermark(p, on) {
-  if (on) {
-    p.watermark = { text: '© {{attribution}}', position: 'bottom-right', color: '#ffffff', background: '#000000', opacity: 60, margin: 2, size: 4 }
-  } else {
-    delete p.watermark
-  }
-}
-const imageFormatOptions = [
-  { value: 'webp', label: 'WebP' },
-  { value: 'jpg',  label: 'JPG' },
-]
-
 // Only google/orcid are supported server-side (Bdus\Controllers\OAuth::SUPPORTED).
 const oauthProviders = [
   { id: 'google', label: 'Google' },
@@ -424,42 +257,6 @@ function cancelChanges() {
   if (saved.value) form.value = JSON.parse(saved.value)
 }
 
-// Only presets already saved have a cache; a new or renamed one has nothing yet.
-function isSavedPreset(p) {
-  if (!p.name || !saved.value) return false
-  return (JSON.parse(saved.value).imagePresets ?? []).some(sp => sp.name === p.name)
-}
-
-async function clearCache(name) {
-  clearing.value = name
-  try {
-    const res = await api.post(`/api/config/image-presets/${encodeURIComponent(name)}/purge`, {})
-    const ok  = res.status === 'success'
-    toast.add({
-      severity: ok ? 'success' : 'error',
-      summary:  ok ? t('ok_preset_cache_purged') : t(res.code),
-      detail:   ok ? t('preset_cache_removed', res.removed ?? 0) : undefined,
-      life: 4000
-    })
-  } catch (e) {
-    toast.add({ severity: 'error', summary: e.message, life: 4000 })
-  } finally {
-    clearing.value = null
-  }
-}
-
-function addPreset() {
-  // New presets follow the original: nothing is published unless you choose to
-  form.value.imagePresets.push({ name: '', width: 800, height: 600, fit: 'cover', format: 'webp', quality: 80, access: 'inherit', enabled: true })
-}
-
-// The built-in `thumb` feeds the table and card views: it can be redefined but never removed or switched off.
-const isSystemPreset = p => p?.name === 'thumb'
-const presetAccessOptions = computed(() => [
-  { value: 'inherit', label: t('preset_access_inherit') },
-  { value: 'public',  label: t('preset_access_public') },
-])
-
 async function load() {
   loading.value = true
   error.value   = null
@@ -467,9 +264,6 @@ async function load() {
     const res = await api.get('/api/config/app')
     if (res.status === 'error') throw new Error(t(res.code))
     form.value          = { ...res.main }
-    form.value.imagePresets = Array.isArray(res.main.imagePresets)
-      ? res.main.imagePresets.map(p => ({ ...p, ...(p.watermark ? { watermark: { ...p.watermark } } : {}) }))
-      : []
     // Normalise so every provider always has both fields, even when config.json
     // has no "oauth" section at all yet (fresh app) or only lists one provider.
     const oauth = res.main.oauth ?? {}
@@ -491,9 +285,9 @@ async function load() {
 async function save() {
   saving.value = true
   try {
-    // mail_configured is server-derived/read-only — don't post it back. `mcp` has its
-    // own panel: posting the copy loaded here could overwrite what was saved there.
-    const { mail_configured, mcp, ...payload } = form.value
+    // mail_configured is server-derived/read-only — don't post it back. `mcp` and the image
+    // settings have their own panels: posting the copy loaded here could overwrite what was saved there.
+    const { mail_configured, mcp, maxImageSize, imageConvert, imageFormat, imageQuality, imageDpi, imagePresets, ...payload } = form.value
     const res = await api.put('/api/config/app', payload)
     if (res.status === 'success') snapshot()
     toast.add({

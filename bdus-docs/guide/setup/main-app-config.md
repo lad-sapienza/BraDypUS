@@ -19,7 +19,7 @@ Open it from **Config → App settings** (the first panel in the sidebar).
 | **Language** | Default UI language (`en` or `it`) |
 | **Status** | `on` = fully active; `off` = read-only for non-admins; `freeze` = no writes at all |
 | **DB engine** | `sqlite`, `mysql`, or `pgsql` (set at creation, not changeable here) |
-| **Max image size** | If set, uploaded images are automatically downscaled to fit within this pixel bound |
+| **Max image size** | Moved to the **Images** panel (see [Images](#images)) |
 
 ## Status values
 
@@ -31,8 +31,13 @@ Use `freeze` before performing a backup or migration.
 
 ## Images
 
-Beyond **Max image size** (in the Fields table above), an **Images** section
-lets you optionally standardize the format of every uploaded image:
+All the image settings have their own panel, **Config → Images** <Badge type="tip" text="v5.33.0" />,
+saved separately from the App settings. It holds **Max image size** (if set, uploaded images are
+automatically downscaled to fit within this pixel bound), the format conversion below and the
+derived-image presets (with their watermark). Nothing changes in how existing applications behave:
+the settings are the same, only their place in the interface is new.
+
+Besides **Max image size**, you can optionally standardize the format of every uploaded image:
 
 | Field | Description |
 |---|---|

@@ -23,6 +23,15 @@
       </button>
       <button
         class="cfg-action-btn"
+        :class="{ active: active === 'images' }"
+        @click="$emit('select', 'images')"
+        :title="t('images')"
+      >
+        <PictureOutlined />
+        <span>{{ t('images') }}</span>
+      </button>
+      <button
+        class="cfg-action-btn"
         :class="{ active: active === 'geoface' }"
         @click="$emit('select', 'geoface')"
         :title="t('geoface')"
@@ -146,7 +155,7 @@
 </template>
 
 <script setup>
-import { ApartmentOutlined, BarsOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined, DatabaseOutlined, ExportOutlined, FontSizeOutlined, KeyOutlined, LoadingOutlined, PlusOutlined, RobotOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, BarsOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined, DatabaseOutlined, ExportOutlined, FontSizeOutlined, KeyOutlined, LoadingOutlined, PictureOutlined, PlusOutlined, RobotOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import Sortable       from 'sortablejs'
 import { useConfigStore } from '@/stores/config'

@@ -2,280 +2,231 @@
   <AppLayout>
     <div class="home-page">
 
-      <!-- Welcome text (between banner and cards) -->
-      <div v-if="welcomeContent || isAdmin" class="welcome-section">
-
-        <!-- View mode -->
-        <div v-if="!editingWelcome">
-          <div
-            v-if="welcomeContent"
-            class="welcome-body"
-            v-html="renderedWelcome"
-          />
-          <div v-else class="welcome-empty">
-            <InfoCircleOutlined />
-            {{ t('welcome_empty_hint') }}
-          </div>
-          <div v-if="isAdmin" class="welcome-actions">
-            <AButton size="small" @click="startEdit">
-              <template #icon><EditOutlined /></template>
-              {{ t('edit') }}
-            </AButton>
-          </div>
-        </div>
-
-        <!-- Edit mode (admin only) -->
-        <div v-else class="welcome-editor">
-          <ATextarea
-            v-model:value="editBuffer"
-            :placeholder="t('welcome_placeholder')"
-            :rows="8"
-            class="w-full welcome-textarea"
-            auto-size
-          />
-          <div class="welcome-editor-hint">
-            <InfoCircleOutlined />
-            {{ t('welcome_md_hint') }}
-          </div>
-          <div class="welcome-editor-actions">
-            <AButton size="small" @click="cancelEdit">{{ t('cancel') }}</AButton>
-            <AButton type="primary" size="small" :loading="saving" @click="saveWelcome">
-              <template #icon><CheckOutlined /></template>
-              {{ t('save') }}
-            </AButton>
-          </div>
-        </div>
-      </div>
-
       <div class="page-header">
         <h2>{{ t('dashboard') }}</h2>
-      </div>
-
-      <div class="cards-grid">
-        <ACard v-for="item in modules" :key="item.labelKey">
-          <template #cover>
-            <div class="card-icon-header">
-              <component :is="resolveIcon(item.icon)" />
-            </div>
-          </template>
-          <ACardMeta :title="t(item.labelKey)" :description="t(item.descKey)" />
-          <template #actions>
-            <AButton
-              type="link"
-              :disabled="!item.route"
-              @click="item.route && $router.push(item.route)"
-            >
-              {{ t('open') }} <ArrowRightOutlined />
+        <div class="header-actions">
+          <template v-if="editMode">
+            <ASegmented v-if="isAdmin" v-model:value="editScope" :options="scopeOptions" @change="onScopeChange" />
+            <ASelect
+              v-if="isAdmin && editScope === 'group'"
+              v-model:value="groupId"
+              :options="groupOptions"
+              :placeholder="t('block_pick_group')"
+              style="min-width: 12rem"
+              @change="loadScope"
+            />
+            <AButton type="primary" :disabled="editScope === 'group' && !groupId" @click="openEditor(null)">
+              <template #icon><PlusOutlined /></template>{{ t('block_add') }}
             </AButton>
+            <AButton @click="stopEdit">{{ t('done') }}</AButton>
           </template>
-        </ACard>
+          <AButton v-else @click="startEdit">
+            <template #icon><EditOutlined /></template>{{ t('block_customise') }}
+          </AButton>
+        </div>
       </div>
 
+      <AAlert v-if="editMode && editScope !== 'user'" type="info" show-icon class="scope-note"
+        :message="t(editScope === 'project' ? 'block_scope_project_note' : 'block_scope_group_note')" />
+
+      <ASpin v-if="loading" />
+      <div v-else class="dash-grid">
+        <DashboardBlock
+          v-for="(b, i) in shown"
+          :key="b.id + ':' + version"
+          :block="b"
+          :edit-mode="editMode"
+          :allow-hide="editScope === 'user'"
+          :can-move-up="canMove(b, i, -1)"
+          :can-move-down="canMove(b, i, 1)"
+          @move="d => move(b, d)"
+          @hide="hide(b)"
+          @edit="openEditor(b)"
+          @remove="remove(b)"
+        />
+      </div>
+
+      <div v-if="editMode && editScope === 'user' && dash.hidden_blocks?.length" class="hidden-blocks">
+        <div class="dash-muted">{{ t('block_hidden_list') }}</div>
+        <ATag v-for="b in dash.hidden_blocks" :key="b.id" class="hidden-chip" @click="unhide(b)">
+          <EyeOutlined /> {{ blockLabel(b) }}
+        </ATag>
+      </div>
+
+      <div v-if="!loading && !shown.length" class="dash-muted">{{ t('block_none') }}</div>
+
+      <BlockEditor
+        :open="editorOpen"
+        :block="editing"
+        :scope="editScope"
+        :owner-id="editScope === 'group' ? groupId : null"
+        :limits="{ rows: 20 }"
+        @close="editorOpen = false"
+        @saved="onSaved"
+      />
     </div>
   </AppLayout>
 </template>
 
 <script setup>
-import { ArrowRightOutlined, CheckOutlined, EditOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import { marked } from 'marked'
+import { EditOutlined, PlusOutlined, EyeOutlined } from '@ant-design/icons-vue'
+import { Button as AButton, Segmented as ASegmented, Select as ASelect, Spin as ASpin, Tag as ATag, Alert as AAlert, Modal } from 'ant-design-vue'
 import AppLayout from '@/components/AppLayout.vue'
+import DashboardBlock from '@/components/dashboard/DashboardBlock.vue'
+import BlockEditor from '@/components/dashboard/BlockEditor.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from '@/i18n'
 import { api } from '@/api'
 import { useToast } from '@/composables/useNotify'
-import { resolveIcon } from '@/utils/icons'
-import { Card as ACard, Button as AButton, Input } from 'ant-design-vue'
+import { useTables } from '@/composables/useTables'
+import { moveId } from '@/utils/dashboard'
 
-const ACardMeta = ACard.Meta
-const ATextarea = Input.TextArea
-
-const route = useRoute()
-const auth  = useAuthStore()
+const auth = useAuthStore()
 const { t } = useI18n()
 const toast = useToast()
+const { loadTables } = useTables()
 
-const appName       = ref('')
-const appDefinition = ref('')
+const dash = ref({ blocks: [], hidden: [], order: [], hidden_blocks: [], defaults: true })
+const scopeBlocks = ref([])          // the blocks of the project/group being edited
+const loading = ref(true)
+const version = ref(0)               // bumped to make every block reload its data
+const editMode = ref(false)
+const editScope = ref('user')
+const groupId = ref(null)
+const groups = ref([])
+const editorOpen = ref(false)
+const editing = ref(null)
 
-// ── Welcome text ──────────────────────────────────────────────────────────────
-const welcomeContent  = ref('')   // raw MD/HTML from server
-const editingWelcome  = ref(false)
-const editBuffer      = ref('')
-const saving          = ref(false)
+const isAdmin = computed(() => (auth.user?.privilege_value ?? 99) <= 10)
+const scopeOptions = computed(() => [
+  { value: 'user', label: t('block_scope_mine') },
+  { value: 'project', label: t('block_scope_project') },
+  { value: 'group', label: t('block_scope_group') },
+])
+const groupOptions = computed(() => groups.value.map(g => ({ value: g.id, label: g.name })))
+const shown = computed(() => (editMode.value && editScope.value !== 'user' ? scopeBlocks.value : dash.value.blocks))
 
-const isAdmin = computed(() => {
-  const priv = auth.user?.privilege_value
-  return priv !== undefined && priv <= 1    // super admin: FrontpageEditor::saveWelcome
-})
-
-// Render MD + raw HTML (marked passes HTML through unchanged)
-const renderedWelcome = computed(() => marked.parse(welcomeContent.value || ''))
-
-function startEdit() {
-  editBuffer.value    = welcomeContent.value
-  editingWelcome.value = true
+function blockLabel(b) {
+  return b.config?.title || t('block_type_' + b.type)
 }
 
-function cancelEdit() {
-  editingWelcome.value = false
+async function loadDash() {
+  const res = await api.get('/api/dashboard')
+  if (res.status === 'success') dash.value = res
+  version.value++
 }
 
-async function saveWelcome() {
-  saving.value = true
-  try {
-    const res = await api.put('/api/welcome', { content: editBuffer.value })
-    if (res.status === 'success') {
-      welcomeContent.value  = editBuffer.value
-      editingWelcome.value  = false
-      toast.add({ severity: 'success', summary: t('save'), detail: t(res.code), life: 3000 })
-    } else {
-      toast.add({ severity: 'error', summary: t('error'), detail: t(res.code ?? 'error'), life: 4000 })
-    }
-  } catch (e) {
-    toast.add({ severity: 'error', summary: t('error'), detail: String(e), life: 4000 })
-  } finally {
-    saving.value = false
+async function loadScope() {
+  if (editScope.value === 'user') return
+  if (editScope.value === 'group' && !groupId.value) { scopeBlocks.value = []; return }
+  const q = `scope=${editScope.value}` + (editScope.value === 'group' ? `&owner_id=${groupId.value}` : '')
+  const res = await api.get(`/api/dashboard/blocks?${q}`)
+  scopeBlocks.value = res.status === 'success' ? res.blocks.map(b => ({ ...b, editable: true })) : []
+  version.value++
+}
+
+async function startEdit() {
+  editMode.value = true
+  editScope.value = 'user'
+  if (isAdmin.value && !groups.value.length) {
+    const g = await api.get('/api/groups').catch(() => null)
+    groups.value = g?.groups ?? []
   }
+}
+async function stopEdit() {
+  editMode.value = false
+  editScope.value = 'user'
+  await loadDash()
+}
+
+async function onScopeChange() {
+  if (editScope.value === 'project' && dash.value.defaults) {
+    // the generated default dashboard becomes real rows the first time it is edited
+    const res = await api.post('/api/dashboard/materialise')
+    if (res.status !== 'success') return fail(res)
+  }
+  await loadScope()
+}
+
+function openEditor(b) {
+  editing.value = b
+  editorOpen.value = true
+}
+async function onSaved() {
+  editorOpen.value = false
+  toast.add({ severity: 'success', summary: t('save'), life: 2000 })
+  if (editScope.value === 'user') await loadDash()
+  else { await loadScope(); dash.value.defaults = false }
+}
+
+function remove(b) {
+  Modal.confirm({
+    title: t('confirm_delete'),
+    okText: t('delete'),
+    okType: 'danger',
+    cancelText: t('cancel'),
+    async onOk() {
+      const res = await api.delete(`/api/dashboard/blocks/${b.id}`)
+      if (res.status !== 'success') return fail(res)
+      if (editScope.value === 'user') await loadDash()
+      else await loadScope()
+    },
+  })
+}
+
+function fail(res) {
+  toast.add({ severity: 'error', summary: t('error'), detail: t(res?.code ?? 'generic_error'), life: 4000 })
+}
+
+// ── Order ─────────────────────────────────────────────────────────────────────
+function canMove(b, i, delta) {
+  if (!editMode.value || b.default) return false
+  if (editScope.value === 'user' && b.lock_mode === 'locked') return false
+  const j = i + delta
+  const other = shown.value[j]
+  return !!other && !other.default && !(editScope.value === 'user' && other.lock_mode === 'locked')
+}
+
+async function move(b, delta) {
+  const ids = moveId(shown.value.map(x => x.id), b.id, delta)
+  if (editScope.value === 'user') {
+    const order = ids.filter(id => typeof id === 'number' && shown.value.find(x => x.id === id)?.lock_mode !== 'locked')
+    const res = await api.put('/api/dashboard/mine', { hidden: dash.value.hidden, order })
+    if (res.status !== 'success') return fail(res)
+    await loadDash()
+  } else {
+    const res = await api.put('/api/dashboard/order', { scope: editScope.value, owner_id: groupId.value, ids })
+    if (res.status !== 'success') return fail(res)
+    await loadScope()
+  }
+}
+
+async function hide(b) {
+  const res = await api.put('/api/dashboard/mine', { hidden: [...dash.value.hidden, b.id], order: dash.value.order })
+  if (res.status !== 'success') return fail(res)
+  await loadDash()
+}
+async function unhide(b) {
+  const res = await api.put('/api/dashboard/mine', { hidden: dash.value.hidden.filter(id => id !== b.id), order: dash.value.order })
+  if (res.status !== 'success') return fail(res)
+  await loadDash()
 }
 
 onMounted(async () => {
-  // Load app info and welcome text in parallel
-  const [infoRes, welcomeRes] = await Promise.allSettled([
-    api.get('/api/info/app'),
-    api.get('/api/welcome'),
-  ])
-
-  if (infoRes.status === 'fulfilled' && infoRes.value.status === 'success') {
-    appName.value       = infoRes.value.name
-    appDefinition.value = infoRes.value.definition
-  }
-
-  if (welcomeRes.status === 'fulfilled') {
-    welcomeContent.value = welcomeRes.value.content ?? ''
-  }
-})
-
-const modules = computed(() => {
-  const a = `/${route.params.app}`
-  return [
-    { labelKey: 'data_mng',         icon: 'pi-database',   descKey: 'module_data_desc',          route: `${a}/data`         },
-    { labelKey: 'user_mng',         icon: 'pi-users',       descKey: 'module_users_desc',         route: `${a}/users`        },
-    { labelKey: 'sys_config',       icon: 'pi-cog',         descKey: 'module_settings_desc',      route: `${a}/config`       },
-    { labelKey: 'design_templates', icon: 'pi-palette',     descKey: 'module_templates_desc',     route: `${a}/templates`    },
-    { labelKey: 'vocabulary_mng',   icon: 'pi-book',        descKey: 'module_vocabularies_desc',  route: `${a}/vocabularies` },
-    { labelKey: 'backup',           icon: 'pi-server',      descKey: 'module_backup_desc',        route: `${a}/backups`      },
-    { labelKey: 'import_data',      icon: 'pi-download',    descKey: 'module_import_desc',        route: `${a}/import`       },
-    { labelKey: 'history',          icon: 'pi-clock',       descKey: 'module_history_desc',       route: `${a}/history`      },
-    { labelKey: 'find_replace',     icon: 'pi-search-plus', descKey: 'module_find_replace_desc',  route: `${a}/find-replace` },
-  ]
+  await Promise.allSettled([loadTables(), loadDash()])
+  loading.value = false
 })
 </script>
 
 <style scoped>
-.home-page {
-  padding: 2rem;
-  overflow-y: auto;
-  height: 100%;
-}
-
-
-/* ── Welcome section ─────────────────────────────────────── */
-.welcome-section {
-  margin-bottom: 2rem;
-  padding: 1.25rem 1.5rem;
-  background: var(--p-surface-card);
-  border: 1px solid var(--p-surface-border);
-  border-radius: var(--p-border-radius-lg);
-}
-
-.welcome-body {
-  line-height: 1.7;
-  color: var(--p-text-color);
-}
-
-/* Scope markdown-generated styles */
-.welcome-body :deep(h1),
-.welcome-body :deep(h2),
-.welcome-body :deep(h3) {
-  font-weight: 600;
-  margin: 0.75rem 0 0.4rem;
-  color: var(--p-text-color);
-}
-
-.welcome-body :deep(p)  { margin: 0.4rem 0; }
-.welcome-body :deep(ul),
-.welcome-body :deep(ol) { padding-left: 1.5rem; margin: 0.4rem 0; }
-.welcome-body :deep(a)  { color: var(--p-primary-color); }
-.welcome-body :deep(code) {
-  background: var(--p-surface-ground);
-  padding: 0.1em 0.3em;
-  border-radius: 3px;
-  font-size: 0.88em;
-}
-
-.welcome-empty {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--p-text-muted-color);
-  font-size: 0.9rem;
-}
-
-.welcome-actions {
-  margin-top: 0.75rem;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.welcome-editor { display: flex; flex-direction: column; gap: 0.5rem; }
-
-.welcome-textarea { font-family: monospace; font-size: 0.88rem; }
-
-.welcome-editor-hint {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  color: var(--p-text-muted-color);
-}
-
-.welcome-editor-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-/* ── Section header ───────────────────────────────────────── */
-.page-header {
-  margin-bottom: 1.25rem;
-}
-
-.page-header h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin: 0;
-}
-
-/* ── Cards ────────────────────────────────────────────────── */
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1.2rem;
-}
-
-.card-icon-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 80px;
-  background: var(--p-highlight-background);
-}
-
-.card-icon-header .anticon {
-  font-size: 2rem;
-  color: var(--p-primary-color);
-}
+.home-page { padding: 2rem; overflow-y: auto; height: 100%; }
+.page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+.page-header h2 { font-size: 1.25rem; font-weight: 600; margin: 0; }
+.header-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.scope-note { margin-bottom: 1rem; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.2rem; }
+.dash-muted { color: var(--p-text-muted-color); font-size: .85rem; }
+.hidden-blocks { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.hidden-chip { cursor: pointer; }
 </style>

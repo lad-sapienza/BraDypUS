@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.32.2] - 2026-12-01
+
 ### Fixed
 
 - **A dropdown field can be emptied again.** Single-choice dropdowns (`select`, `combo_select`) had no way to go

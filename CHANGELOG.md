@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.33.1] - 2026-12-02
+
 ### Fixed
 
 - **Forms offer only the values group rules accept.** With pinned values (`enforce`), lists still showed every

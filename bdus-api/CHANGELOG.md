@@ -5,6 +5,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.33.1] - 2026-12-02
+
+### Fixed
+
+- **Forms offer only the values group rules accept.** With pinned values (`enforce`), lists still showed every
+  value and the save then refused it. Restricted fields of the record form and of the file details are now a
+  list of the allowed values only (preselected when there is one on a new record; fields filled in by the
+  server are not editable). `GET /api/record/{tb}/new` and `/{id}` mark them with `allowed_values` and
+  `auto_value`; `GET /api/files?ids=` (one id) with `field_limits`.
+
 ## [5.33.0] - 2026-12-01
 
 ### Changed

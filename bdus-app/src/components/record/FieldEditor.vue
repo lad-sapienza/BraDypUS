@@ -11,6 +11,22 @@
       {{ modelValue ?? '—' }}
     </div>
 
+    <!-- restricted by group rules: only the values the server accepts, whatever the type -->
+    <template v-else-if="restricted">
+      <div v-if="schema.auto_value" class="field-value-readonly">{{ t('value_set_by_server') }}</div>
+      <ASelect
+        v-else
+        :value="asValue(modelValue) ?? undefined"
+        @update:value="onInput"
+        :options="restrictedOptions"
+        :placeholder="t('select_placeholder')"
+        :status="showError ? 'error' : undefined"
+        show-search
+        :filter-option="filterOption"
+        class="field-input w-full"
+      />
+    </template>
+
     <!-- md: Markdown textarea with formatting toolbar + live preview toggle -->
     <div v-else-if="schema.type === 'md'" class="md-editor-wrap">
       <div class="md-toolbar">
@@ -237,6 +253,7 @@ import { api }     from '@/api'
 import { useI18n } from '@/i18n'
 import { validateField } from '@/utils/fieldValidation'
 import { normalizeOptions, selectedValues, withSelected, clearedToNull } from '@/utils/fieldOptions'
+import { asValue, isAllowed, isRestricted } from '@/utils/allowedValues'
 import CharPalette from './CharPalette.vue'
 import { onMounted, watch } from 'vue'
 
@@ -367,9 +384,28 @@ watch(() => props.modelValue, (val) => {
   }, 600)
 })
 
+// ── Restricted by group rules ───────────────────────────────────
+const restricted = computed(() => isRestricted(props.schema))
+
+const restrictedOptions = computed(() => {
+  const label = o => props.schema.type !== 'boolean' ? o.label : t(o.value === '1' ? 'yes' : 'no')
+  const list  = props.schema.allowed_values.map(o => ({ value: o.value, label: label(o) }))
+  // A stored value that is no longer allowed stays visible, but cannot be picked.
+  const current = asValue(props.modelValue)
+  if (current !== null && !isAllowed(props.schema, current)) {
+    list.push({ value: current, label: current, disabled: true })
+  }
+  return list
+})
+
+/** A stored value the rules refuse is flagged right away. */
+const storedNotAllowed = computed(() =>
+  restricted.value && asValue(props.modelValue) !== null && !isAllowed(props.schema, props.modelValue)
+)
+
 /** Show the sync error when the user has interacted OR parent forces it */
 const showError = computed(() =>
-  (dirty.value || forceValidate.value) && !!validationError.value
+  (dirty.value || forceValidate.value || storedNotAllowed.value) && !!validationError.value
 )
 
 /** True when either sync or async validation fails (used by RecordView for pre-save gate) */
@@ -521,7 +557,7 @@ const multiSelectArray = computed(() => {
 // open the dropdown). The @before-show guard (optionsLoaded flag) prevents a second
 // fetch when the user actually opens the panel.
 onMounted(() => {
-  if (['select', 'combo_select', 'multi_select'].includes(props.schema.type)) {
+  if (!restricted.value && ['select', 'combo_select', 'multi_select'].includes(props.schema.type)) {
     loadOptions()
   }
 })

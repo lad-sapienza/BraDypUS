@@ -5,6 +5,8 @@
 // The server (Record::validateFieldValue) stays authoritative and mirrors them.
 // `no_dupl` is asynchronous and lives in FieldEditor.
 
+import { isAllowed, isRestricted } from './allowedValues.js'
+
 const RE_INT   = /^-?\d+$/
 const RE_REAL  = /^-?\d+(\.\d+)?$/          // decimal point only, no comma, no exponent
 const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -17,6 +19,12 @@ const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function validateField(schema, value) {
   const check   = schema.check ?? []
   const isEmpty = value === null || value === undefined || value === ''
+
+  // Group rules: only the allowed values (type checks do not matter then).
+  if (isRestricted(schema) && !schema.readonly) {
+    if (isEmpty) return schema.auto_value ? null : ['field_required']
+    return isAllowed(schema, value) ? null : ['value_not_allowed']
+  }
 
   if (schema.required && isEmpty) return ['field_required']
   if (isEmpty) return null

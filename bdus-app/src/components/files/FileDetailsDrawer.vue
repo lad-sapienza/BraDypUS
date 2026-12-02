@@ -91,7 +91,8 @@ watch(() => [props.file, props.open], () => {
 // metadata is edited here: only the ones a request may write reach this form. Without
 // `can_update` the editor shows them as plain values.
 function schemaOf(f) {
-  return { ...f, hide: false, readonly: !props.file?.can_update }
+  // field_limits: what the group rules accept for this file
+  return { ...f, hide: false, readonly: !props.file?.can_update, ...props.file?.field_limits?.[f.name] }
 }
 
 function setValue(f, v) {

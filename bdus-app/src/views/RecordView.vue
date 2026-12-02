@@ -369,6 +369,7 @@ import { appStorage } from '@/utils/storage'
 import { useListNavigation } from '@/stores/listNavigation'
 import FieldDisplay    from '@/components/record/FieldDisplay.vue'
 import FieldEditor     from '@/components/record/FieldEditor.vue'
+import { initialValue }  from '@/utils/allowedValues'
 import PluginSection   from '@/components/record/PluginSection.vue'
 import TemplateSection    from '@/components/record/TemplateSection.vue'
 import { resolveTemplateChoice } from '@/utils/groupLayouts'
@@ -782,6 +783,13 @@ function enterEditMode() {
   Object.keys(record.value.core).forEach(fld => {
     editData.core[fld] = record.value.core[fld]?.val ?? null
   })
+
+  // A new record starts from what the group rules allow
+  if (isNew.value) {
+    (record.value.schema?.fields ?? []).forEach(f => {
+      if (f.name in editData.core) editData.core[f.name] = initialValue(f, editData.core[f.name])
+    })
+  }
 
   // Discard any leftover transient Pleiades geometry state from a previous edit
   pleiadesReprPoint.value     = null

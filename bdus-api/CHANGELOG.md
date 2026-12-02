@@ -5,6 +5,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.33.2] - 2026-12-02
+
+### Fixed
+
+- **Dashboard:** a chart block no longer grows to the full page width in height; the labels of the edit bar are
+  no longer cut on narrow cards; project and group blocks are edited and deleted only from their own tab, not
+  from *My dashboard*; deleting a block asks about the block, not about records. The demo seed's saved query has
+  the format the application reads.
+
 ## [5.33.1] - 2026-12-02
 
 ### Fixed

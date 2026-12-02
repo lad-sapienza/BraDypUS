@@ -3439,7 +3439,7 @@ Content-Type: application/json
 {
   "name": "Reperti in ceramica",
   "tb": "reperti",
-  "query": { "categoria": { "_eq": "Ceramica" } }
+  "query": { "filter": { "categoria": { "_eq": "Ceramica" } } }
 }
 HTTP 200
 [Asserts]
@@ -3460,7 +3460,15 @@ POST {{base_url}}/{{app_name}}/api/dashboard/blocks
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
 { "scope": "project", "type": "query_count", "lock_mode": "hideable",
-  "config": { "title": "Reperti in ceramica", "query_id": {{saved_query_id_1}}, "thresholds": { "warn_above": 5, "danger_above": 50 } } }
+  "config": { "title": "Reperti in ceramica", "query_id": {{saved_query_id_1}}, "thresholds": { "warn_above": 50, "danger_above": 200 } } }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+POST {{base_url}}/{{app_name}}/api/dashboard/blocks
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "scope": "project", "type": "query_list", "config": { "query_id": {{saved_query_id_1}}, "limit": 5 } }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"

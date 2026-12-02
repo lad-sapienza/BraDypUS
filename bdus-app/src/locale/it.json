@@ -1880,5 +1880,6 @@
   "invalid_block_type": "Tipo di blocco sconosciuto",
   "invalid_block_scope": "Ambito della dashboard sconosciuto",
   "invalid_block_config": "La configurazione del blocco non è valida",
-  "block_not_found": "Blocco non trovato"
+  "block_not_found": "Blocco non trovato",
+  "block_confirm_delete": "Eliminare questo blocco?"
 }

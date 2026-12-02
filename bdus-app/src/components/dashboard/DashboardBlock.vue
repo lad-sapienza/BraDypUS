@@ -7,12 +7,13 @@
       </ATag>
       <ATag v-if="block.lock_mode === 'locked'" color="orange">{{ t('block_locked') }}</ATag>
       <ATag v-if="block.slow" color="red">{{ t('block_slow') }}</ATag>
-      <span class="dash-block-spacer" />
+      <span class="dash-block-actions">
       <AButton size="small" type="text" :disabled="!canMoveUp" :title="t('move_up')" @click="$emit('move', -1)"><template #icon><ArrowUpOutlined /></template></AButton>
       <AButton size="small" type="text" :disabled="!canMoveDown" :title="t('move_down')" @click="$emit('move', 1)"><template #icon><ArrowDownOutlined /></template></AButton>
-      <AButton v-if="block.editable && !block.default" size="small" type="text" :title="t('edit')" @click="$emit('edit')"><template #icon><EditOutlined /></template></AButton>
-      <AButton v-if="block.editable && !block.default" size="small" type="text" danger :title="t('delete')" @click="$emit('remove')"><template #icon><DeleteOutlined /></template></AButton>
+      <AButton v-if="canEdit" size="small" type="text" :title="t('edit')" @click="$emit('edit')"><template #icon><EditOutlined /></template></AButton>
+      <AButton v-if="canEdit" size="small" type="text" danger :title="t('delete')" @click="$emit('remove')"><template #icon><DeleteOutlined /></template></AButton>
       <AButton v-if="allowHide && !block.default && block.scope !== 'user' && block.lock_mode !== 'locked'" size="small" type="text" :title="t('block_hide')" @click="$emit('hide')"><template #icon><EyeInvisibleOutlined /></template></AButton>
+      </span>
     </div>
 
     <!-- text -->
@@ -60,7 +61,9 @@
 
       <template v-else-if="block.type === 'chart'">
         <div class="dash-title">{{ title || data.name }}</div>
-        <ChartResult v-if="chartResult" :result="chartResult" :style="data.definition?.style ?? {}" />
+        <div v-if="chartResult" class="dash-chart">
+          <ChartResult :result="chartResult" :style="data.definition?.style ?? {}" />
+        </div>
         <div v-else-if="chartError" class="dash-muted"><WarningOutlined /> {{ t('block_unavailable') }}</div>
       </template>
 
@@ -113,6 +116,10 @@ const chartResult = ref(null)
 const chartError = ref(false)
 
 const title = computed(() => blockTitle(props.block))
+// In "My dashboard" (allowHide) only one's own blocks are edited: project and group blocks, which
+// everybody sees, are changed from their own tab.
+const canEdit = computed(() => props.block.editable && !props.block.default
+  && (!props.allowHide || props.block.scope === 'user'))
 const rendered = computed(() => marked.parse(props.block.config.markdown || ''))
 
 const mod = computed(() => MODULES[props.block.config.module])
@@ -178,10 +185,12 @@ defineExpose({ reload: load })
 }
 .dash-block--text, .dash-block--chart, .dash-block--query_list, .dash-block--recent_activity { grid-column: 1 / -1; }
 .dash-block--edit { outline: 1px dashed var(--p-surface-border); }
-.dash-block-bar { display: flex; align-items: center; gap: .35rem; margin-bottom: .6rem; }
-.dash-block-spacer { flex: 1; }
-.dash-block-kind { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--p-text-muted-color); }
+.dash-block-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-bottom: .6rem; }
+.dash-block-actions { margin-left: auto; display: inline-flex; }
+.dash-block-kind { white-space: nowrap; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--p-text-muted-color); }
 .dash-title { font-weight: 600; margin-bottom: .35rem; }
+/* the chart fills its parent (maintainAspectRatio: false): without a height a pie takes the whole width */
+.dash-chart { position: relative; height: 320px; }
 .dash-muted { color: var(--p-text-muted-color); font-size: .85rem; }
 .dash-md { line-height: 1.7; }
 .dash-md :deep(p) { margin: .4rem 0; }

@@ -162,7 +162,7 @@ async function onSaved() {
 
 function remove(b) {
   Modal.confirm({
-    title: t('confirm_delete'),
+    title: t('block_confirm_delete'),
     okText: t('delete'),
     okType: 'danger',
     cancelText: t('cancel'),

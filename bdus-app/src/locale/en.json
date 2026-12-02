@@ -1880,5 +1880,6 @@
   "invalid_block_type": "Unknown block type",
   "invalid_block_scope": "Unknown dashboard scope",
   "invalid_block_config": "The block configuration is not valid",
-  "block_not_found": "Block not found"
+  "block_not_found": "Block not found",
+  "block_confirm_delete": "Delete this block?"
 }

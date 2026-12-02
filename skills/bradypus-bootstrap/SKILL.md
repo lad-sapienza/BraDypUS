@@ -211,7 +211,9 @@ the app, the schema validator (Config → Validation).
   do not propose them, and for existing ones point to *Move to level Enter + group* in the
   Users page (refused when the group would not give exactly the same access). Admin and
   super admin remain levels. Rules work on whole rows; the only written values they check are the ones a
-  create/update rule *pins* (`enforce`, e.g. `site = $GROUP.site` from a group attribute): if
+  create/update rule *pins* (`enforce`, e.g. `site = $GROUP.site` from a group attribute; the
+  record form then offers only those values, but with several rules pinning several fields a
+  mixed combination can still be offered and refused): if
   some roles must not see some columns, or records must move through states (draft → review →
   validated), say it needs SQL views plus triggers in the database
   (`guide/setup/views.md`; tried on MariaDB and PostgreSQL), not these screens.

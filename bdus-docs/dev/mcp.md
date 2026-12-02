@@ -113,7 +113,7 @@ settings; it never learns how the principal was authenticated.
 |---|---|---|
 | `guide` | conventions (constant) + `mcp.guide` | — |
 | `schema` | `Config\TableSchema`, `Authorization::tableAbilities()` | — |
-| `vocabulary` | `Record\FieldOptions` (readable rows only) | 200 values, 1,000 at most |
+| `vocabulary` | `Record\FieldOptions` (readable rows only; values pinned by group rules are not filtered out, the write refuses them) | 200 values, 1,000 at most |
 | `records_read` | `SQL\QueryFromRequest`, `Record\Expand` — the classes behind `GET /api/records/{tb}`; `bibliography: true` adds `Zotero\Links::forRecords()` | 25 rows, 200 at most |
 | `aggregate` | `SQL\Aggregate` (also behind the charts) on the rows of a `QueryFromRequest` request | 2 grouping fields, 6 metrics, 200 groups, 1,000 at most |
 | `resolve` | `SQL\QueryFromRequest` on the key field | 100 values, 5 matches each |

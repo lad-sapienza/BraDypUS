@@ -95,6 +95,20 @@ allowed values; left empty on create it is filled in when exactly one is possibl
 write is refused otherwise; on update an unsent field is left alone. Refusal:
 `value_not_allowed`.
 
+So that clients offer only what will be accepted, `Access::allowedValues($action, $table,
+$recordId)` reads the same rules (`enforceMaps()` is shared) and returns, per field,
+`values` and `auto` (a stamp: the server fills it in). A field is listed only when every
+satisfiable rule restricts it, with the union of their values.
+`Record\FieldOptions::restrict()` turns this into `allowed_values` (`{value, label}`) and
+`auto_value` on the field schema of `GET /api/record/{tb}/new` and `/{id}` (when the caller
+may add or edit); `GET /api/files?ids=` with one id returns the same as `field_limits`. In
+the app, `utils/allowedValues.js` drives `FieldEditor` and `fieldValidation`.
+
+The lists are **per field**, while a rule is checked as a whole: with several rules pinning
+several fields a mixed combination can be offered and then refused. Dependent lists were
+not implemented (niche case): they would need the rule rows, not their union, on the
+client. Search filters, `field-options` and the MCP `vocabulary` tool are not restricted.
+
 ## Evaluation
 
 For a principal *P*, an action *A*, a table *T* and a row *R*:

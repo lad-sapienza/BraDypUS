@@ -373,7 +373,9 @@ reads the request, calls the classes above and emits the answer with
 - `saveRecord()` reads `tb`, `id`, `core`, `plugins` from the body and hands
   them to `Record\Save`;
 - `getRecord()` instantiates `Record\Read` and adds the table schema built by
-  `Config\TableSchema::describe()` (fields, plugin tables, features);
+  `Config\TableSchema::describe()` (fields, plugin tables, features), with the fields
+  restricted by group rules marked by `Record\FieldOptions::restrict()`
+  ([enforced values](./groups-permissions#enforced-values-51));
 - `getFieldOptions()` returns `Record\FieldOptions::resolve()` — the values a
   field offers, limited to the rows the principal may read.
 

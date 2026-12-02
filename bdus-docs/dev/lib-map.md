@@ -81,7 +81,7 @@ without going through a lib/ abstraction.
 | `Record\Delete` | `lib/Record/Delete.php` | Delete one record after the access gate; request-independent |
 | `Record\Rs` | `lib/Record/Rs.php` | Add and remove stratigraphic relations (`bdus_rs`) after the checks; the relation codes and their inverses; shared by the REST endpoints and the MCP tools |
 | `Record\Validator` | `lib/Record/Validator.php` | Validates a record payload against the table configuration; never writes |
-| `Record\FieldOptions` | `lib/Record/FieldOptions.php` | Values a field offers (table column, lookup table, vocabulary, static list), limited to readable rows |
+| `Record\FieldOptions` | `lib/Record/FieldOptions.php` | Values a field offers (table column, lookup table, vocabulary, static list), limited to readable rows; `restrict()` marks the fields whose values group rules pin |
 | `Config\TableSchema` | `lib/Config/TableSchema.php` | A table's schema as clients need it: fields, plugin tables, features |
 | `Template\Loader` | `lib/Template/Loader.php` | Loads Twig print templates from DB |
 | `Mcp\Server` | `lib/Mcp/Server.php` | MCP protocol layer: one JSON-RPC message in, status + body out; both protocol generations ([MCP server](./mcp)) |

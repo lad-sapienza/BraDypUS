@@ -7,6 +7,8 @@ title: Dashboard
 The home page is a **dashboard** made of *blocks*. Out of the box it shows the welcome text and one card per
 module, as it always did; administrators and users can change it.
 
+![Home page with the welcome text, module shortcuts, a counter, a list from a saved query, a pie chart and the recent activity](/images/v5/usage/dashboard.png)
+
 ## Block types
 
 | Block | Shows |
@@ -35,17 +37,42 @@ you cannot read is simply not there.
 
 ## Customising
 
-Click **Customise** on the home page.
+Click **Customise** on the home page. Everybody gets *My dashboard*; administrators also get the *Project* and
+*Group* tabs.
 
-- **My dashboard** — add your own blocks, edit or delete them, move blocks up and down, and hide the project or
-  group blocks you do not need (they are listed at the bottom, click one to show it again). Blocks an
-  administrator marked **Locked** cannot be hidden or moved.
-- **Project** and **Group** (administrators) — add, edit, delete and order the blocks everybody, or the members of
-  one group, will see. The first time you edit the project, the default dashboard becomes real, editable blocks.
-  The *Users* setting of a block decides whether people may hide it (*hideable*) or not (*locked*).
+### My dashboard
+
+![Edit mode on My dashboard: each block has buttons to move it up or down and to hide it](/images/v5/usage/dashboard-customise.png)
+
+- **Add block** creates a personal block, which only you see and which you can edit or delete.
+- The arrows move a block up or down.
+- The crossed-out eye hides a project or group block from your page. Hidden blocks are listed at the bottom:
+  click one to show it again. Blocks an administrator marked **Locked** cannot be hidden or moved.
+
+Project and group blocks cannot be edited or deleted from here, so that nobody changes what others see by
+mistake.
+
+### Project and group (administrators)
+
+![Editing the project blocks: each one can be moved, edited or deleted](/images/v5/usage/dashboard-project.png)
+
+Here you add, edit, delete and order the blocks everybody (*Project*) or the members of one group (*Group*)
+will see. The first time you open *Project*, the default dashboard becomes real, editable blocks. Until then
+the default blocks cannot be hidden or moved by anybody.
+
+### Adding a block
+
+![The Add block dialog for a counter: block type, title, saved query, warning and danger thresholds, and whether users can hide it](/images/v5/usage/dashboard-add-block.png)
+
+Choose the **Block type** and fill in what it asks for. The **Title** is optional: without one, a block built on
+a saved query or chart takes its name. For project and group blocks, **Users** decides whether people may hide
+or move it (*Users can hide it*) or not (*Locked*).
+
+To use a counter, a list or a chart, first save the [query](./search) or the [chart](./charts). If other people
+must see the block, save a query or chart they are meant to see: the numbers are always computed with their own
+permissions.
 
 Limits: at most **20 blocks per scope** (the project, each group, each user) and **30 blocks shown** per person.
-Until the project dashboard has been edited, the default blocks cannot be hidden or moved.
 
 ## Keep it fast
 

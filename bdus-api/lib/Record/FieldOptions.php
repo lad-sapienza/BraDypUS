@@ -197,6 +197,70 @@ class FieldOptions
     return ['options' => [], 'truncated' => false];
   }
 
+  /**
+   * Adds to the field schemas of $tb what the group rules accept (`enforce`):
+   * `allowed_values` ([{value, label}], the only options a client may offer) and
+   * `auto_value` (the server fills the field in). Other fields are untouched.
+   *
+   * @param array<int, array<string, mixed>> $fields as returned by Config\TableSchema
+   * @param int|null $recordId the record being edited; null = a new one
+   * @return array<int, array<string, mixed>>
+   */
+  public function restrict(string $tb, array $fields, ?int $recordId): array
+  {
+    $allowed = $this->access->allowedValues($recordId ? 'update' : 'create', $tb, $recordId);
+    foreach ($fields as &$f) {
+      $rule = $allowed[$f['name']] ?? null;
+      if ($rule === null) {
+        continue;
+      }
+      $f['allowed_values'] = $this->labelled($tb, $f['name'], $rule['values']);
+      $f['auto_value']     = $rule['auto'];
+    }
+    unset($f);
+    return $fields;
+  }
+
+  /**
+   * $values as options with the labels of the field's source, in the order of
+   * the source; a value the source does not have is its own label.
+   *
+   * @param  list<string> $values
+   * @return list<array{value: string, label: mixed}>
+   */
+  private function labelled(string $tb, string $fld, array $values): array
+  {
+    if (!$values) {
+      return [];
+    }
+    $cfg = ($this->cfg->get("tables.{$tb}.fields.*") ?? [])[$fld] ?? [];
+
+    $source = [];
+    if (!empty($cfg['id_from_tb'])) {
+      // Only the allowed ids are read: the lookup table may be long.
+      $ids    = array_values(array_filter($values, 'ctype_digit'));
+      $source = $ids ? $this->resolvePage($tb, $fld, null, 0, implode(';', $ids))['options'] : [];
+    } elseif (empty($cfg['get_values_from_tb'])) {
+      $source = $this->resolve($tb, $fld);
+    }
+
+    $out  = [];
+    $left = array_flip($values);
+    foreach ($source as $o) {
+      $v = (string) $o['value'];
+      if (isset($left[$v])) {
+        $out[] = ['value' => $v, 'label' => $o['label']];
+        unset($left[$v]);
+      }
+    }
+    foreach ($values as $v) {
+      if (isset($left[$v])) {
+        $out[] = ['value' => $v, 'label' => $v];
+      }
+    }
+    return $out;
+  }
+
   /** [{value, label}] where both are the `v` column of each row. */
   private function valueOptions(array $rows): array
   {

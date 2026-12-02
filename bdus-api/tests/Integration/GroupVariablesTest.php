@@ -502,6 +502,118 @@ class GroupVariablesTest extends BdusTestCase
 
     // ── Groups controller ─────────────────────────────────────────────────────
 
+    // ── Allowed values, as offered to clients ────────────────────────────────
+
+    public function testAllowedValuesAreTheUnionOfTheRulesThatRestrictTheField(): void
+    {
+        $a = $this->group(['st' => 'active'],  [['items', 'create', null, ['status' => '$GROUP.st']]]);
+        $b = $this->group(['x' => 'y'],        [['items', 'create', null, ['status' => 'pending', 'name' => 'n']]]);
+
+        $got = $this->access([$a, $b])->allowedValues('create', 'items');
+
+        // `name` is free under the first rule, so it is not restricted
+        $this->assertSame(['status'], array_keys($got));
+        $this->assertEqualsCanonicalizing(['active', 'pending'], $got['status']['values']);
+        $this->assertFalse($got['status']['auto']);
+    }
+
+    public function testNothingIsRestrictedByAnUnrestrictedRuleOrForAdmins(): void
+    {
+        $a = $this->group(null, [['items', 'create', null, ['status' => 'active']]]);
+        $b = $this->group(null, [['items', 'create', null, null]]);
+
+        $this->assertSame([], $this->access([$a, $b])->allowedValues('create', 'items'));
+        $this->assertSame([], $this->access([$a], 1)->allowedValues('create', 'items'));
+        $this->assertSame([], $this->access([$a])->allowedValues('update', 'items', 1));
+    }
+
+    public function testAllowedValuesOnUpdateFollowTheRulesMatchingTheRecord(): void
+    {
+        // one rule per group and action: two groups
+        $a = $this->group(null, [['items', 'update', ['status' => ['_eq' => 'active']],   ['status' => ['active', 'pending']]]]);
+        $b = $this->group(null, [['items', 'update', ['status' => ['_eq' => 'inactive']], ['status' => 'inactive']]]);
+
+        $this->assertSame(['active', 'pending'], $this->access([$a, $b])->allowedValues('update', 'items', 1)['status']['values']);
+        $this->assertSame(['inactive'], $this->access([$a, $b])->allowedValues('update', 'items', 2)['status']['values']);
+    }
+
+    public function testStampedAndUnsatisfiableFields(): void
+    {
+        $g = $this->group(null, [['items', 'create', null, ['name' => '$TODAY']]]);
+        $this->assertSame(['name' => ['values' => [], 'auto' => true]], $this->access([$g])->allowedValues('create', 'items'));
+
+        static::$db->exec('DELETE FROM bdus_group_rules');
+        $g = $this->group(null, [['items', 'create', null, ['status' => '$GROUP.missing']]]);
+        $this->assertSame(['status' => ['values' => [], 'auto' => false]], $this->access([$g])->allowedValues('create', 'items'));
+    }
+
+    /** The limit documented in the groups guide: fields are listed one by one. */
+    public function testCombinationsAcrossRulesAreNotExpressedByTheLists(): void
+    {
+        $a = $this->group(null, [['items', 'create', null, ['status' => 'active',  'name' => 'x']]]);
+        $b = $this->group(null, [['items', 'create', null, ['status' => 'pending', 'name' => 'y']]]);
+        $access = $this->access([$a, $b]);
+
+        $got = $access->allowedValues('create', 'items');
+        $this->assertEqualsCanonicalizing(['active', 'pending'], $got['status']['values']);
+        $this->assertEqualsCanonicalizing(['x', 'y'], $got['name']['values']);
+        $this->assertNotNull($access->enforceValues('create', 'items', ['status' => 'active', 'name' => 'x']));
+        $this->assertNull($access->enforceValues('create', 'items', ['status' => 'active', 'name' => 'y']));
+
+        // each rule pins a different field: neither list is reduced, yet one has to match
+        static::$db->exec('DELETE FROM bdus_group_rules');
+        $a = $this->group(null, [['items', 'create', null, ['status' => 'active']]]);
+        $b = $this->group(null, [['items', 'create', null, ['name' => 'y']]]);
+        $access = $this->access([$a, $b]);
+
+        $this->assertSame([], $access->allowedValues('create', 'items'));
+        $this->assertNull($access->enforceValues('create', 'items', ['status' => 'pending', 'name' => 'x']));
+    }
+
+    public function testNewRecordSchemaCarriesTheAllowedValues(): void
+    {
+        $this->group(['st' => ['active', 'pending']], [
+            ['items', 'read', null, null],
+            ['items', 'create', null, ['status' => '$GROUP.st']],
+        ]);
+
+        $res    = $this->call('Record', 'getRecord', ['tb' => 'items']);
+        $fields = array_column($res['schema']['fields'], null, 'name');
+
+        $this->assertSame(['active', 'pending'], array_column($fields['status']['allowed_values'], 'value'));
+        $this->assertFalse($fields['status']['auto_value']);
+        $this->assertArrayNotHasKey('allowed_values', $fields['name']);
+    }
+
+    public function testAllowedValuesTakeLabelsAndOrderFromTheSourceOfTheField(): void
+    {
+        // lang_code is a static list (en, fr, de); cat_ref a lookup on categories
+        $this->group(null, [
+            ['items', 'read', null, null],
+            ['categories', 'read', null, null],
+            ['items', 'create', null, ['lang_code' => ['de', 'zz', 'en'], 'cat_ref' => 2]],
+        ]);
+
+        $fields = array_column($this->call('Record', 'getRecord', ['tb' => 'items'])['schema']['fields'], null, 'name');
+
+        $this->assertSame(['en', 'de', 'zz'], array_column($fields['lang_code']['allowed_values'], 'value'));
+        $this->assertSame([['value' => '2', 'label' => 'Metal']], $fields['cat_ref']['allowed_values']);
+    }
+
+    public function testSingleFileLookupCarriesItsFieldLimits(): void
+    {
+        $this->group(null, [
+            ['bdus_files', 'read',   null, null],
+            ['bdus_files', 'update', null, ['description' => ['a', 'b']]],
+        ]);
+
+        $one  = $this->call('File', 'getFiles', ['ids' => '1']);
+        $many = $this->call('File', 'getFiles', ['ids' => '1,2']);
+
+        $this->assertSame(['a', 'b'], array_column($one['files'][0]['field_limits']['description']['allowed_values'], 'value'));
+        $this->assertArrayNotHasKey('field_limits', $many['files'][0]);
+    }
+
     public function testGroupAttrsRoundTripAndValidation(): void
     {
         $this->setPrivilege(1);

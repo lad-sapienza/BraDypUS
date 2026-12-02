@@ -123,6 +123,22 @@ jsonpath "$.total"      == 1
 jsonpath "$.data[0].id" == {{rec_in}}
 
 
+# The record form is told which values it may offer
+GET {{base_url}}/{{app_name}}/api/record/crud_test/new
+Authorization: Bearer {{g50_jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.schema.fields[?(@.name=='tipo')].allowed_values[*].value" == "g50_north"
+jsonpath "$.schema.fields[?(@.name=='tipo')].auto_value" == false
+
+
+GET {{base_url}}/{{app_name}}/api/record/crud_test/{{rec_in}}
+Authorization: Bearer {{g50_jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.schema.fields[?(@.name=='tipo')].allowed_values[*].value" == "g50_north"
+
+
 # ── 50d. Create: forged value refused, empty value filled in ────────
 POST {{base_url}}/{{app_name}}/api/record/crud_test
 Authorization: Bearer {{g50_jwt}}

@@ -510,14 +510,99 @@ class Access
      */
     public function enforceValues(string $action, string $table, array $values, ?int $recordId = null, bool $coerce = false): ?array
     {
+        $maps = $this->enforceMaps($action, $table, $recordId);
+        if ($maps === null) {
+            return $values; // nothing restricted
+        }
+
+        $ctx = $this->enforceContext($action);
+        foreach ($maps as $map) {
+            $done = $this->satisfy($action, $map, $values, $ctx, $coerce);
+            if ($done !== null) {
+                return $done;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * What enforceValues() would accept, field by field, so that clients offer
+     * only those values. A field is listed when every rule that grants $action
+     * restricts it; the allowed values are those of any of the rules. `auto`
+     * marks a field the server fills in itself (`$NOW`, `$TODAY`, `$KEY_ID`):
+     * the client leaves it empty. No value and no `auto` means that nothing the
+     * client can send is accepted (e.g. a group attribute nobody sets).
+     *
+     * Fields are considered one by one: with several rules restricting several
+     * fields, a combination taken from different rules is still refused.
+     *
+     * @param  'create'|'update' $action
+     * @return array<string, array{values: list<string>, auto: bool}>  empty = nothing restricted
+     */
+    public function allowedValues(string $action, string $table, ?int $recordId = null): array
+    {
+        $maps = $this->enforceMaps($action, $table, $recordId);
+        if (empty($maps)) {
+            return [];
+        }
+
+        $ctx    = $this->enforceContext($action);
+        $usable = []; // one entry per rule that can be satisfied: field => [values, stamped]
+        $named  = [];
+        foreach ($maps as $map) {
+            $named += $map;
+            $fields = [];
+            try {
+                foreach ($map as $field => $spec) {
+                    $stamps  = array_intersect((array) $spec, self::STAMPS);
+                    $literal = array_values(array_diff((array) $spec, self::STAMPS));
+                    $values  = self::expand($literal, $ctx);
+                    self::expand(array_values($stamps), $ctx); // e.g. $KEY_ID for a person
+                    $fields[$field] = [array_map('strval', $values), !empty($stamps)];
+                }
+            } catch (\Throwable $e) {
+                continue; // this rule grants nothing
+            }
+            $usable[] = $fields;
+        }
+
+        if (!$usable) {
+            return array_map(fn() => ['values' => [], 'auto' => false], $named);
+        }
+
+        $out = [];
+        foreach (array_keys(array_intersect_key(...$usable)) as $field) {
+            $values  = [];
+            $stamped = false;
+            foreach ($usable as $fields) {
+                array_push($values, ...$fields[$field][0]);
+                $stamped = $stamped || $fields[$field][1];
+            }
+            $values      = array_values(array_unique($values));
+            $out[$field] = ['values' => $values, 'auto' => $stamped && !$values];
+        }
+        return $out;
+    }
+
+    /**
+     * The `enforce` maps that bind $action: one of them must be satisfied. Null
+     * when nothing is restricted (admins, a tier granting the action everywhere,
+     * a self writer's own record, a granting rule without `enforce`, or no rule
+     * at all: then the caller's gate decides). Empty when rules exist but none
+     * matches the record.
+     *
+     * @return list<array<string,mixed>>|null
+     */
+    private function enforceMaps(string $action, string $table, ?int $recordId): ?array
+    {
         if (($action !== 'create' && $action !== 'update') || $this->isAdmin() || !$this->mayEnter()) {
-            return $values;
+            return null;
         }
         if ($this->tierGrantsAll($action)) {
-            return $values;
+            return null;
         }
         if ($action === 'update' && $this->tierGrantsOwn($action) && $recordId && $this->isCreator($table, $recordId)) {
-            return $values;
+            return null;
         }
 
         $this->rules();
@@ -526,27 +611,29 @@ class Access
             $this->enforceRules[self::ALL_TABLES][$action] ?? []
         );
         if (empty($candidates)) {
-            return $values; // not granted by a rule: the caller's gate decides
+            return null;
         }
 
-        $ctx = ['user' => $this->userId, 'groups' => $this->groupIds(), 'attrs' => $this->groupAttrs()];
-        if ($action === 'create') {
-            $ctx['stamps'] = ['now' => time(), 'key' => $this->keyId];
-        }
-
+        $maps = [];
         foreach ($candidates as $rule) {
             if ($action === 'update' && !$this->ruleMatchesRecord($table, $rule['filter'], (int) $recordId)) {
                 continue;
             }
             if (empty($rule['enforce'])) {
-                return $values; // this rule restricts nothing
+                return null; // this rule restricts nothing
             }
-            $done = $this->satisfy($action, $rule['enforce'], $values, $ctx, $coerce);
-            if ($done !== null) {
-                return $done;
-            }
+            $maps[] = $rule['enforce'];
         }
-        return null;
+        return $maps;
+    }
+
+    private function enforceContext(string $action): array
+    {
+        $ctx = ['user' => $this->userId, 'groups' => $this->groupIds(), 'attrs' => $this->groupAttrs()];
+        if ($action === 'create') {
+            $ctx['stamps'] = ['now' => time(), 'key' => $this->keyId];
+        }
+        return $ctx;
     }
 
     /** @return array<string,mixed>|null */

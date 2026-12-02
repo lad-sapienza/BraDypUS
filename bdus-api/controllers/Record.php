@@ -509,6 +509,11 @@ class Record extends \Bdus\Controller
       }
       $full['metadata']['can_add']    = \Auth\Authorization::can('add_new', table: $tb);
       $full['metadata']['can_duplicate'] = $full['metadata']['can_add'] && $this->duplicateEnabled($tb);
+      // Group rules with `enforce`: the form offers only the values the save accepts.
+      if ($id ? $full['metadata']['can_edit'] : $full['metadata']['can_add']) {
+        $schema['fields'] = (new \Record\FieldOptions($this->db, $this->cfg, $this->access()))
+          ->restrict($tb, $schema['fields'], $id);
+      }
       $full['schema'] = $schema;
 
       // Template loading

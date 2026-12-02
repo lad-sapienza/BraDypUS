@@ -962,6 +962,10 @@ paths:
       operationId: getRecordNewByTb
       tags: [records]
       summary: Get a blank record scaffold
+      description: >
+        When the caller's group rules pin values (`enforce`), the restricted entries of `schema.fields` carry
+        `allowed_values` ([{ value, label }], the only values the save accepts) and `auto_value` (true when
+        the server fills the field in: leave it empty).
       parameters:
         - $ref: '#/components/parameters/tb'
       responses:
@@ -979,6 +983,9 @@ paths:
       operationId: getRecordByTbAndId
       tags: [records]
       summary: Fetch a single record by id
+      description: >
+        When the caller may edit the record and group rules pin values (`enforce`), the restricted entries of
+        `schema.fields` carry `allowed_values` ([{ value, label }]) and `auto_value`.
       parameters:
         - $ref: '#/components/parameters/tb'
         - $ref: '#/components/parameters/id'
@@ -2190,7 +2197,9 @@ paths:
         Only the files the caller may read: through a rule on the files table, or because they are attached
         to a record the caller may read (orphans only through a rule). Each file carries the configured fields
         of the files table (the system ones and any custom field) and what the caller may do with it
-        (`can_update`, `can_delete`); `fields` describes them for building columns and forms.
+        (`can_update`, `can_delete`); `fields` describes them for building columns and forms. When exactly
+        one id is asked, a file the caller may change also carries `field_limits`
+        ({ field: { allowed_values, auto_value } }) for the fields group rules restrict.
 
         This is a lookup (search box of the "attach an existing file" picker, the file of a drawer or preview
         by `ids`), newest first. The files table is listed, filtered, sorted and exported like any other table

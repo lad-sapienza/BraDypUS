@@ -40,6 +40,8 @@ class File extends \Bdus\Controller
 	 *
 	 * Response: { status, total, page, per_page, fields, files: [{ id, uuid, ext, filename, …the
 	 *   configured fields, is_image, links: [{ tb, record_id }], can_update, can_delete }] }
+	 * With a single id in `ids`, a file the principal may change also carries
+	 * `field_limits` { field: { allowed_values, auto_value } } when group rules restrict it.
 	 */
 	public function getFiles(): void
 	{
@@ -121,6 +123,22 @@ class File extends \Bdus\Controller
 			}
 			unset($r);
 			$files = \File\RowExtras::apply($this->db, $this->fileAccess(), $rows);
+
+			// One file asked by id (the details drawer): add what group rules accept in its fields.
+			if (isset($ids) && count($ids) === 1 && !empty($files[0]['can_update'])) {
+				$limits = [];
+				$names  = array_map(fn($n) => ['name' => $n], array_keys($types));
+				$restricted = (new \Record\FieldOptions($this->db, $this->cfg, $this->access()))
+					->restrict(\Auth\FileAccess::TABLE, $names, $ids[0]);
+				foreach ($restricted as $f) {
+					if (isset($f['allowed_values'])) {
+						$limits[$f['name']] = ['allowed_values' => $f['allowed_values'], 'auto_value' => $f['auto_value']];
+					}
+				}
+				if ($limits) {
+					$files[0]['field_limits'] = $limits;
+				}
+			}
 
 			$this->returnJson([
 				'status'   => 'success',

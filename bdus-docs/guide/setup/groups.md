@@ -116,6 +116,28 @@ site, and a record they create or save can only carry their site:
 | another value (`Pompei`) | refused: *This value is not allowed for your group* | refused |
 | nothing / empty | filled in with `Ostia` | field left as it is |
 
+The record form (and the details of a file) offers only these values: a restricted
+field becomes a list of the allowed ones, whatever its type. On a new record a
+single possible value is already selected. A stored value that is not allowed stays
+visible, marked in red, and has to be changed before saving.
+
+::: warning Several rules on several fields
+One rule has to accept all the values of a record **together**, while the form builds
+the list of each field on its own. With these two rules, from two groups of the same
+user:
+
+| Rule | `site` | `type` |
+|---|---|---|
+| group A | `Ostia` | `Layer` |
+| group B | `Pompei` | `Cut` |
+
+the form offers both sites and both types, but saving accepts only `Ostia` + `Layer`
+and `Pompei` + `Cut`: the two mixed combinations are refused. Likewise, if one rule
+pins only `site` and another only `type`, neither list is reduced, yet a record has to
+match at least one of them. This does not happen with a single rule, or when the rules
+differ in one field only.
+:::
+
 Details worth knowing:
 
 - A user in **several groups** can use the values of any of their groups. If a new

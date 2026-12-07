@@ -13,7 +13,7 @@
 #   4. tags  vX.Y.Z  and pushes the branch + the tag
 #
 # The tag triggers .github/workflows/release.yml, which builds and pushes
-# ghcr.io/lad-sapienza/bdus-api and ghcr.io/lad-sapienza/bdus-app at X.Y.Z.
+# ghcr.io/lad-sapienza/bradypus, bdus-api and bdus-app at X.Y.Z.
 #
 # Add your release notes under "## [Unreleased]" in CHANGELOG.md *before*
 # running this.

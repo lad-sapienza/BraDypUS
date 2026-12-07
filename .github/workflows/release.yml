@@ -1,12 +1,13 @@
 name: Build and publish Docker images
 
-# One tag drives both images. bump-version.sh creates the tag; this workflow
-# builds ghcr.io/lad-sapienza/bdus-api and ghcr.io/lad-sapienza/bdus-app at the
-# same version. Image names are unchanged from the pre-monorepo layout, so
-# bradypus.yml keeps working as-is.
+# One tag drives all images. bump-version.sh creates the tag; this workflow
+# builds, at the same version:
+#   ghcr.io/lad-sapienza/bradypus   one container: API and interface
+#   ghcr.io/lad-sapienza/bdus-api   \ the two-container layout (bradypus.yml),
+#   ghcr.io/lad-sapienza/bdus-app   / unchanged
 #
 # Each architecture is built on its own native runner (no QEMU): amd64 on
-# ubuntu-latest, arm64 on ubuntu-24.04-arm. The four build legs push by digest,
+# ubuntu-latest, arm64 on ubuntu-24.04-arm. The build legs push by digest,
 # then a per-image merge job assembles the multi-arch manifest list with the
 # version tags.
 
@@ -22,10 +23,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: api, image: ghcr.io/lad-sapienza/bdus-api, context: ./bdus-api, platform: linux/amd64, runner: ubuntu-latest }
-          - { name: api, image: ghcr.io/lad-sapienza/bdus-api, context: ./bdus-api, platform: linux/arm64, runner: ubuntu-24.04-arm }
-          - { name: app, image: ghcr.io/lad-sapienza/bdus-app, context: ./bdus-app, platform: linux/amd64, runner: ubuntu-latest }
-          - { name: app, image: ghcr.io/lad-sapienza/bdus-app, context: ./bdus-app, platform: linux/arm64, runner: ubuntu-24.04-arm }
+          - { name: api, image: ghcr.io/lad-sapienza/bdus-api, context: ./bdus-api, file: ./bdus-api/Dockerfile, platform: linux/amd64, runner: ubuntu-latest }
+          - { name: api, image: ghcr.io/lad-sapienza/bdus-api, context: ./bdus-api, file: ./bdus-api/Dockerfile, platform: linux/arm64, runner: ubuntu-24.04-arm }
+          - { name: app, image: ghcr.io/lad-sapienza/bdus-app, context: ./bdus-app, file: ./bdus-app/Dockerfile, platform: linux/amd64, runner: ubuntu-latest }
+          - { name: app, image: ghcr.io/lad-sapienza/bdus-app, context: ./bdus-app, file: ./bdus-app/Dockerfile, platform: linux/arm64, runner: ubuntu-24.04-arm }
+          - { name: single, image: ghcr.io/lad-sapienza/bradypus, context: ., file: ./docker/single/Dockerfile, platform: linux/amd64, runner: ubuntu-latest }
+          - { name: single, image: ghcr.io/lad-sapienza/bradypus, context: ., file: ./docker/single/Dockerfile, platform: linux/arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -61,6 +64,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
@@ -93,6 +97,7 @@ jobs:
         include:
           - { name: api, image: ghcr.io/lad-sapienza/bdus-api }
           - { name: app, image: ghcr.io/lad-sapienza/bdus-app }
+          - { name: single, image: ghcr.io/lad-sapienza/bradypus }
 
     steps:
       - name: Download digests (${{ matrix.name }})

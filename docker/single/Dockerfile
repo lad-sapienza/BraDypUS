@@ -1,7 +1,7 @@
 # One image with one container: Nginx + PHP-FPM, API and (optionally) interface.
-# See bdus-docs/dev/single-server-plan.md. Not yet built or published by CI.
+# Published as ghcr.io/lad-sapienza/bradypus (see bdus-docs/dev/single-server-plan.md).
 # Build from the repository root:
-#   docker build -f docker/single/Dockerfile -t bradypus:trial .
+#   docker build -f docker/single/Dockerfile -t ghcr.io/lad-sapienza/bradypus:latest .
 
 FROM node:24-alpine AS app-builder
 WORKDIR /app

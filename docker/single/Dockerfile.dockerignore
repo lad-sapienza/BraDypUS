@@ -10,3 +10,5 @@ bdus-app/node_modules
 bdus-app/dist
 **/.git
 **/.DS_Store
+bdus-api/.claude
+bdus-api/sessions

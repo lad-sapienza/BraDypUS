@@ -285,9 +285,7 @@ class BackupCtrlTest extends BdusTestCase
 
         $ctrl = $this->makeController('Bdus\\Controllers\\Backup', ['file' => $name]);
 
-        ob_start();
-        $ctrl->downloadBackup();
-        $body = ob_get_clean();
+        $body = $this->captureOutput(fn() => $ctrl->downloadBackup());
 
         // Body should be the raw gzip content (magic bytes 1f 8b).
         $this->assertNotEmpty($body);

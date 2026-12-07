@@ -5,6 +5,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Large downloads no longer go through PHP's memory.** Original files, image versions and backups were
+  collected whole in the output buffer before being sent: memory grew with the size of the file (200 MB file:
+  about 430 MB of peak memory in Apache) and a file larger than `memory_limit` (256 MB in the image) could not
+  be downloaded at all. They are now sent in chunks (`File\Send`), with memory independent of the size.
+
 ## [5.33.2] - 2026-12-02
 
 ### Fixed

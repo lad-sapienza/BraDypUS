@@ -132,6 +132,18 @@ proxy's address if it is outside those ranges. Without the variable (running the
 API on its own, with no Compose file) every client behind a proxy shares one address. A public form that posts to the API is best also limited in nginx
 (`limit_req_zone`, `client_max_body_size`), which stops abuse before PHP.
 
+## Large files and slow clients
+
+Files, image versions and backups are sent by PHP, after the access check, in small
+chunks: their size is not limited by PHP's memory. While a transfer lasts, however,
+it occupies an Apache worker — unless something in front takes the bytes off it.
+Nginx does this by default (response buffering, up to 1 GB per response in temporary
+files), so the bundled `frontend` container already frees the worker quickly even
+when the client is slow. If you expose the API container directly, or your proxy has
+buffering turned off (`proxy_buffering off`, `proxy_max_temp_file_size 0`), many
+slow downloads of large files can use up all the workers: keep a buffering proxy in
+front of it.
+
 ## Deleting old records (retention) <Badge type="tip" text="new" />
 
 Deleting a record in the interface keeps a full copy of it in the version history,

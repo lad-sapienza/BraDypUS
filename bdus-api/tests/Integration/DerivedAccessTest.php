@@ -102,9 +102,7 @@ class DerivedAccessTest extends BdusTestCase
     {
         http_response_code(200);
         $ctrl = $this->makeController('Bdus\\Controllers\\File', ['preset' => $preset, 'uuid' => $this->uuid, 'ext' => 'webp'], []);
-        ob_start();
-        $ctrl->serveDerived();
-        $body = ob_get_clean();
+        $body = $this->captureOutput(fn() => $ctrl->serveDerived());
         $code = http_response_code();
         return $body === 'Not found' ? 404 : ($code === false ? 200 : $code);
     }

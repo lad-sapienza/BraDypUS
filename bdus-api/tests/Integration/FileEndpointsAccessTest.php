@@ -66,9 +66,7 @@ class FileEndpointsAccessTest extends BdusTestCase
     {
         http_response_code(200);
         $ctrl = $this->makeController('Bdus\\Controllers\\File', ['uuid' => $uuid], []);
-        ob_start();
-        $ctrl->download();
-        $body = ob_get_clean();
+        $body = $this->captureOutput(fn() => $ctrl->download());
         return ['code' => http_response_code(), 'body' => $body];
     }
 

@@ -388,7 +388,7 @@ class File extends \Bdus\Controller
 			}
 
 			header('Content-Length: ' . $size);
-			readfile($path);
+			\File\Send::file($path);
 		} catch (\Throwable $e) {
 			$this->log->error($e);
 			$notFound();
@@ -493,7 +493,7 @@ class File extends \Bdus\Controller
 
 			header('Content-Type: ' . ($ext === 'jpg' ? 'image/jpeg' : 'image/webp'));
 			header('Content-Length: ' . $size);
-			readfile($dest);
+			\File\Send::file($dest);
 		} catch (\Throwable $e) {
 			$this->log->error($e);
 			$notFound();

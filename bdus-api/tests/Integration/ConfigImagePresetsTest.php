@@ -114,9 +114,7 @@ class ConfigImagePresetsTest extends BdusTestCase
         };
         $serve = function (string $uuid): string {
             $ctrl = $this->makeController('Bdus\\Controllers\\File', ['preset' => 'wmp', 'uuid' => $uuid, 'ext' => 'jpg'], []);
-            ob_start();
-            $ctrl->serveDerived();
-            return ob_get_clean();
+            return $this->captureOutput(fn() => $ctrl->serveDerived());
         };
 
         $id   = 301;

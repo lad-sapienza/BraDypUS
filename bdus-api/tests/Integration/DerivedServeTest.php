@@ -14,9 +14,7 @@ class DerivedServeTest extends BdusTestCase
     private function serve(string $uuid): array
     {
         $ctrl = $this->makeController('Bdus\\Controllers\\File', ['preset' => 'thumb', 'uuid' => $uuid, 'ext' => 'webp'], []);
-        ob_start();
-        $ctrl->serveDerived();
-        $body = ob_get_clean();
+        $body = $this->captureOutput(fn() => $ctrl->serveDerived());
         return ['code' => http_response_code(), 'body' => $body];
     }
 

@@ -312,6 +312,25 @@ abstract class BdusTestCase extends TestCase
     }
 
     /**
+     * Everything `$emit` writes, including what it flushes out of its buffer (File\Send does,
+     * so a plain ob_start()/ob_get_clean() pair would miss it).
+     */
+    protected function captureOutput(callable $emit): string
+    {
+        $out = '';
+        ob_start(function (string $chunk) use (&$out): string {
+            $out .= $chunk;
+            return '';
+        });
+        try {
+            $emit();
+        } finally {
+            ob_end_clean();
+        }
+        return $out;
+    }
+
+    /**
      * Call a public controller method, capture its JSON output, decode and return.
      *
      * @throws \JsonException on invalid JSON

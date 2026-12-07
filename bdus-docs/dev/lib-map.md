@@ -302,7 +302,9 @@ change of `access` or `enabled` keeps the cache. Migration M062 gives existing p
 **how a file is sent: `File\Delivery`** (content type, `inline` only for plain media, `nosniff`, sandbox
 CSP, safe `Content-Disposition`; HTML and anything that could run is only ever downloaded) and
 `File::download` (`GET /api/file/{uuid}`, plain `404` for anything unreadable, `ETag` revalidation,
-`Cache-Control: private, no-cache`). **Cookie: `Auth\SessionCookie`**, accepted by `Dispatcher` only for
+`Cache-Control: private, no-cache`). The bytes of originals, derived images and backups are written by
+**`File\Send`**, in chunks flushed out of the output buffer of `index.php` (a plain `readfile()` there would
+hold the whole file in memory); tests capture them with `BdusTestCase::captureOutput()`. **Cookie: `Auth\SessionCookie`**, accepted by `Dispatcher` only for
 the GET routes listed in `Router::COOKIE_ROUTES` (today: the file download), carrying the same signed token
 as the header so revocation (`token_version`) applies. `File\ConfigSeed` seeds the configuration of the
 files table.

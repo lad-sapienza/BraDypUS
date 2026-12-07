@@ -21,8 +21,8 @@ use DB\DBInterface;
  */
 class Loader
 {
-    /** Base directory for all app project files. Overridable for tests. */
-    private static string $projectsRoot = 'projects/';
+    /** Base directory for all app project files (null = projects/ of this installation). */
+    private static ?string $projectsRoot = null;
 
     /** Injected DB instance (set by App after boot). Null = file-only mode. */
     private static ?DBInterface $db = null;
@@ -401,7 +401,7 @@ class Loader
 
     private static function dir(string $appName, ?string $projectsRoot): string
     {
-        $root = $projectsRoot ?? self::$projectsRoot;
+        $root = $projectsRoot ?? self::$projectsRoot ?? __DIR__ . '/../../projects/';
         if (!str_ends_with($root, '/')) $root .= '/';
         return $root . $appName . '/template/';
     }

@@ -1,13 +1,9 @@
 RewriteEngine On
 
 # All routing logic lives in PHP (lib/Bdus/Router.php via FastRoute).
-# This file only needs to redirect non-existent paths to index.php.
-#
-# Nginx equivalent:
-#   location / { try_files $uri $uri/ /index.php$is_args$args; }
-#
-# Caddy equivalent:
-#   try_files {path} /index.php
+# This file sends non-existent paths to index.php AND closes projects/, cache/ and logs/ (below).
+# A rewrite to index.php alone is not enough: with another web server, never publish this
+# folder as it is (see the manual installation guide).
 
 # Nothing under projects/ is served as a file, except the map layers in geodata/. Uploaded files are
 # served only through the API (GET /api/file/{uuid}, which checks access); everything else there (the
@@ -16,6 +12,8 @@ RewriteEngine On
 # (A 404, not a 403: a path that is not served looks like one that does not exist.)
 RewriteRule ^projects/[^/]+/geodata/ - [L]
 RewriteRule ^(projects|cache)(/|$) - [R=404,L]
+# logs/ holds the error log. "logs" is not a reserved application name, hence logs/api/ goes through.
+RewriteRule ^logs(/(?!api/)|$) - [R=404,L]
 
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]

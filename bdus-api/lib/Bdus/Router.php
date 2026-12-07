@@ -11,18 +11,8 @@
  *   // $this merges URL vars + request body into $_GET / $_POST / $_REQUEST
  *   // and sets $_GET['obj'] / $_GET['method'] so App::route() works unchanged.
  *
- * Web-server configuration (all that is needed):
- *
- *   Apache .htaccess:
- *     RewriteEngine On
- *     RewriteCond %{REQUEST_FILENAME} !-f
- *     RewriteRule ^ index.php [L]
- *
- *   Nginx:
- *     location / { try_files $uri $uri/ /index.php$is_args$args; }
- *
- *   Caddy:
- *     try_files {path} /index.php
+ * Web server: bdus-api/.htaccess sends every unknown path to index.php and closes
+ * projects/, cache/ and logs/. The rewrite alone is not a safe configuration.
  */
 
 namespace Bdus;

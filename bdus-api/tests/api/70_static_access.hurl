@@ -35,6 +35,24 @@ HTTP 404
 GET {{base_url}}/cache/
 HTTP 404
 
+# the error log is not served either. The 404 is the web server's own page: a JSON one would mean that
+# the path went on to PHP, and an existing file would then have been sent as it is
+GET {{base_url}}/logs/error.log
+HTTP 404
+[Asserts]
+header "Content-Type" startsWith "text/html"
+
+GET {{base_url}}/logs/
+HTTP 404
+[Asserts]
+header "Content-Type" startsWith "text/html"
+
+# ...but an application that happens to be called "logs" still reaches the API
+GET {{base_url}}/logs/api/info
+HTTP *
+[Asserts]
+header "Content-Type" startsWith "application/json"
+
 # uploaded files are no longer reachable by address, only through the API with an access check
 POST {{base_url}}/{{app_name}}/api/record/crud_test
 Authorization: Bearer {{jwt}}

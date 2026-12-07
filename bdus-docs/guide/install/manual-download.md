@@ -4,7 +4,9 @@ title: Manual installation
 
 # Manual installation (without Docker)
 
-Use this approach for shared hosting or servers where Docker is not available.
+Use this approach only on servers where Docker is not available: it needs
+administrator access to configure two web servers. The
+[container images](/guide/install/containers) are the recommended way.
 
 ## Requirements
 
@@ -38,42 +40,65 @@ npm run build
 
 This produces `bdus-app/dist/` with the static Vue SPA.
 
-## 4. Configure the web server
+## 4. Configure the web servers
 
-The simplest approach: put `bdus-api/` under the web root and copy
-`bdus-app/dist/` contents to a subdirectory (or the same root).
+Use the same layout as the container images:
 
-### Apache example (`.htaccess` in `bdus-api/`)
+- **Apache** runs the API (`bdus-api/`) and listens **only on `127.0.0.1`**;
+- **Nginx** faces the users: it serves the built frontend and passes to Apache
+  only the API requests and the map layers.
 
-```apache
-RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ index.php [L]
-```
+The examples assume the source is in `/var/www/bradypus`.
 
-### Nginx example
+::: danger The API folder holds your data
+`bdus-api/` contains the databases, the uploaded files, the backups and the secrets
+(`projects/`), plus caches and logs. Never publish it as the document root of a
+public site, and do not replace its `.htaccess` or write your own rewrite rules:
+the file shipped with the source is what closes `projects/`, `cache/` and `logs/`.
+:::
 
-```nginx
-location / {
-    try_files $uri $uri/ /index.html;
-}
-location /api/ {
-    try_files $uri $uri/ /index.php$is_args$args;
-}
-```
+### Apache (the API)
 
-## 5. Set environment variables
-
-Set `BRADYPUS_ALLOW_NEW_APP=1` to enable the new-application wizard,
-and `BRADYPUS_DEBUG=0` for production.
-
-For Apache, add to `.htaccess`:
+Enable `mod_rewrite` (`a2enmod rewrite`), then add a virtual host:
 
 ```apache
-SetEnv BRADYPUS_ALLOW_NEW_APP 1
+Listen 127.0.0.1:8080
+
+<VirtualHost 127.0.0.1:8080>
+    DocumentRoot /var/www/bradypus/bdus-api
+
+    <Directory /var/www/bradypus/bdus-api>
+        # Required: without it the shipped .htaccess is ignored
+        # and every file in this folder can be downloaded
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    SetEnv BRADYPUS_DEBUG 0
+    # Nginx runs on this machine: read the client address it forwards
+    SetEnv BRADYPUS_TRUSTED_PROXIES 127.0.0.1/32
+    # Only while you create the first application, then remove it
+    SetEnv BRADYPUS_ALLOW_NEW_APP 1
+</VirtualHost>
 ```
 
-## 6. Create the projects directory
+### Nginx (the public site)
+
+Do not write the rules by hand: generate the site configuration from the template
+of the frontend image, `bdus-app/nginx.conf.template`.
+
+```bash
+cd /var/www/bradypus
+API_PROXY_TARGET=http://127.0.0.1:8080 envsubst '${API_PROXY_TARGET}' < bdus-app/nginx.conf.template \
+  | sed 's#root /usr/share/nginx/html;#root /var/www/bradypus/bdus-app/dist;#' \
+  | sudo tee /etc/nginx/conf.d/bradypus.conf > /dev/null
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Add `server_name` and HTTPS as for any site (see [Deploy](/guide/deploy/)). Run the
+command again after an update, in case the template has changed.
+
+## 5. Create the projects directory
 
 ```bash
 mkdir bdus-api/projects
@@ -82,6 +107,22 @@ chmod 755 bdus-api/projects
 
 Ensure the web server user (`www-data` on Debian/Ubuntu) has write access.
 
-## 7. Open the application and create your first app
+## 6. Open the application and create your first app
 
 Navigate to your server URL and follow the [Create application](/guide/create-app/) guide.
+
+## 7. Check that nothing is exposed
+
+Both commands must print `404`. Replace `APP` with the name of the application
+you have just created and `example.org` with your address:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/projects/APP/config.json
+```
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://example.org/projects/APP/config.json
+```
+
+Any other answer means the rules above are not in force: stop the site and fix the
+configuration before going on.

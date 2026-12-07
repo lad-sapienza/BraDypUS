@@ -5,6 +5,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.34.0] - 2026-12-07
+
+### Added
+
+- **One-container image `ghcr.io/lad-sapienza/bradypus`** (Nginx + PHP-FPM) with API and interface, and its
+  Compose file `bradypus-single.yml`; `BRADYPUS_SERVE_APP=0` serves the API only. The two images and
+  `bradypus.yml` are unchanged. Behind a reverse proxy set `BRADYPUS_TRUSTED_PROXIES` to its address.
+
+### Changed
+
+- **The `bdus-api` image serves only `public/`.** Code, `projects/`, `logs/` and `cache/` are outside the
+  document root; the map layers in `geodata/` keep their address. Files of the application that could be
+  fetched directly from the API container (for example `composer.json`) no longer can. Manual
+  installations are not affected.
+
+### Fixed
+
+- Creating an application and the file fallback of record templates no longer depend on the working
+  directory of the PHP process.
+
 ## [5.33.3] - 2026-12-07
 
 ### Changed

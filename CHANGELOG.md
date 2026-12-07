@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.34.0] - 2026-12-07
+
 ### Added
 
 - **One-container image `ghcr.io/lad-sapienza/bradypus`** (Nginx + PHP-FPM) with API and interface, and its

@@ -5,6 +5,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The `bdus-api` image serves only `public/`.** Code, `projects/`, `logs/` and `cache/` are outside the
+  document root; the map layers in `geodata/` keep their address. Files of the application that could be
+  fetched directly from the API container (for example `composer.json`) no longer can. Manual
+  installations are not affected.
+
+### Fixed
+
+- Creating an application and the file fallback of record templates no longer depend on the working
+  directory of the PHP process.
+
 ## [5.33.3] - 2026-12-07
 
 ### Changed

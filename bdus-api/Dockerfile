@@ -30,6 +30,9 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
 RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' \
     /etc/apache2/apache2.conf
 
+# Only public/ is the document root; projects/<app>/geodata/ is added back by an Alias
+COPY docker/apache-site.conf /etc/apache2/sites-available/000-default.conf
+
 # Upload limits usable for real photos/orthophotos (base image ships PHP's 2M default)
 COPY docker/php-uploads.ini /usr/local/etc/php/conf.d/zz-bradypus.ini
 

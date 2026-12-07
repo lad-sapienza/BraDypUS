@@ -42,6 +42,55 @@ docker compose -f bradypus.yml up -d
 
 The application is now available at **http://localhost**.
 
+## One container instead of two <Badge type="tip" text="v5.34.0" />
+
+The image `ghcr.io/lad-sapienza/bradypus` holds the API **and** the interface in one
+container (Nginx + PHP-FPM). Addresses, API, data and features are the same as with
+`bradypus.yml`; choose either. Its Compose file is
+[bradypus-single.yml](https://github.com/lad-sapienza/BraDypUS/blob/v5/bradypus-single.yml):
+
+```bash
+curl -O https://raw.githubusercontent.com/lad-sapienza/BraDypUS/v5/bradypus-single.yml
+docker compose -f bradypus-single.yml pull
+docker compose -f bradypus-single.yml up -d
+```
+
+Every command in this guide works the same: use `-f bradypus-single.yml`. The service
+is still called `api`, so stopping it stops the interface too.
+
+::: warning Behind a reverse proxy
+Set `BRADYPUS_TRUSTED_PROXIES` to the IP address of your proxy, for instance in a
+`.env` file next to the Compose file. Without it all visitors count as one client for
+the rate limits, and the session cookie is not marked `Secure` even over HTTPS. The
+proxy must send `X-Forwarded-For` and `X-Forwarded-Proto`
+([example](/guide/deploy/#https)). The first field of each request line in
+`docker compose -f bradypus-single.yml logs api` that ends with the browser name is
+the address BraDypUS sees.
+:::
+
+Two variables are specific to it:
+
+| Variable | Default | Description |
+|---|---|---|
+| `BRADYPUS_SERVE_APP` | `1` | `0` serves the API only |
+| `BRADYPUS_TRUSTED_PROXIES` | empty | see above |
+
+**Switching an existing installation.** [Make a backup](#backup-and-restore), then, in
+the directory of your installation (the data volume is the same):
+
+```bash
+docker compose -f bradypus-single.yml up -d --remove-orphans
+```
+
+To go back:
+
+```bash
+docker compose -f bradypus.yml up -d --remove-orphans
+```
+
+No data is converted in either direction. If you changed `bradypus.yml` (bind mount,
+variables), make the same changes in `bradypus-single.yml` first.
+
 ## 4. Create your first application
 
 App creation is always gated by `BRADYPUS_ALLOW_NEW_APP` — including the very

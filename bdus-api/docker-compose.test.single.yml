@@ -1,0 +1,11 @@
+# Run the same suite against the single image (Nginx + PHP-FPM, docker/single/):
+#   BDUS_TEST_SERVER=single ./test.sh --unit --setup --tests
+# BRADYPUS_SERVE_APP=1 to test it with the interface switched on (default here: API only).
+services:
+  app:
+    image: bradypus:trial-test
+    build:
+      context: ..
+      dockerfile: docker/single/Dockerfile
+    environment:
+      - BRADYPUS_SERVE_APP=${BRADYPUS_SERVE_APP:-0}

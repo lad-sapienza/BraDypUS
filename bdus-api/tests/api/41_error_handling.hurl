@@ -62,7 +62,7 @@ jsonpath "$.code"   != ""
 
 
 # ── 41e. Garbage legacy obj/method on a non-REST path → JSON 'dispatch_error' ──
-GET {{base_url}}/not-an-api-path?obj=Bogus%5CController&method=nope
+GET {{base_url}}/index.php?obj=Bogus%5CController&method=nope
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]

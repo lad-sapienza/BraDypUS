@@ -18,6 +18,7 @@ together; each still has its own `Dockerfile` and can be built on its own.
 | [`bdus-api/`](bdus-api/) | PHP 8.4 · Apache | REST JSON backend, multi-tenant → `ghcr.io/lad-sapienza/bdus-api` |
 | [`bdus-app/`](bdus-app/) | Vue 3 · Vite · Ant Design Vue | Browser SPA → `ghcr.io/lad-sapienza/bdus-app` |
 | [`bdus-docs/`](bdus-docs/) | VitePress | User & developer guide → [docs.bdus.lad-sapienza.it](https://docs.bdus.lad-sapienza.it) |
+| [`docker/single/`](docker/single/) | Nginx · PHP-FPM | API and SPA in one image → `ghcr.io/lad-sapienza/bradypus` (`bradypus-single.yml`) |
 
 This root directory holds the **combined compose files**, helper scripts, the
 single [`CHANGELOG.md`](CHANGELOG.md), and the CI in [`.github/workflows/`](.github/workflows/).

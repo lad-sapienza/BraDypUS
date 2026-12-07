@@ -1,0 +1,10 @@
+RewriteEngine On
+
+# The code and the data are outside this folder. These rules only keep the answer of the previous
+# layout: a plain 404, not a request for PHP. (Map layers never get here: they are an Alias.)
+RewriteRule ^(projects|cache)(/|$) - [R=404,L]
+# "logs" is not a reserved application name, hence logs/api/ goes through.
+RewriteRule ^logs(/(?!api/)|$) - [R=404,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]

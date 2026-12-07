@@ -54,12 +54,12 @@ class CreateApp
 
         $this->validateData( $name, $definition, $your_email, $your_password, $db_engine, $db_host, $db_port, $db_name, $db_username, $db_password );
         
-        if (!$this->createDir("projects/$name/db")){
+        if (!$this->createDir(self::projectsDir() . "$name/db")){
             throw new \Exception("Cannot create directory projects/$name/db");
         }
         $this->db = new DB($name, [
             "db_engine" => $db_engine, 
-            "db_path" => "projects/$name/db/bdus.sqlite", 
+            "db_path" => self::projectsDir() . "$name/db/bdus.sqlite",
             "db_host" => $db_host, 
             "db_port" => $db_port, 
             "db_name" => $db_name, 
@@ -78,6 +78,15 @@ class CreateApp
             "db_password"   => $db_password
         ];
 
+    }
+
+    /**
+     * Absolute path of projects/, with trailing slash: paths must not depend on the working
+     * directory of the process. Messages sent back to the caller keep the relative form.
+     */
+    private static function projectsDir(): string
+    {
+        return dirname(__DIR__, 3) . '/projects/';
     }
 
     public function getLog():array
@@ -122,13 +131,13 @@ class CreateApp
             "bdus_version" => Migrate::readCurrentVersion(),
         ];
         @file_put_contents(
-            "projects/$this->app/config.json",
+            self::projectsDir() . "$this->app/config.json",
             json_encode($bootstrap, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
         );
         array_push($this->log, "Configuration file projects/$this->app/config.json created");
 
         // Protect config.json and .jwt_secret from direct web access via <Files>.
-        static::writeProjectHtaccess("projects/{$this->app}");
+        static::writeProjectHtaccess(self::projectsDir() . $this->app);
         array_push($this->log, "projects/{$this->app}/.htaccess protection written");
 
         // ── 1b. Seed bdus_cfg_app with default runtime settings ──────────────────
@@ -241,7 +250,7 @@ class CreateApp
             'files',     // user-uploaded files
             'geodata',   // custom map layers (geodata/index.json)
         ] as $dir) {
-            if (!$this->createDir("projects/$this->app/$dir")){
+            if (!$this->createDir(self::projectsDir() . "$this->app/$dir")){
                 throw new \Exception("Cannot create directory projects/$this->app/$dir");
             } else {
                 array_push($this->log, "Directory projects/$this->app/$dir created");
@@ -285,7 +294,7 @@ class CreateApp
         if (in_array(strtolower($name), self::RESERVED_NAMES, true)){
             throw new \Exception("App name `{$name}` is reserved and cannot be used");
         }
-        if (file_exists("projects/{$name}")){
+        if (file_exists(self::projectsDir() . $name)){
             throw new \Exception("App name `{$name}` has already been used");
         }
         if(!$definition) throw new \Exception("App definition is required");

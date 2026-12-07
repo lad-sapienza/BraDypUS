@@ -234,4 +234,22 @@ class TemplateLoaderTest extends TestCase
     {
         $this->assertSame([], Loader::validate($this->tpl(['field' => 'status', 'width' => '1/1']), $this->fieldNames, $this->pluginNames));
     }
+
+    public function testTheDefaultProjectsRootDoesNotDependOnTheWorkingDirectory(): void
+    {
+        // other tests point the static root at their fixtures: set it aside for this one
+        $root     = new \ReflectionProperty(Loader::class, 'projectsRoot');
+        $previous = $root->getValue();
+        $cwd      = (string) getcwd();
+        $root->setValue(null, null);
+        chdir('/');
+        try {
+            $path = Loader::getPath('anyapp', 'anytable', 'default');
+        } finally {
+            chdir($cwd);
+            $root->setValue(null, $previous);
+        }
+        $this->assertStringStartsWith('/', $path);
+        $this->assertStringEndsWith('/projects/anyapp/template/anytable.default.json', $path);
+    }
 }

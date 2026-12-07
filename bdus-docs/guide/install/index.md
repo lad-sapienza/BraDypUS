@@ -15,7 +15,9 @@ All approaches use **Docker Compose** to manage both services.
 No source code required. Docker pulls the images directly from
 [GitHub Container Registry](https://ghcr.io/lad-sapienza) and starts the application.
 
-See [Deploy with pre-built images](/guide/install/containers).
+See [Deploy with pre-built images](/guide/install/containers). From 5.34.0 there is
+also a [single image](/guide/install/containers#one-container-instead-of-two) with both
+components in one container.
 
 ## Build from source — for development
 

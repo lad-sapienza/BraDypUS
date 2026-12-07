@@ -1,0 +1,86 @@
+name: Tests
+
+# The same commands used locally (bdus-api/test.sh, bdus-api/tests/routing/stacks.sh).
+# Nothing is published: images are built on the runner and thrown away.
+
+on:
+  pull_request:
+  push:
+    branches: ['feat/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HURL_VERSION: '8.1.0'
+
+jobs:
+  api:
+    name: api (${{ matrix.server }}, ${{ matrix.engine }}${{ matrix.interface == '1' && ', interface on' || '' }})
+    # Pinned: the Hurl package does not install on Ubuntu 26.04 (libxml2 dependency).
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [apache, single]
+        engine: [sqlite, pgsql, mysql]
+        interface: ['0']
+        include:
+          - { server: single, engine: sqlite, interface: '1' }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Hurl
+        run: |
+          curl -fsSLO "https://github.com/Orange-OpenSource/hurl/releases/download/${HURL_VERSION}/hurl_${HURL_VERSION}_amd64.deb"
+          sudo apt-get update
+          sudo apt-get install -y "./hurl_${HURL_VERSION}_amd64.deb"
+
+      # The test container mounts the sources, so vendor/ (with dev dependencies) must be there
+      # before it starts: installing it at start would outlast the readiness timeout.
+      - name: Install PHP dependencies
+        run: docker run --rm -v "$PWD/bdus-api:/app" composer:2 install --no-interaction --no-progress --ignore-platform-reqs
+
+      - name: PHPUnit and Hurl
+        working-directory: bdus-api
+        env:
+          BDUS_TEST_SERVER: ${{ matrix.server == 'single' && 'single' || '' }}
+          BRADYPUS_SERVE_APP: ${{ matrix.interface }}
+        run: ./test.sh --db=${{ matrix.engine }} --unit --setup --tests
+
+  web-server:
+    name: web server rules (production images)
+    # Pinned: the Hurl package does not install on Ubuntu 26.04 (libxml2 dependency).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Hurl
+        run: |
+          curl -fsSLO "https://github.com/Orange-OpenSource/hurl/releases/download/${HURL_VERSION}/hurl_${HURL_VERSION}_amd64.deb"
+          sudo apt-get update
+          sudo apt-get install -y "./hurl_${HURL_VERSION}_amd64.deb"
+
+      - name: Check every layout
+        run: bdus-api/tests/routing/stacks.sh
+
+  app:
+    name: interface unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bdus-app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: bdus-app/package-lock.json
+      - run: npm ci
+      - run: npm test

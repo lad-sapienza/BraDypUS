@@ -1,0 +1,57 @@
+# bradypus-single.yml — Deploy BraDypUS as ONE container (Nginx + PHP-FPM).
+# Does NOT require the source code. bradypus.yml (two containers) keeps working.
+#
+# Usage:
+#   curl -O https://raw.githubusercontent.com/lad-sapienza/BraDypUS/v5/bradypus-single.yml
+#   docker compose -f bradypus-single.yml pull
+#   docker compose -f bradypus-single.yml up -d
+#
+# Coming from bradypus.yml, in the same directory (same data volume):
+#   docker compose -f bradypus-single.yml up -d --remove-orphans
+#
+# Pin to a specific version by setting BDUS_VERSION (default: latest).
+# Change the host port (default: 80) with BDUS_PORT, e.g. 127.0.0.1:8090.
+#
+# Persistent data (uploaded files, SQLite databases, backups) is stored in
+# the named volume "projects_data" and survives restarts and upgrades.
+#
+# Environment variables you may want to override (via .env or -e):
+#   BRADYPUS_SERVE_APP     — 1 (default): interface and API; 0: API only
+#   BRADYPUS_TRUSTED_PROXIES — REQUIRED behind a reverse proxy: its IP address
+#     (comma-separated IPs or IPv4 CIDRs). Without it all visitors count as one
+#     client for the rate limits, and the session cookie is not marked Secure
+#     even if the proxy serves HTTPS. Leave empty when nothing is in front.
+#   BRADYPUS_DEBUG         — set to 1 to enable debug output (default: 0)
+#   BRADYPUS_ALLOW_NEW_APP — set to 1 to enable the new-app wizard (default: 0)
+#   RESEND_API_KEY, MAIL_FROM_ADDRESS, MAIL_FROM_NAME — password reset / self-
+#     registration emails via Resend (https://resend.com). Unset by default.
+
+services:
+
+  # The service keeps the name "api" so that backup, restore and app commands
+  # work the same with both layouts.
+  api:
+    image: ghcr.io/lad-sapienza/bradypus:${BDUS_VERSION:-latest}
+    ports:
+      - "${BDUS_PORT:-80}:80"
+    environment:
+      - BRADYPUS_SERVE_APP=${BRADYPUS_SERVE_APP:-1}
+      - BRADYPUS_TRUSTED_PROXIES=${BRADYPUS_TRUSTED_PROXIES:-}
+      - BRADYPUS_DEBUG=${BRADYPUS_DEBUG:-0}
+      - BRADYPUS_ALLOW_NEW_APP=${BRADYPUS_ALLOW_NEW_APP:-0}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-}
+      - MAIL_FROM_NAME=${MAIL_FROM_NAME:-BraDypUS}
+    volumes:
+      - projects_data:/var/www/html/projects
+    networks:
+      - bradypus-net
+    restart: unless-stopped
+
+volumes:
+  projects_data:
+
+networks:
+  # Deliberately no `name:` — project-scoped, as in bradypus.yml.
+  bradypus-net:
+    driver: bridge

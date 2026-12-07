@@ -22,7 +22,9 @@ To pin a specific version:
 BDUS_VERSION=5.0.3 docker compose -f bradypus.yml up -d
 ```
 
-See [Deploy with pre-built images](/guide/install/containers) for the full guide.
+See [Deploy with pre-built images](/guide/install/containers) for the full guide, and
+for the [one-container image](/guide/install/containers#one-container-instead-of-two)
+(`bradypus-single.yml`).
 
 ## Build from source
 
@@ -45,7 +47,7 @@ Set these in `docker-compose.prod.yml` or via a `.env` file:
 | `BRADYPUS_ALLOW_NEW_APP` | `0` | Set to `1` temporarily to create the first app |
 | `BRADYPUS_CORS_ORIGIN` | — | Space-separated allowed origins for cross-origin API access (credentials are allowed for exactly these origins, never `*`) |
 | `BRADYPUS_COOKIE_SAMESITE` | `Lax` | `SameSite` of the session cookie that lets the browser show protected files: `Lax`, `Strict`, or `None` for a front-end on another site (needs HTTPS and `BRADYPUS_CORS_ORIGIN`; over plain HTTP it falls back to `Lax`). Behind a TLS-terminating proxy list the proxy in `BRADYPUS_TRUSTED_PROXIES` so `X-Forwarded-Proto: https` is believed |
-| `BRADYPUS_TRUSTED_PROXIES` | private ranges in the Compose files (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`); unset otherwise | Comma-separated IPs/IPv4 CIDRs of the proxies in front of the API. Only then `X-Forwarded-For` is read, to tell clients apart for rate limits |
+| `BRADYPUS_TRUSTED_PROXIES` | private ranges in the two-container Compose files (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`); empty in `bradypus-single.yml`; unset otherwise | Comma-separated IPs/IPv4 CIDRs of the proxies in front of the API. Only then `X-Forwarded-For` is read, to tell clients apart for rate limits |
 | `BRADYPUS_ACCENT_INSENSITIVE` | `0` | Set to `1` to ignore accents in text search (`Σερηνε` finds `Σερῆνε`, `perche` finds `perché`). SQLite needs PHP `intl` (in the official image), PostgreSQL the `unaccent` extension; see [Accents, case and indexes](/guide/setup/text-search) |
 | `BRADYPUS_RATE_KEY_WRITE` | `60` | API-key writes per key per minute (`0` = off) |
 | `BRADYPUS_RATE_KEY_READ` | `300` | API-key reads per key per minute |
@@ -130,7 +132,9 @@ files therefore set `BRADYPUS_TRUSTED_PROXIES` to the private ranges
 an outer proxy on your LAN; `X-Forwarded-For` is then read from the right, skipping
 trusted proxies, so an address forged by a client is never believed. Add the
 proxy's address if it is outside those ranges. Without the variable (running the
-API on its own, with no Compose file) every client behind a proxy shares one address. A public form that posts to the API is best also limited in nginx
+API on its own, with no Compose file) every client behind a proxy shares one address.
+With the [one-container image](/guide/install/containers#one-container-instead-of-two)
+there is no inner proxy: set the variable to the address of your own proxy. A public form that posts to the API is best also limited in nginx
 (`limit_req_zone`, `client_max_body_size`), which stops abuse before PHP.
 
 ## Large files and slow clients
@@ -143,7 +147,8 @@ files), so the bundled `frontend` container already frees the worker quickly eve
 when the client is slow. If you expose the API container directly, or your proxy has
 buffering turned off (`proxy_buffering off`, `proxy_max_temp_file_size 0`), many
 slow downloads of large files can use up all the workers: keep a buffering proxy in
-front of it.
+front of it. The one-container image has Nginx inside, which buffers the same way.
+Buffering uses temporary files: keep a few GB of free disk space.
 
 ## Deleting old records (retention) <Badge type="tip" text="new" />
 

@@ -59,8 +59,12 @@ capture() {
 # ── HURL_VARS builder ────────────────────────────────────────────
 
 setup_hurl_vars() {
+  # true only for the single image started with the interface (see docker-compose.test.single.yml)
+  local serve_app=false
+  [[ "${BDUS_TEST_SERVER:-}" == "single" && "${BRADYPUS_SERVE_APP:-0}" == "1" ]] && serve_app=true
   HURL_VARS=(
     --variable "base_url=${BASE_URL}"
+    --variable "serve_app=${serve_app}"
     --variable "app_name=${APP_NAME}"
     --variable "admin_email=${ADMIN_EMAIL}"
     --variable "admin_password=${ADMIN_PASSWORD}"

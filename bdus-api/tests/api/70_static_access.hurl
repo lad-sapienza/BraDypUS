@@ -53,6 +53,22 @@ HTTP *
 [Asserts]
 header "Content-Type" startsWith "application/json"
 
+# the API sends the baseline security headers by itself, on refusals too
+GET {{base_url}}/{{app_name}}/api/files
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "X-Content-Type-Options" == "nosniff"
+header "X-Frame-Options" == "SAMEORIGIN"
+header "Referrer-Policy" == "strict-origin-when-cross-origin"
+
+GET {{base_url}}/{{app_name}}/api/files
+HTTP 401
+[Asserts]
+header "X-Content-Type-Options" == "nosniff"
+header "X-Frame-Options" == "SAMEORIGIN"
+header "Referrer-Policy" == "strict-origin-when-cross-origin"
+
 # uploaded files are no longer reachable by address, only through the API with an access check
 POST {{base_url}}/{{app_name}}/api/record/crud_test
 Authorization: Bearer {{jwt}}
@@ -82,6 +98,11 @@ GET {{base_url}}/{{app_name}}/api/file/{{uuid_70}}
 Authorization: Bearer {{jwt}}
 HTTP 200
 Content-Type: image/png
+[Asserts]
+header "X-Content-Type-Options" == "nosniff"
+header "Referrer-Policy" == "strict-origin-when-cross-origin"
+# a PDF preview is a frame, also for a front-end on another origin
+header "X-Frame-Options" not exists
 
 # and anonymous callers do not get it either
 GET {{base_url}}/{{app_name}}/api/file/{{uuid_70}}

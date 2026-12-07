@@ -101,8 +101,9 @@ header when building absolute URLs (e.g. the OAuth `redirect_uri`), so the proxy
 must set it explicitly and overwrite any value supplied by the client. The
 bundled `bdus-app` frontend already forwards it unchanged to the API.
 
-The frontend container also sends baseline response headers
-(`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`). Add
+The API sends baseline response headers (`X-Content-Type-Options`,
+`X-Frame-Options`, `Referrer-Policy`; no `X-Frame-Options` on file downloads), and
+the frontend container sets the same ones for everything it serves. Add
 `Strict-Transport-Security` — and a `Content-Security-Policy` if you maintain one —
 on the outer proxy, where TLS is terminated.
 

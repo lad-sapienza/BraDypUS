@@ -1,5 +1,14 @@
 <?php
 
+// ── Baseline security headers ────────────────────────────────────────────────
+// Sent by the API itself, so that they are there whatever (if anything) stands in
+// front of it. The bundled Nginx hides these and sends its own, same values.
+// File::download drops X-Frame-Options (a PDF preview is a frame, and the
+// front-end may live on another origin). HSTS belongs to whoever terminates TLS.
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+
 // ── CORS ──────────────────────────────────────────────────────────────────────
 // Must run before ob_start() so that header() and exit work unconditionally.
 $_cors_raw = getenv('BRADYPUS_CORS_ORIGIN') ?: '';

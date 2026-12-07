@@ -376,6 +376,8 @@ class File extends \Bdus\Controller
 			$size  = (int) filesize($path);
 			$etag  = '"' . dechex($mtime) . '-' . dechex($size) . '"';
 
+			// the preview shows a PDF in a frame, possibly from another origin (see index.php)
+			header_remove('X-Frame-Options');
 			foreach (\File\Delivery::headers((string) $rows[0]['filename'], $ext) as $name => $value) {
 				header($name . ': ' . $value);
 			}

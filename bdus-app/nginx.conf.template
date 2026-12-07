@@ -27,9 +27,14 @@ server {
     # file uploads are rejected here with 413 before reaching PHP.
     client_max_body_size 100m;
 
-    # Baseline security headers (the app itself sets none). Inherited by the
-    # proxied locations below — none set their own add_header. HSTS and any
-    # CSP belong on the outer TLS-terminating proxy.
+    # Baseline security headers, for the pages served here and for what is proxied.
+    # The API sends the same three by itself: its copies are hidden so that each
+    # reaches the browser once. Inherited by the locations below — none set their
+    # own add_header or proxy_hide_header. HSTS and any CSP belong on the outer
+    # TLS-terminating proxy.
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header Referrer-Policy;
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options SAMEORIGIN always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;

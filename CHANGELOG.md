@@ -5,6 +5,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The API sends the baseline security headers itself** (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`), so they are present also without the bundled Nginx in front. File downloads carry no
+  `X-Frame-Options` of their own. Behind the bundled frontend nothing changes for the browser.
+
 ### Fixed
 
 - **The web server no longer serves `logs/` by address** (`bdus-api/.htaccess`), as already for `projects/`

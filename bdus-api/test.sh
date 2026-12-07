@@ -219,6 +219,7 @@ COMPOSE_FILES=(-f "${SCRIPT_DIR}/docker-compose.yml" -f "${SCRIPT_DIR}/docker-co
 if [[ "$NO_DOCKER" == false ]]; then
   [[ "$DB_ENGINE" == "pgsql"  ]] && COMPOSE_FILES+=(-f "${SCRIPT_DIR}/docker-compose.test.pg.yml")
   [[ "$DB_ENGINE" == "mysql"  ]] && COMPOSE_FILES+=(-f "${SCRIPT_DIR}/docker-compose.test.mysql.yml")
+  [[ "${BDUS_TEST_SERVER:-}" == "single" ]] && COMPOSE_FILES+=(-f "${SCRIPT_DIR}/docker-compose.test.single.yml")
 
   # Ensure Docker daemon is running
   header "Docker daemon"

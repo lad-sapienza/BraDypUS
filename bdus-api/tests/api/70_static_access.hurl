@@ -35,19 +35,14 @@ HTTP 404
 GET {{base_url}}/cache/
 HTTP 404
 
-# the error log is not served either. The 404 is the web server's own page: a JSON one would mean that
-# the path went on to PHP, and an existing file would then have been sent as it is
+# the error log is not served either. What answers instead depends on whether the interface is served
+# from the same place: that is checked by tests/routing/ (run on every server layout)
 GET {{base_url}}/logs/error.log
-HTTP 404
+HTTP *
 [Asserts]
 header "Content-Type" startsWith "text/html"
 
-GET {{base_url}}/logs/
-HTTP 404
-[Asserts]
-header "Content-Type" startsWith "text/html"
-
-# ...but an application that happens to be called "logs" still reaches the API
+# ...and an application that happens to be called "logs" still reaches the API
 GET {{base_url}}/logs/api/info
 HTTP *
 [Asserts]
@@ -101,7 +96,16 @@ Content-Type: image/png
 [Asserts]
 header "X-Content-Type-Options" == "nosniff"
 header "Referrer-Policy" == "strict-origin-when-cross-origin"
-# a PDF preview is a frame, also for a front-end on another origin
+
+# a PDF preview is a frame, also for a front-end on another origin: the API sends no X-Frame-Options
+# on files. Skipped when the server also serves the interface, where Nginx adds it (as the bundled
+# frontend does)
+GET {{base_url}}/{{app_name}}/api/file/{{uuid_70}}
+Authorization: Bearer {{jwt}}
+[Options]
+skip: {{serve_app}}
+HTTP 200
+[Asserts]
 header "X-Frame-Options" not exists
 
 # and anonymous callers do not get it either

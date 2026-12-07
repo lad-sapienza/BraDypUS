@@ -1,0 +1,12 @@
+**
+!docker/single/**
+!bdus-api/**
+!bdus-app/**
+bdus-api/vendor
+bdus-api/projects
+bdus-api/cache
+bdus-api/logs
+bdus-app/node_modules
+bdus-app/dist
+**/.git
+**/.DS_Store

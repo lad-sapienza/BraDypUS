@@ -5,6 +5,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **One-container image `ghcr.io/lad-sapienza/bradypus`** (Nginx + PHP-FPM) with API and interface, and its
+  Compose file `bradypus-single.yml`; `BRADYPUS_SERVE_APP=0` serves the API only. The two images and
+  `bradypus.yml` are unchanged. Behind a reverse proxy set `BRADYPUS_TRUSTED_PROXIES` to its address.
+
 ### Changed
 
 - **The `bdus-api` image serves only `public/`.** Code, `projects/`, `logs/` and `cache/` are outside the

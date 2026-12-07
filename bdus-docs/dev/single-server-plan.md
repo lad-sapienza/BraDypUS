@@ -9,8 +9,8 @@ Today an installation is two containers and two web servers in a row: the `front
 The goal is **one image with one web server**, serving the API and, optionally, the
 interface.
 
-Status (2026-12-07): **server chosen — Nginx + PHP-FPM**. Phases 1 and 2 are done on the branch
-`feat/single-server`; nothing is released or published. Written after 5.33.3.
+Status (2026-12-07): **server chosen — Nginx + PHP-FPM**. Phases 1 to 4 are done on branches
+(`feat/single-image` here and in `bdus-ops`), for release as 5.34.0; nothing is published yet.
 
 ## What must not change
 
@@ -136,8 +136,9 @@ Time taken by **another request** while N slow clients are active (40 MB each, d
 
 ### Not verified
 
-amd64 build, CI, the `bdus-ops` commands, Linux host networking, a long run with real data, the
-right number of workers for the production memory.
+The `bdus-ops` commands on the real server, the client address seen on the production host, a long
+run with real data, the right number of workers for the production memory. (The amd64 build and the
+tests pass in CI on Linux.)
 
 ## Phases
 
@@ -150,7 +151,7 @@ right number of workers for the production memory.
 - `bdus-api` image: document root `public/`, `geodata/` added by an Alias. `index.php` and
   `.htaccess` stay where they were, so manual installations are not affected.
 
-### 3. Single image published beside the two
+### 3. Single image published beside the two — done on the branch
 
 - CI builds `bdus-api`, `bdus-app` and the new image at the same version
   (amd64 and arm64).
@@ -160,9 +161,15 @@ right number of workers for the production memory.
 - The service keeps the name **`api`**, with the same volume path and user: backup,
   restore and app commands keep working unchanged.
 - Documentation: install, update, deploy, uninstall, `evaluate.md`, `llms.txt`.
-- Root scripts (`add-app.sh`, `backup.sh`, `restore.sh`, `seed-demo.sh`) checked.
+- Root scripts: `add-app.sh`, `backup.sh`, `restore.sh` tried against the single image, with a
+  switch from the pair and back on the same volume. `seed-demo.sh` only talks HTTP.
 
-### 4. `bdus-ops`
+### 4. `bdus-ops` — done on the branch
+
+`INSTANCE_<name>_LAYOUT=single` in `config.env`, then `bdus init <instance>`. Behind a proxy the
+instance needs `INSTANCE_<name>_TRUSTED_PROXIES` (its address): `init` refuses to go on without it,
+because the session cookie would not be `Secure` and all clients would share one rate limit. The
+operator's steps are in the `bdus-ops` README.
 
 | Area | Change |
 |---|---|
@@ -178,9 +185,11 @@ The outer proxy keeps the same target (address and port), so it needs no change.
 
 ### 5. Rollout
 
-1. Demo instance: switch layout at a release it already runs, then verify.
-2. Observe for a few weeks (memory, errors, large downloads).
-3. Production: backup, switch, verify.
+Decided: go to production without an observation period on the demo, which nobody uses.
+
+1. Update both instances to 5.34.0, still with two containers.
+2. Switch the demo and run the checks of the guide.
+3. Switch production: backup, switch, verify; watch memory, errors and large downloads.
 
 **Rollback:** the same release exists in both layouts and the data is identical, so
 going back means restoring the previous Compose file, with no data restore.

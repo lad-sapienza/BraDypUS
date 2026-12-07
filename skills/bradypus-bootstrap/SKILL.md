@@ -116,7 +116,7 @@ docker compose exec -T api php bin/create-app.php \
   --name <slug> --engine sqlite --email <admin-email> --password-stdin
 ```
 
-(`api` is the service of the production `bradypus.yml`; in the development
+(`api` is the service of the production `bradypus.yml` and `bradypus-single.yml`; in the development
 `docker-compose.yml` it is called `app`.) On a hosted instance without shell access, use
 the web form: you become the application's super admin and everything below works the same.
 

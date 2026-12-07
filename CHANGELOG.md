@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.33.3] - 2026-12-07
+
 ### Changed
 
 - **The API sends the baseline security headers itself** (`X-Content-Type-Options`, `X-Frame-Options`,

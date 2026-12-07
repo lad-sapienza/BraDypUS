@@ -22,7 +22,8 @@ env:
 jobs:
   api:
     name: api (${{ matrix.server }}, ${{ matrix.engine }}${{ matrix.interface == '1' && ', interface on' || '' }})
-    runs-on: ubuntu-latest
+    # Pinned: the Hurl package does not install on Ubuntu 26.04 (libxml2 dependency).
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -54,7 +55,8 @@ jobs:
 
   web-server:
     name: web server rules (production images)
-    runs-on: ubuntu-latest
+    # Pinned: the Hurl package does not install on Ubuntu 26.04 (libxml2 dependency).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 

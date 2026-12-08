@@ -90,15 +90,114 @@ class RendererTest extends TestCase
         $this->assertNotContains('20.0', $this->texts($svg));
     }
 
-    public function testTheScaleChangesThePageNotThePrintedLineWidth(): void
+    public function testEverythingKeepsItsSizeOnPaperAtAnyScale(): void
     {
-        $full  = $this->svg($this->drawing());
-        $third = $this->svg($this->drawing(), ['scale' => 3]);
+        $paper = function (int $scale): array {
+            $svg = $this->svg($this->drawing(), ['scale' => $scale, 'caption' => 'A']);
 
-        $this->assertSame((string) $full['viewBox'], (string) $third['viewBox']);
-        $this->assertEqualsWithDelta((float) $full['width'] / 3, (float) $third['width'], 0.001);
-        $this->assertSame('0.3', (string) $full->xpath('//s:polyline')[0]['stroke-width']);
-        $this->assertSame('0.9', (string) $third->xpath('//s:polyline')[0]['stroke-width']);
+            return [
+                (float) $svg->xpath('//s:polyline')[0]['stroke-width'] / $scale,
+                (float) $svg->xpath('//s:text')[0]['font-size'] / $scale,
+                (float) $svg->xpath('//s:g[@id="scalebar"]/s:rect')[1]['height'] / $scale,
+            ];
+        };
+
+        $this->assertEqualsWithDelta([0.3, 2.5, 1.6], $paper(1), 0.00001);
+        $this->assertEqualsWithDelta([0.3, 2.5, 1.6], $paper(3), 0.00001);
+        // The object is drawn in its own millimetres: only the page gets smaller
+        $this->assertSame(
+            (string) $this->svg($this->drawing())->xpath('//s:path')[0]['d'],
+            (string) $this->svg($this->drawing(), ['scale' => 3])->xpath('//s:path')[0]['d']
+        );
+    }
+
+    public function testEachKindOfElementHasItsLayerAndItsStyle(): void
+    {
+        $drawing = $this->drawing(children: [
+            ['Inflection', ['Geometry' => F::geometry('LINESTRING(0 5, 10 5)')]],
+            ['Break', ['Geometry' => F::geometry('LINESTRING(0 9, 10 9)'), 'Dashed' => 1]],
+            ['Detail', ['Geometry' => F::geometry('LINESTRING(0 2, 2 2)'), 'Line_Color' => '#00ff00']],
+        ]);
+        $svg = $this->svg($drawing, ['scale' => 2, 'style' => [
+            'section'    => ['fill' => 'none', 'colour' => '#112233', 'width' => 0.5],
+            'axis'       => ['dash' => 'dotted', 'colour' => '#ff0000'],
+            'rim'        => ['visible' => false],
+            'inflection' => ['width' => 0.1],
+            'break'      => ['dash' => 'dotted'],
+            'patterns'   => ['dashed' => [4, 2]],
+            'text'       => ['family' => "'Times New Roman', serif", 'size' => 3],
+        ]]);
+
+        $one = static fn(string $layer): \SimpleXMLElement => $svg->xpath("//s:g[@id=\"{$layer}\"]/*")[0];
+        $this->assertSame(['none', '#112233', '1'], [(string) $one('section')['fill'], (string) $one('section')['stroke'], (string) $one('section')['stroke-width']]);
+        $this->assertSame(['#ff0000', '0.6 1.6'], [(string) $one('axis')['stroke'], (string) $one('axis')['stroke-dasharray']]);
+        $this->assertSame([], $svg->xpath('//s:g[@id="rim"]'));
+        $this->assertSame('0.2', (string) $one('inflection')['stroke-width']);
+        $this->assertSame('', (string) $one('inflection')['stroke-dasharray']);
+        // Dashed in the drawing, shown as the style says
+        $this->assertSame('0.6 1.6', (string) $one('break')['stroke-dasharray']);
+        // Without a colour in the style a detail keeps its own
+        $this->assertSame('#00ff00', (string) $one('detail')['stroke']);
+        $this->assertSame(["'Times New Roman', serif", '6'], [(string) $one('diameter')['font-family'], (string) $one('diameter')['font-size']]);
+    }
+
+    public function testTheStyleDecidesOverTheSettingsOfTheDrawing(): void
+    {
+        $drawing = $this->drawing(settings: ['profile_on_left_side' => true, 'show_diameter_text' => false]);
+        $svg = $this->svg($drawing, ['style' => [
+            'layout'   => ['side' => 'right'],
+            'diameter' => ['visible' => true, 'prefix' => 'Ø ', 'suffix' => ' cm', 'comma' => true],
+        ]]);
+
+        $this->assertStringStartsWith('M 100 0 L 95 0', (string) $svg->xpath('//s:path[@class="profile"]')[0]['d']);
+        $this->assertContains('Ø 20,0 cm', $this->texts($svg));
+    }
+
+    public function testTheNumbersAndTheCaptionKeepClearOfTheScaleBar(): void
+    {
+        $y = function (array $style): array {
+            $svg = $this->svg($this->drawing(), ['caption' => 'A', 'style' => $style]);
+            $bar = $svg->xpath('//s:g[@id="scalebar"]/s:rect')[1];
+
+            return [
+                (float) $bar['y'] - (float) $svg->xpath('//s:g[@id="caption"]/s:text')[0]['y'],
+                // Top of the numbers, 0.72 of the font size above their baseline, from the bar
+                (float) $svg->xpath('//s:g[@id="scalebar"]/s:text')[0]['y'] - 0.72 * 2.5 - (float) $bar['y'] - (float) $bar['height'],
+            ];
+        };
+
+        [$caption, $numbers] = $y([]);
+        $this->assertEqualsWithDelta(1.2 + 0.28 * 2.5, $caption, 0.001);
+        $this->assertEqualsWithDelta(1.2, $numbers, 0.001);
+        $this->assertEqualsWithDelta(3.0, $y(['scalebar' => ['label_gap' => 3]])[1], 0.001);
+
+        $none = $this->svg($this->drawing(), ['caption' => 'A', 'style' => ['scalebar' => ['visible' => false]]]);
+        $this->assertSame([], $none->xpath('//s:rect'));
+        $this->assertContains('A', $this->texts($none));
+    }
+
+    public function testAStyleThatCannotBeUsedIsRefused(): void
+    {
+        $bad = [
+            ['nope' => []],
+            ['section' => ['nope' => 1]],
+            ['section' => ['colour' => 'url(x)']],
+            ['section' => ['colour' => '#fff"/><script/>']],
+            ['axis' => ['width' => 900]],
+            ['axis' => ['dash' => 'wavy']],
+            ['text' => ['family' => '"><script/>']],
+            ['patterns' => ['dashed' => [0, 1]]],
+        ];
+        foreach ($bad as $style) {
+            try {
+                \Lap\Style::resolve($style);
+                $this->fail(json_encode($style));
+            } catch (LapException $e) {
+                $this->assertSame('lap_style_invalid', $e->getMessage());
+            }
+        }
+        // null keeps the default
+        $this->assertSame(\Lap\Style::defaults(), \Lap\Style::resolve(['axis' => ['width' => null]]));
     }
 
     public function testNothingFromTheDataBecomesMarkup(): void

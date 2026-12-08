@@ -15,8 +15,10 @@ namespace Lap;
  *
  * The geometries (profile, details, lines, photo) are placed as the LAP stores them. Axis, rim and base
  * lines, mirrored contour, labels and scale bar are not stored: their rules were reconstructed by
- * comparing exported data with the drawings the LAP makes from them (see the LAP plugin plan). The
- * layout of labels and scale bar is an approximation of it.
+ * comparing exported data with the drawings the LAP makes from them (see the LAP plugin plan).
+ *
+ * How it all looks is decided by Style, in millimetres on paper. Each kind of element goes into its own
+ * layer, so that a drawing can still be retouched by selecting a whole layer.
  *
  * Of a photo only what the mask shows goes into the file (Cutout).
  *
@@ -24,22 +26,17 @@ namespace Lap;
  */
 final class Renderer
 {
-    private const LINE        = 0.3;     // printed line width, mm, at every scale
-    private const DASH        = [2, 1];  // printed, mm
     private const TICK        = 1.5;     // half width of the axis break mark
-    private const BREAK_GAP   = 3.0;
+    private const BREAK_GAP   = 3.0;     // object mm, as the LAP, when neither style nor drawing say
     private const BREAK_LEN   = 3.0;
     private const RIM_GAP     = 5.0;
-    private const FONT_RATIO  = 29.2;    // drawing width / font size
-    private const MIN_FONT    = 1.5;
-    private const FONT_FAMILY = 'Calibri, Carlito, Arial, sans-serif';
 
     /** @var list<array{0: float, 1: float}> every point the page must contain */
     private array $extent = [];
-    /** @var list<string> */
-    private array $out = [];
-    private float $line = self::LINE;
-    private float $font = self::MIN_FONT;
+    /** @var array<string, list<string>> layer => its elements; layers are drawn in this order */
+    private array $layers = [];
+    private array $style = [];
+    private float $font = 0.0;
     /** -1 when the section goes on the right: x of geometries and label positions are mirrored */
     private float $side = 1.0;
     private int $scale = 1;
@@ -50,7 +47,7 @@ final class Renderer
 
     /**
      * @param array         $drawing a stored drawing (Drawing::unpack)
-     * @param array         $options scale: 1, 2, 3… (1:n); caption: string; photo: bool
+     * @param array         $options scale: 1, 2, 3… (1:n); caption: string; photo: bool; style: see Style
      * @param callable|null $image   fn(array $file): ?string — the bytes of a stored photo
      * @throws LapException when the drawing has no profile
      */
@@ -69,13 +66,21 @@ final class Renderer
         $settings = is_array($settings) ? (array) ($settings['drawing'] ?? []) : [];
 
         $this->scale = max(1, min(100, (int) ($options['scale'] ?? 1)));
-        $this->line  = self::LINE * $this->scale;
-        $this->side  = self::flag($settings['profile_on_left_side'] ?? true) ? 1.0 : -1.0;
+        $this->style = Style::resolve((array) ($options['style'] ?? []));
+        $this->font  = $this->mm($this->style['text']['size']);
+        $left = match ($this->style['layout']['side']) {
+            'left'  => true,
+            'right' => false,
+            default => self::flag($settings['profile_on_left_side'] ?? true),
+        };
+        $this->side = $left ? 1.0 : -1.0;
 
         $radius = (float) $this->value('Radius', 'Profile_Radius');
         $rim    = self::flag($this->value('Rim', 'Profile_Rim'));
         $bottom = self::flag($this->value('Bottom', 'Profile_Bottom'));
-        $rimGap = (float) ($settings['rim_gap'] ?? self::RIM_GAP);
+        $rimGap = $this->style['rim']['gap'] !== null
+            ? $this->mm($this->style['rim']['gap'])
+            : (float) ($settings['rim_gap'] ?? self::RIM_GAP);
 
         $ys   = array_column($profile[0], 1);
         $top  = min($ys);
@@ -83,43 +88,57 @@ final class Renderer
 
         $mirrored = $radius > 0 ? $this->mirrored($profile[0], $radius, $top, $base) : [];
 
-        // The size of the labels follows the width of the drawing.
-        $xs = array_merge(array_column($profile[0], 0), array_column($mirrored, 0), $radius > 0 ? [0.0, $radius] : []);
-        $this->font = max(self::MIN_FONT, (max($xs) - min($xs)) / self::FONT_RATIO);
-
-        $photoInFront = self::flag($settings['show_photo_in_front'] ?? false);
+        $photoInFront = match ($this->style['layout']['photo']) {
+            'front'  => true,
+            'behind' => false,
+            default  => self::flag($settings['show_photo_in_front'] ?? false),
+        };
         $photos = ($options['photo'] ?? true) && $image ? $this->photos($image) : '';
-        !$photoInFront && $this->out[] = $photos;
+        !$photoInFront && $this->emit('photos', $photos);
 
-        $this->path($profile, '#000000', '#000000');
-        $mirrored && $this->polyline($mirrored);
+        $this->section($profile);
+        $mirrored && $this->polyline('contour', $mirrored);
 
         if ($radius > 0) {
             $this->axis($top, $base, $rim, $bottom, $settings);
             // The rim line stops short of the section, so that it stays readable.
-            $rim && $this->polyline([[$radius, $top], [-max(0.0, $radius - $rimGap), $top]]);
+            $rim && $this->polyline('rim', [[$radius, $top], [-max(0.0, $radius - $rimGap), $top]]);
             if ($bottom && $mirrored) {
                 $half = abs(end($mirrored)[0]);
-                $this->polyline([[$half, $base], [-$half, $base]]);
+                $this->polyline('base', [[$half, $base], [-$half, $base]]);
             }
         }
 
         $this->children();
 
-        if ($radius > 0 && self::flag($settings['show_diameter_text'] ?? true)) {
+        $diameter = $this->style['diameter'];
+        if ($radius > 0 && ($diameter['visible'] ?? self::flag($settings['show_diameter_text'] ?? true))) {
             $cm = self::flag($settings['units_cm'] ?? true);
+            $value = number_format($cm ? $radius / 5 : $radius * 2, $diameter['decimals'], $diameter['comma'] ? ',' : '.', '');
             $this->text(
-                number_format($cm ? $radius / 5 : $radius * 2, 1, '.', ''),
+                'diameter',
+                $diameter['prefix'] . $value . $diameter['suffix'],
                 -max(0.0, $radius - $rimGap),
-                $top - (9 + 0.6 * $this->font)
+                $top - $this->mm($diameter['distance'])
             );
         }
 
-        $photoInFront && $this->out[] = $photos;
+        $photoInFront && $this->emit('photos', $photos);
 
-        $this->scaleBar((string) ($options['caption'] ?? ''), self::flag($settings['units_cm'] ?? true));
+        $this->footer((string) ($options['caption'] ?? ''), self::flag($settings['units_cm'] ?? true));
 
         return $this->document();
+    }
+
+    /** A length on paper, in the units of the drawing. */
+    private function mm(float $onPaper): float
+    {
+        return $onPaper * $this->scale;
+    }
+
+    private function emit(string $layer, string $element): void
+    {
+        $element !== '' && $this->layers[$layer][] = $element;
     }
 
     private function value(string $name, string $logical): mixed
@@ -195,14 +214,15 @@ final class Renderer
     /** The axis of the vessel, with a break mark on the side that is not preserved. */
     private function axis(float $top, float $base, bool $rim, bool $bottom, array $settings): void
     {
-        $gap = (float) ($settings['break_gap'] ?? self::BREAK_GAP);
-        $len = (float) ($settings['break_length'] ?? self::BREAK_LEN);
+        $style = $this->style['axis'];
+        $gap = $style['break_gap'] !== null ? $this->mm($style['break_gap']) : (float) ($settings['break_gap'] ?? self::BREAK_GAP);
+        $len = $style['break_length'] !== null ? $this->mm($style['break_length']) : (float) ($settings['break_length'] ?? self::BREAK_LEN);
 
-        $this->polyline([[0, $top], [0, $base]]);
+        $this->polyline('axis', [[0, $top], [0, $base]]);
         foreach ([[!$rim, $top, -1], [!$bottom, $base, 1]] as [$broken, $y, $dir]) {
             if ($broken) {
-                $this->polyline([[-self::TICK, $y], [self::TICK, $y]]);
-                $this->polyline([[0, $y + $dir * $gap], [0, $y + $dir * ($gap + $len)]]);
+                $this->polyline('axis', [[-self::TICK, $y], [self::TICK, $y]]);
+                $this->polyline('axis', [[0, $y + $dir * $gap], [0, $y + $dir * ($gap + $len)]]);
             }
         }
     }
@@ -216,26 +236,30 @@ final class Renderer
         foreach ($children as $child) {
             $d        = $child['d'];
             $geometry = $d['Geometry'] ?? null;
+            $dashed   = self::flag($d['Dashed'] ?? false);
             switch ($child['kind']) {
                 case 'Detail':
-                    $stroke = self::colour($d['Line_Color'] ?? null);
-                    $fill   = self::flag($d['Filled'] ?? false) ? self::colour($d['Fill_Color'] ?? $d['Line_Color'] ?? null) : 'none';
-                    $dashed = self::flag($d['Dashed'] ?? false);
+                    $style  = $this->style['detail'];
+                    $stroke = $style['colour'] ?? self::colour($d['Line_Color'] ?? null);
+                    // The drawing says whether a detail is filled; the style may say with what.
+                    $fill = self::flag($d['Filled'] ?? false)
+                        ? ($style['fill'] ?? self::colour($d['Fill_Color'] ?? $d['Line_Color'] ?? null))
+                        : 'none';
                     foreach (Geometry::rings($geometry) as $ring) {
-                        $this->polyline($ring, $fill, $stroke, $dashed);
+                        $this->polyline('detail', $ring, $dashed, $fill, $stroke);
                     }
                     break;
                 case 'Inflection':
                 case 'Break':
                 case 'Measure':
                     foreach (Geometry::rings($geometry) as $ring) {
-                        $this->polyline($ring, 'none', '#000000', self::flag($d['Dashed'] ?? false));
+                        $this->polyline(strtolower($child['kind']), $ring, $dashed);
                     }
                     break;
                 case 'Annotation':
                     $at = Geometry::point($geometry);
-                    if ($at) {
-                        $this->text((string) ($d['Name'] ?? ''), $at[0], $at[1]);
+                    if ($at && $this->style['annotation']['visible']) {
+                        $this->text('annotations', (string) ($d['Name'] ?? ''), $at[0], $at[1]);
                     }
                     break;
             }
@@ -294,13 +318,20 @@ final class Renderer
         return $svg;
     }
 
-    private function scaleBar(string $caption, bool $cm): void
+    /** Under the drawing: the caption, then the scale bar with its numbers. */
+    private function footer(string $caption, bool $cm): void
     {
+        $bar     = $this->style['scalebar'];
+        $caption = $this->style['caption']['visible'] ? trim($caption) : '';
+        if (!$bar['visible'] && $caption === '') {
+            return;
+        }
         $xs = array_column($this->extent, 0);
         $ys = array_column($this->extent, 1);
         $width = max($xs) - min($xs);
 
-        $length = (float) $this->value('ScaleBar_Length', 'ScaleBar_Length');
+        // A length of the object, not on paper: it is what the bar measures.
+        $length = (float) ($bar['length'] ?? $this->value('ScaleBar_Length', 'ScaleBar_Length'));
         if ($length <= 0 || $length > 10000) {
             $length = match (true) {
                 $width < 40  => 10,
@@ -313,80 +344,129 @@ final class Renderer
         }
         $offset = Geometry::point($this->value('ScaleBar_Offset', 'ScaleBar_Offset')) ?? [0.0, 0.0];
         $x = (min($xs) + max($xs)) / 2 - $length / 2 + $offset[0];
-        $y = max($ys) + 12 + $this->font + $offset[1];
-        $height = max(1.0, round($this->font * 0.75));
+        $y = max($ys) + $this->mm($bar['distance']) + $offset[1];
+        // Digits and capitals are about this high.
+        $capital = 0.72 * $this->font;
 
-        $rect = function (float $x, float $w, float $h, string $fill) use ($y): void {
-            $this->out[] = '<rect x="' . self::number($x) . '" y="' . self::number($y) . '" width="' . self::number($w)
-                . '" height="' . self::number($h) . "\" fill=\"{$fill}\" stroke=\"#000000\" stroke-width=\"" . self::number($this->line) . '"/>';
+        if ($caption !== '') {
+            $y += $capital;
+            $this->label('caption', $caption, $x, $y);
+            $y += $this->mm($this->style['caption']['distance']) + 0.28 * $this->font;
+        }
+        if (!$bar['visible']) {
+            return;
+        }
+
+        $height = $this->mm($bar['height']);
+        $rect = function (float $x, float $w, float $h, string $fill) use ($y, $bar): void {
+            $this->emit('scalebar', '<rect x="' . self::number($x) . '" y="' . self::number($y) . '" width="' . self::number($w)
+                . '" height="' . self::number($h) . "\" fill=\"{$fill}\" stroke=\"{$bar['colour']}\" stroke-width=\""
+                . self::number($this->mm($bar['width'])) . '"/>');
             $this->extent[] = [$x, $y];
             $this->extent[] = [$x + $w, $y + $h];
         };
-        // Segments of 1 cm, alternately black and white, over a thin line of half height.
+        // Segments of 1 cm, alternately filled and empty, over a thin line of half height.
         $rect($x, $length, $height / 2, '#ffffff');
         for ($i = 0; $i * 10 < $length && $i < 100; $i++) {
-            $rect($x + $i * 10, min(10.0, $length - $i * 10), $height, $i % 2 ? '#ffffff' : '#000000');
+            $rect($x + $i * 10, min(10.0, $length - $i * 10), $height, $i % 2 ? '#ffffff' : $bar['colour']);
         }
 
-        // The bar itself never mirrors, so its labels are placed on the page as they are.
-        $baseline = $y + $height + $this->font;
+        // The bar itself never mirrors, so its numbers are placed on the page as they are.
+        $baseline = $y + $height + $this->mm($bar['label_gap']) + $capital;
         $unit = $cm ? 10 : 1;
-        $this->label('0', $x, $baseline);
-        $length > 10 && $cm && $this->label('1', $x + 10 - $this->font / 4, $baseline);
-        $this->label(rtrim(rtrim(number_format($length / $unit, 1, '.', ''), '0'), '.') . ($cm ? ' cm' : ' mm'), $x + $length - $this->font, $baseline);
-        $caption !== '' && $this->label($caption, $x, $y - $this->font / 4);
+        $this->label('scalebar', '0', $x, $baseline, 'middle');
+        // The first centimetre only where its number does not touch the others.
+        if ($cm && $length > 10 && 10 >= $this->font && $length - 10 >= 3 * $this->font) {
+            $this->label('scalebar', '1', $x + 10, $baseline, 'middle');
+        }
+        $end = rtrim(rtrim(number_format($length / $unit, 1, '.', ''), '0'), '.') . ($cm ? ' cm' : ' mm');
+        $this->label('scalebar', $end, $x + $length, $baseline, 'middle');
     }
 
-    private function path(array $rings, string $fill, string $stroke): void
+    private function section(array $rings): void
     {
+        $style = $this->style['section'];
         $d = '';
         foreach ($rings as $ring) {
             $points = [];
             foreach ($ring as [$x, $y]) {
+                // Counted even when hidden: the rest of the page is laid out around it.
                 $this->extent[] = [$x * $this->side, $y];
                 $points[] = self::number($x * $this->side) . ' ' . self::number($y);
             }
             $d .= 'M ' . implode(' L ', $points) . ' Z ';
         }
-        $this->out[] = '<path class="profile" d="' . trim($d) . "\" fill=\"{$fill}\" fill-rule=\"evenodd\" stroke=\"{$stroke}\" stroke-width=\""
-            . self::number($this->line) . '"/>';
+        if ($style['visible']) {
+            $this->emit('section', '<path class="profile" d="' . trim($d) . "\" fill=\"{$style['fill']}\" fill-rule=\"evenodd\""
+                . $this->stroke($style, false, $style['colour']) . '/>');
+        }
     }
 
-    private function polyline(array $points, string $fill = 'none', string $stroke = '#000000', bool $dashed = false): void
-    {
+    /**
+     * @param string      $element the style group, which is also the layer
+     * @param bool        $dashed  the line is marked as dashed in the drawing
+     * @param string|null $colour  instead of the one of the style
+     */
+    private function polyline(
+        string $element,
+        array $points,
+        bool $dashed = false,
+        string $fill = 'none',
+        ?string $colour = null
+    ): void {
+        $style = $this->style[$element];
+        if (!$style['visible']) {
+            return;
+        }
         $out = [];
         foreach ($points as [$x, $y]) {
             $this->extent[] = [$x * $this->side, (float) $y];
             $out[] = self::number($x * $this->side) . ' ' . self::number($y);
         }
-        $dash = $dashed ? ' stroke-dasharray="' . implode(' ', array_map(fn(int $v): string => self::number($v * $this->scale), self::DASH)) . '"' : '';
-        $this->out[] = '<polyline points="' . implode(' ', $out) . "\" fill=\"{$fill}\" stroke=\"{$stroke}\" stroke-width=\""
-            . self::number($this->line) . "\"{$dash}/>";
+        $this->emit($element, '<polyline points="' . implode(' ', $out) . "\" fill=\"{$fill}\""
+            . $this->stroke($style, $dashed, $colour ?? $style['colour']) . '/>');
+    }
+
+    private function stroke(array $style, bool $dashed, string $colour): string
+    {
+        $dash = $dashed && $style['dash'] === 'solid' ? 'dashed' : $style['dash'];
+        $out = " stroke=\"{$colour}\" stroke-width=\"" . self::number($this->mm($style['width'])) . '"';
+        if ($dash !== 'solid') {
+            $pattern = array_map(fn(float $v): string => self::number($this->mm($v)), $this->style['patterns'][$dash]);
+            $out .= ' stroke-dasharray="' . implode(' ', $pattern) . '"';
+        }
+        return $out;
     }
 
     /** A label of the drawing: on the other side of the page when the section is on the right. */
-    private function text(string $text, float $x, float $y): void
+    private function text(string $layer, string $text, float $x, float $y): void
     {
-        $this->label($text, $x * $this->side, $y, $this->side < 0 ? 'end' : 'start');
+        $this->label($layer, $text, $x * $this->side, $y, $this->side < 0 ? 'end' : 'start');
     }
 
-    private function label(string $text, float $x, float $y, string $anchor = 'start'): void
+    private function label(string $layer, string $text, float $x, float $y, string $anchor = 'start'): void
     {
         $text = trim($text);
         if ($text === '') {
             return;
         }
+        $style = $this->style['text'];
         foreach (preg_split('/\R/u', $text) ?: [] as $i => $row) {
             $rowY  = $y + $i * $this->font * 1.2;
             $width = mb_strlen($row) * $this->font * 0.55;
-            $left  = $anchor === 'end' ? $x - $width : $x;
+            $left  = match ($anchor) {
+                'end'    => $x - $width,
+                'middle' => $x - $width / 2,
+                default  => $x,
+            };
             $this->extent[] = [$left, $rowY - $this->font];
             $this->extent[] = [$left + $width, $rowY + $this->font * 0.3];
             // Control characters are not allowed in XML.
             $row = (string) preg_replace('/[^\x{9}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $row);
-            $this->out[] = '<text x="' . self::number($x) . '" y="' . self::number($rowY) . '" font-family="' . self::FONT_FAMILY
-                . '" font-size="' . self::number($this->font) . "\" text-anchor=\"{$anchor}\" fill=\"#000000\">"
-                . htmlspecialchars($row, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</text>';
+            $this->emit($layer, '<text x="' . self::number($x) . '" y="' . self::number($rowY) . '" font-family="'
+                . htmlspecialchars($style['family'], ENT_XML1 | ENT_QUOTES, 'UTF-8')
+                . '" font-size="' . self::number($this->font) . "\" text-anchor=\"{$anchor}\" fill=\"{$style['colour']}\">"
+                . htmlspecialchars($row, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</text>');
         }
     }
 
@@ -394,14 +474,21 @@ final class Renderer
     {
         $xs = array_column($this->extent, 0);
         $ys = array_column($this->extent, 1);
-        $margin = max(2.0, $this->font);
+        $margin = $this->mm(2.0);
         [$x, $y] = [min($xs) - $margin, min($ys) - $margin];
         [$w, $h] = [max($xs) - $x + $margin, max($ys) - $y + $margin];
 
-        return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'
+        $body = '';
+        foreach ($this->layers as $name => $elements) {
+            // A group that Inkscape and others show as a layer.
+            $body .= "<g id=\"{$name}\" inkscape:groupmode=\"layer\" inkscape:label=\"{$name}\">" . implode('', $elements) . '</g>';
+        }
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
+            . ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="'
             . implode(' ', array_map(self::number(...), [$x, $y, $w, $h]))
             . '" width="' . self::number($w / $this->scale) . 'mm" height="' . self::number($h / $this->scale) . 'mm">'
-            . implode('', $this->out) . '</svg>';
+            . $body . '</svg>';
     }
 
     private static function colour(mixed $value): string

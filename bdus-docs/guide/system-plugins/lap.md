@@ -87,7 +87,9 @@ If a merged LAP database has lost its photos, import the yearly databases too, i
 ## The drawings
 
 A record with drawings shows them in the **LAP drawings** section, to anyone who may read the record.
-Each can be downloaded as SVG at scale 1:1, 1:2 or 1:3; lines are 0.3 mm wide at every scale. A switch
+Each can be downloaded as SVG at scale 1:1, 1:2 or 1:3. On paper lines are 0.3 mm wide and text is
+2.5 mm high at every scale. In the file each kind of element (section, axis, rim line, details, scale
+bar…) is a layer of its own, so it can be selected as a whole in a drawing program. A switch
 leaves the photos out. Drawings are made on request from the imported data, so they follow the last
 import; they are not saved in **Files**.
 
@@ -97,8 +99,8 @@ import; they are not saved in **Files**.
   photo in front. The LAP applies its current settings when it exports, so one of your exported SVGs can
   differ from the drawing shown here.
 - Profile, details, lines and photos are placed as the LAP stores them. Axis, rim and base lines and the
-  mirrored contour are rebuilt from the data and can differ slightly. Labels and scale bar are placed
-  similarly, not identically.
+  mirrored contour are rebuilt from the data and can differ slightly. Labels and scale bar are laid out
+  for publication, not as the LAP does.
 - Of a photo the SVG embeds only the part the drawing shows: cropped to the cut, white outside it, as
   JPEG. The imported photo stays as it is.
 

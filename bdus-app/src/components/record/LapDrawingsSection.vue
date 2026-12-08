@@ -50,7 +50,7 @@ const hasPhotos = computed(() => drawings.value.some(d => d.photos > 0))
 let run = 0
 
 function path(d, extra = '') {
-  return `/api/lap/${props.tb}/drawing/${d.id}?photo=${withPhoto.value ? 1 : 0}${extra}`
+  return `/api/lap/${props.tb}/drawing/${d.id}?photo=${withPhoto.value ? 1 : 0}&scale=${scale.value}${extra}`
 }
 
 function forget() {
@@ -59,7 +59,7 @@ function forget() {
   errors.value = {}
 }
 
-// The preview is always 1:1 fitted to the box: the scale only matters for the downloaded file.
+// Fitted to the box, but drawn for the chosen scale: lines and labels keep their size on paper.
 async function draw() {
   const mine = ++run
   forget()
@@ -85,10 +85,10 @@ async function load() {
   await draw()
 }
 
-const download = (d) => api.download(path(d, `&scale=${scale.value}&download=1`), `${d.caption}.svg`)
+const download = (d) => api.download(path(d, '&download=1'), `${d.caption}.svg`)
 
 watch(() => [props.tb, props.recordId], load, { immediate: true })
-watch(withPhoto, draw)
+watch([withPhoto, scale], draw)
 onBeforeUnmount(() => { run++; forget() })
 </script>
 

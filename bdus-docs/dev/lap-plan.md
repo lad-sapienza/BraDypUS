@@ -84,7 +84,7 @@ LAP was read; this is the list to show its authors):
 | Rim line | with a rim: from the radius on one side to 5 mm short of it on the section side |
 | Base line | with a bottom: across the axis at the lowest point |
 | Diameter text | twice the radius, in cm, above the section side |
-| Font, scale bar | font ≈ width / 29; bar of 10, 20, 50, 100… mm by width, segments of 1 cm (an approximation) |
+| Scale bar | bar of 10, 20, 50, 100… mm by width, segments of 1 cm (an approximation) |
 
 On the data of the pilot project 97% of the straight and curved lines fall within 0.25 mm of the LAP's.
 Known differences: rim and base line ends, label positions. `show_half_vessel` has no visible effect in
@@ -93,7 +93,19 @@ the exports examined and is ignored.
 In the output a photo is cropped to the rectangle around its mask and painted white outside it
 (`Lap\Cutout`, JPEG), unlike the LAP, which embeds the whole picture. Stored photos are never changed.
 
-Later: settings for graphic norms (the LAP's are not optimal for publication), measures derived from the profile (preserved height, maximum and base diameter, wall
+### Style
+
+`Lap\Style` holds the graphic norms: for each kind of line whether it is drawn, width, colour, solid /
+dashed / dotted; section fill; font; diameter text; scale bar and caption with their distances; side of
+the section and photo in front or behind. Every length is **on paper** (the same at any scale), except
+the length the scale bar measures. Unlike the LAP, the font size does not follow the width of the
+drawing. `null` means as the drawing was saved. Data are not style: shape, preserved rim and bottom,
+which lines are marked as dashed. Each kind of element is a layer (`<g>`) of the SVG.
+
+The engine takes a style; **storing one per table and editing it is the next step**, with a caption
+template filled from the record and metadata inside the SVG.
+
+Later: measures derived from the profile (preserved height, maximum and base diameter, wall
 thickness; capacity only for complete profiles).
 
 ## Export

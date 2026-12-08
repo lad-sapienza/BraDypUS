@@ -191,6 +191,13 @@
           @update:pleiades="onPleiadesUpdate"
         />
 
+        <!-- Laser Aided Profiler drawings -->
+        <LapDrawingsSection
+          v-if="!isNew && mode === 'read' && hasLap"
+          :tb="record.metadata.tb_id"
+          :recordId="id"
+        />
+
         <!-- Osteology plugin -->
         <OsteologySection
           v-if="record.schema?.has_osteology"
@@ -380,6 +387,8 @@ import GeodataSection         from '@/components/record/GeodataSection.vue'
 import ZoteroSection          from '@/components/record/ZoteroSection.vue'
 import ChronoSection          from '@/components/record/ChronoSection.vue'
 import PleiadesSection        from '@/components/record/PleiadesSection.vue'
+import LapDrawingsSection     from '@/components/record/LapDrawingsSection.vue'
+import { useTables } from '@/composables/useTables'
 import OsteologySection       from '@/components/record/osteology/OsteologySection.vue'
 import ChronoDensityPanel     from '@/components/record/ChronoDensityPanel.vue'
 import RecordVersionsDrawer   from '@/components/record/RecordVersionsDrawer.vue'
@@ -398,6 +407,10 @@ const { responseMessage } = api
 const tb = computed(() => route.params.tb)
 const id = computed(() => route.params.id === 'new' ? null : route.params.id)
 const isNew = computed(() => !id.value)
+
+const { tables: allTables, loadTables } = useTables()
+const hasLap = computed(() => allTables.value.some(x => x.name === record.value?.metadata?.tb_id && x.lap))
+loadTables()
 
 /**
  * Where the back-link returns to.

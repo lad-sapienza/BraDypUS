@@ -41,8 +41,8 @@ versions of every record, files, maps and print templates on top of them.
 - You work with **stratigraphy**, radiocarbon dates, skeletal inventories, Zotero
   bibliographies or Pleiades places: these are built in
   ([system plugins](/guide/system-plugins/)). Pottery drawings made with the **Laser Aided
-  Profiler** can be [imported](/guide/system-plugins/lap) and linked to the records (they are
-  not yet drawn or exported back).
+  Profiler** can be [imported](/guide/system-plugins/lap), linked to the records and downloaded as
+  SVG (they are not yet exported back; plates are not available).
 - You would like an **AI assistant** to answer questions about the data, draft reports
   from counts and breakdowns, or help enter records from a description. BraDypUS offers
   an optional, off-by-default [MCP endpoint](/guide/setup/mcp): the assistant sees and

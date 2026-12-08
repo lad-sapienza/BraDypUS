@@ -3891,6 +3891,51 @@ paths:
                 $ref: '#/components/schemas/CodedResult'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/record/{id}:
+    get:
+      operationId: getLapDrawingsByRecord
+      tags: [lap]
+      summary: The LAP drawings of a record
+      description: |
+        `drawings`: `id`, `lap_id`, `caption`, `source`, `modified`, `photos`. Requires read access
+        to the record.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+        - { name: id, in: path, required: true, schema: { type: integer }, description: record id }
+      responses:
+        '200':
+          description: "`code: ok` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/drawing/{drawing}:
+    get:
+      operationId: getLapDrawingSvg
+      tags: [lap]
+      summary: One drawing as SVG
+      description: |
+        Drawn on request from the stored data, photos embedded. Requires read access to the record
+        of the drawing. A drawing waiting for a record is not available.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+        - { name: drawing, in: path, required: true, schema: { type: integer }, description: "`id` from the list" }
+        - { name: scale, in: query, schema: { type: integer, default: 1, minimum: 1, maximum: 100 }, description: "n of the scale 1:n" }
+        - { name: photo, in: query, schema: { type: string, default: '1' }, description: "0 leaves the photos out" }
+        - { name: download, in: query, schema: { type: string }, description: non-empty sends it as an attachment }
+      responses:
+        '200':
+          description: The drawing, or the usual JSON error
+          content:
+            image/svg+xml:
+              schema: { type: string }
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/lap/{tb}/pending:
     get:
       operationId: getLapPendingByTb

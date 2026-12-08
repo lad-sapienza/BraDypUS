@@ -301,6 +301,43 @@ class LapImportTest extends BdusTestCase
         $this->assertSame('upload_not_found', $call('preview', $post)['code']);
     }
 
+    /** @depends testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost */
+    public function testDrawingsOfARecordAreListedCaptionedAndDrawn(): void
+    {
+        $drawings = new \Lap\RecordDrawings(static::$db, static::$cfg, self::$dir, 'items');
+        $list = array_column($drawings->all(1), null, 'lap_id');
+
+        // The value of the match field, with the -D1 of the LAP id
+        $first = $list['INV_001-D1'];
+        $this->assertSame('INV_001-D1', $first['caption']);
+        $this->assertSame(1, $first['photos']);
+        // Several drawings of one record never share a caption
+        $captions = array_column($drawings->all(1), 'caption');
+        $this->assertSame(array_unique($captions), $captions);
+        $this->assertSame(1, $drawings->recordOf($first['id']));
+        $this->assertStringContainsString('>INV_001-D1</text>', $drawings->svg(1, $first['id'], [])['svg']);
+
+        $this->expectExceptionMessage('lap_drawing_not_found');
+        $drawings->svg(2, $first['id'], []);
+    }
+
+    public function testDrawingsAreOnlyForThoseWhoReadTheRecord(): void
+    {
+        $this->importer()->run($this->season(), 'db.json', 'season', [], true);
+        $call = fn(string $method, array $get): array => $this->callController($this->makeController(Lap::class, $get), $method);
+        try {
+            $this->setPrivilege(\Auth\Authorization::ENTER);
+            $this->assertSame('not_enough_privilege', $call('drawings', ['tb' => 'items', 'id' => 1])['code']);
+            $this->assertSame('not_enough_privilege', $call('drawing', ['tb' => 'items', 'drawing' => 1])['code']);
+
+            $this->setPrivilege(\Auth\Authorization::READ);
+            $this->assertSame('success', $call('drawings', ['tb' => 'items', 'id' => 1])['status']);
+            $this->assertSame('lap_drawing_not_found', $call('drawing', ['tb' => 'items', 'drawing' => 999999])['code']);
+        } finally {
+            $this->setPrivilege(1);
+        }
+    }
+
     public function testRenamingTheTableKeepsPluginAndDrawings(): void
     {
         $count = fn(string $tb): int => (int) $this->rows("SELECT COUNT(*) AS n FROM bdus_lap_drawings WHERE table_name = '{$tb}'")[0]['n'];

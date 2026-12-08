@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **LAP drawings.** A record with imported LAP drawings shows them and offers each as SVG at 1:1, 1:2
+  or 1:3, with or without the photo (new `GET /api/lap/{tb}/record/{id}` and
+  `GET /api/lap/{tb}/drawing/{drawing}`, read access to the record).
 - **Laser Aided Profiler (LAP) plugin, first part: import.** Activate it on a pottery table, upload the
   zip of a LAP database (JSON only), preview and import: drawings are matched to records by a field you
   choose, several seasons can be merged in any order, unmatched drawings wait. The photos of a drawing are

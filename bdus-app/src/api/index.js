@@ -336,6 +336,22 @@ async function uploadChunked(file, onProgress) {
   return res
 }
 
+/**
+ * The body of an authenticated GET, to be shown by the page (an <img> cannot send the Authorization
+ * header). Throws the error code when the answer is the JSON of an error.
+ */
+async function getBlob(path) {
+  await _guardRefresh()
+  const res = await fetch(apiUrl(path), { headers: { ..._bearer() }, credentials: CREDENTIALS })
+  if (res.status === 401) { _handle401(); throw new Error('Unauthenticated') }
+  if (!res.ok || res.headers.get('Content-Type')?.includes('application/json')) {
+    let body = null
+    try { body = await res.json() } catch { /* non-JSON error body */ }
+    throw new Error(body?.code ?? `${path} — HTTP ${res.status}`)
+  }
+  return res.blob()
+}
+
 // ── Authenticated file download ──────────────────────────────────────────────
 /**
  * Download a file from an endpoint that answers with Content-Disposition.
@@ -402,4 +418,4 @@ export function filterToSearchParams(filter, extraParams = {}) {
   return url.searchParams
 }
 
-export const api = { get, post, put, delete: _delete, patch, upload, uploadMulti, uploadChunked, download, responseMessage }
+export const api = { get, post, put, delete: _delete, patch, upload, uploadMulti, uploadChunked, getBlob, download, responseMessage }

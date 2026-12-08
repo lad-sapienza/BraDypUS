@@ -5,6 +5,7 @@
 #   POST   /api/config/table/{tb}/lap
 #   DELETE /api/config/table/{tb}/lap
 #   POST   /api/lap/open        (after POST /api/upload)
+#   GET    /api/lap/{tb}/record/{id}, /api/lap/{tb}/drawing/{id}
 #   POST   /api/lap/{tb}/preview
 #   POST   /api/lap/{tb}/import
 #   GET    /api/lap/{tb}/pending
@@ -154,6 +155,30 @@ HTTP 200
 [Asserts]
 body contains "LAP001-D1"
 jsonpath "$.files" count == 0
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/record/{{lap_rec}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Captures]
+lap_drawing: jsonpath "$.drawings[0].id"
+[Asserts]
+jsonpath "$.drawings" count == 1
+jsonpath "$.drawings[0].photos" == 1
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/drawing/{{lap_drawing}}?scale=2&download=1
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "Content-Type" startsWith "image/svg+xml"
+header "Content-Disposition" startsWith "attachment"
+header "Content-Disposition" contains "_1-2.svg"
+body startsWith "<svg"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/drawing/999999
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_drawing_not_found"
 
 
 # ── 74d. The waiting drawing gets a record on request ────────────────

@@ -2,7 +2,7 @@
 
 Import of [Laser Aided Profiler](https://www.laseraidedprofiler.com) (LAP) pottery drawings, stored by
 the LAP in [Deposit](https://github.com/demjanp/deposit) databases. **Phase 1 (import and merge) is
-implemented** ([user guide](/guide/system-plugins/lap)); SVG drawing, export back to the LAP and plates are later phases.
+implemented** ([user guide](/guide/system-plugins/lap)); SVG drawing (phase 2) is implemented; export back to the LAP and plates are later phases.
 
 ## Principles
 
@@ -61,10 +61,41 @@ database is removed once imported, any other after a day (at the next upload).
 Importing is an administrator operation. Records are still written through `Record\Save`, in one
 transaction, so locks and validation apply.
 
+## Drawing
+
+`Lap\Renderer` draws one stored drawing as SVG; it is meant to be the only renderer, used for the record,
+the download and, later, plates. One unit is a millimetre of the object. `GET /api/lap/{tb}/record/{id}`
+lists the drawings of a record, `GET /api/lap/{tb}/drawing/{drawing}` draws one; both ask for read access
+to the record.
+
+Stored and placed as they are: profile, details, inflection and break lines, measures, annotations and
+photos (a pixel `p` goes to `c + R(Angle)·Scale·(p − c) + Position`, `c` centre of the mask's rectangle).
+
+Not stored, **reconstructed by comparing exported data with the LAP's own SVG output** (no code of the
+LAP was read; this is the list to show its authors):
+
+| Element | Rule |
+|---|---|
+| Mirrored contour | outer way round the profile, from `Rim_Point` (or the top vertex nearest the radius) to `Bottom_Point` (or the lowest vertex); only with a radius |
+| Axis | at x = 0 over the height of the profile; on a side not preserved (no rim, no bottom) a 3 mm mark, a gap and a 3 mm stroke |
+| Rim line | with a rim: from the radius on one side to 5 mm short of it on the section side |
+| Base line | with a bottom: across the axis at the lowest point |
+| Diameter text | twice the radius, in cm, above the section side |
+| Font, scale bar | font ≈ width / 29; bar of 10, 20, 50, 100… mm by width, segments of 1 cm (an approximation) |
+
+On the data of the pilot project 97% of the straight and curved lines fall within 0.25 mm of the LAP's.
+Known differences: rim and base line ends, label positions. `show_half_vessel` has no visible effect in
+the exports examined and is ignored.
+
+Later: settings for graphic norms (the LAP's are not optimal for publication), photos cut to their mask
+in the output, measures derived from the profile (preserved height, maximum and base diameter, wall
+thickness; capacity only for complete profiles).
+
 ## Code
 
 `lib/Lap/`: `Archive` (safe reading), `Deposit` (reads the graph), `Drawing` (identity,
-comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings). Controller `Lap`.
+comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings), `Geometry` (WKT),
+`Renderer` (SVG; no I/O), `RecordDrawings`. Controller `Lap`.
 The settings are the `lap` attribute of the parent table and include the name of the plugin table, which
 does not change when the parent is renamed; `bdus_lap_drawings.table_name` follows the rename and is
 cleared when the table is dropped.

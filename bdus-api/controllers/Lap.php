@@ -11,6 +11,7 @@ use Lap\Archive;
 use Lap\Importer;
 use Lap\LapException;
 use Lap\Plugin;
+use Lap\RecordDrawings;
 use Upload\Temp;
 use Upload\UploadException;
 
@@ -24,6 +25,8 @@ use Upload\UploadException;
  *   POST   /api/lap/{tb}/import           do it                              (admin)
  *   GET    /api/lap/{tb}/pending          drawings waiting for a record      (admin)
  *   POST   /api/lap/{tb}/attach           attach waiting drawings            (admin)
+ *   GET    /api/lap/{tb}/record/{id}      the drawings of a record           (read)
+ *   GET    /api/lap/{tb}/drawing/{drawing} one drawing as SVG                (read)
  */
 class Lap extends \Bdus\Controller
 {
@@ -99,6 +102,68 @@ class Lap extends \Bdus\Controller
 
             return ['code' => 'lap_attached', 'attached' => $this->importer()->attachPending(is_array($decisions) ? $decisions : null)];
         });
+    }
+
+    /** Anyone who may read the record may see its drawings. */
+    public function drawings(): void
+    {
+        $this->forReader(function (RecordDrawings $drawings): void {
+            $id = (int) ($this->get['id'] ?? 0);
+            $this->mayRead($id);
+            $this->returnJson(['status' => 'success', 'code' => 'ok', 'drawings' => $drawings->all($id)]);
+        });
+    }
+
+    /**
+     * Query: scale=<n> (1:n), photo=0 to leave the photos out, download=1.
+     * Response: image/svg+xml; errors are the usual JSON.
+     */
+    public function drawing(): void
+    {
+        $this->forReader(function (RecordDrawings $drawings): void {
+            $drawingId = (int) ($this->get['drawing'] ?? 0);
+            $recordId  = $drawings->recordOf($drawingId) ?? throw new LapException('lap_drawing_not_found');
+            $this->mayRead($recordId);
+
+            $scale  = max(1, min(100, (int) ($this->get['scale'] ?? 1)));
+            $result = $drawings->svg($recordId, $drawingId, [
+                'scale' => $scale,
+                'photo' => filter_var($this->get['photo'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ]);
+
+            $name = trim((string) preg_replace('/[^\p{L}\p{N}._-]+/u', '_', $result['caption']), '._') ?: 'drawing';
+            $disposition = empty($this->get['download']) ? 'inline' : 'attachment';
+            header('Content-Type: image/svg+xml; charset=utf-8');
+            header(sprintf("Content-Disposition: %s; filename*=UTF-8''%s", $disposition, rawurlencode("{$name}_1-{$scale}.svg")));
+            // Opened on its own, the file must not be able to load or run anything.
+            header("Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+            header('Cache-Control: private, no-store');
+            echo $result['svg'];
+        });
+    }
+
+    private function mayRead(int $recordId): void
+    {
+        $tb = $this->table();
+        if (!$this->access()->unrestricted('read', $tb) && !$this->access()->rowAllowed('read', $tb, $recordId)) {
+            throw new LapException('not_enough_privilege');
+        }
+    }
+
+    private function forReader(callable $action): void
+    {
+        try {
+            $tb = $this->table();
+            if (!\Auth\Authorization::can('read', table: $tb)) {
+                throw new LapException('not_enough_privilege');
+            }
+            $action(new RecordDrawings($this->db, $this->cfg, rtrim(PROJ_DIR, '/'), $tb));
+        } catch (LapException $e) {
+            $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            $this->log->error($e);
+            $this->returnJson(['status' => 'error', 'code' => 'db_error']);
+        }
     }
 
     private function import(bool $write): array

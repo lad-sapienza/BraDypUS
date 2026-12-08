@@ -9,8 +9,7 @@ The LAP plugin imports the pottery drawings made with the
 pottery table. Databases of different seasons can be imported one after the other, in any order.
 
 The plugin is not made or endorsed by the authors of the Laser Aided Profiler. It reads the JSON files
-their software saves. Drawing the profiles inside BraDypUS and exporting back to the LAP are not
-available yet.
+their software saves. Exporting back to the LAP is not available yet.
 
 ## Enabling the plugin
 
@@ -82,6 +81,24 @@ not its id, the preview marks it and the CSV includes it.
 - Two different drawings with the same id are both kept and marked in the preview.
 
 If a merged LAP database has lost its photos, import the yearly databases too, in any order.
+
+## The drawings
+
+A record with drawings shows them in the **LAP drawings** section, to anyone who may read the record.
+Each can be downloaded as SVG at scale 1:1, 1:2 or 1:3; lines are 0.3 mm wide at every scale. A switch
+leaves the photos out. Drawings are made on request from the imported data, so they follow the last
+import; they are not saved in **Files**.
+
+- The caption under the scale bar is the value of the field matched with the LAP id, with `-D1`, `-D2`…
+  when a record has several drawings.
+- Each drawing follows the settings it was saved with in the LAP: side of the section, diameter text,
+  photo in front. The LAP applies its current settings when it exports, so one of your exported SVGs can
+  differ from the drawing shown here.
+- Profile, details, lines and photos are placed as the LAP stores them. Axis, rim and base lines and the
+  mirrored contour are rebuilt from the data and can differ slightly. Labels and scale bar are placed
+  similarly, not identically.
+- A downloaded SVG with a photo embeds the **whole** picture, hidden outside the cut: it can weigh
+  several MB, and what is hidden can be recovered from the file.
 
 ## Where the data are
 

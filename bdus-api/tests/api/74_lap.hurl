@@ -63,7 +63,7 @@ jsonpath "$.code" == "lap_match_field_invalid"
 POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "match_field": "inventory", "photo_keyword": "lap-test" }
+{ "match_field": "inventory" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -147,13 +147,13 @@ HTTP 200
 [Asserts]
 jsonpath "$.counts.identical" == 2
 
-# The drawing is on the record, with its photo
+# The drawing is on the record; its photo is not one of the record's files
 GET {{base_url}}/{{app_name}}/api/record/lap_test/{{lap_rec}}
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
 body contains "LAP001-D1"
-body contains "lap-test"
+jsonpath "$.files" count == 0
 
 
 # ── 74d. The waiting drawing gets a record on request ────────────────

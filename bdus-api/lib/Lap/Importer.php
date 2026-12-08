@@ -12,7 +12,6 @@ namespace Lap;
 use Auth\Access;
 use Config\Config;
 use DB\DBInterface;
-use File\Store;
 use Monolog\Logger;
 use Record\Save;
 
@@ -229,7 +228,7 @@ final class Importer
         }
 
         foreach ($newFiles as $key => $file) {
-            $merged['files'][$key] = $this->storeFile($archive, $database, $file, $lapId);
+            $merged['files'][$key] = $this->storeFile($archive, $database, $file);
         }
         // The source of a drawing is the database that gave its current content.
         $source = in_array($status, ['new', 'updated'], true) ? mb_substr($source, 0, 255) : (string) $full['source'];
@@ -252,7 +251,7 @@ final class Importer
         }
 
         if ($from !== null) {
-            $this->detach($from, $uid, $merged, (string) $row['lap_id']);
+            $this->detach($from, $uid, (string) $row['lap_id']);
         }
         if ($found !== null) {
             $this->attach($found, $uid, $merged, $source);
@@ -424,7 +423,7 @@ final class Importer
         }
     }
 
-    /** Writes the plugin row of a drawing and links its photos to the record. */
+    /** Writes the plugin row of a drawing. */
     private function attach(int $recordId, string $uid, array $drawing, string $source): void
     {
         $existing = $this->db->query("SELECT id FROM {$this->plugin} WHERE id_link = ? AND lap_uid = ?", [$recordId, $uid], 'read');
@@ -434,94 +433,45 @@ final class Importer
                 ? ['id' => (int) $existing[0]['id'], 'fields' => $fields]
                 : ['_isNew' => true, 'fields' => $fields]],
         ]), (string) $fields['lap_id']);
-
-        foreach ($drawing['files'] as $file) {
-            if (empty($file['file_id'])) {
-                continue;
-            }
-            $linked = $this->db->query(
-                'SELECT 1 FROM bdus_file_links WHERE file_id = ? AND table_name = ? AND record_id = ?',
-                [(int) $file['file_id'], $this->tb, $recordId],
-                'read'
-            );
-            if (!$linked) {
-                $this->db->query(
-                    'INSERT INTO bdus_file_links (file_id, table_name, record_id) VALUES (?, ?, ?)',
-                    [(int) $file['file_id'], $this->tb, $recordId],
-                    'boolean'
-                );
-            }
-        }
     }
 
     /** Takes a drawing off a record, before it is attached to another. */
-    private function detach(int $recordId, string $uid, array $drawing, string $oldLapId): void
+    private function detach(int $recordId, string $uid, string $oldLapId): void
     {
         foreach ($this->db->query("SELECT id FROM {$this->plugin} WHERE id_link = ? AND lap_uid = ?", [$recordId, $uid], 'read') ?: [] as $row) {
             $this->check($this->save->save($this->tb, $recordId, [], [
                 $this->plugin => [['id' => (int) $row['id'], '_delete' => true]],
             ]), $oldLapId);
         }
-        // Each imported photo belongs to one drawing: its link goes with it.
-        foreach ($drawing['files'] as $file) {
-            if (empty($file['file_id'])) {
-                continue;
-            }
-            $this->db->query(
-                'DELETE FROM bdus_file_links WHERE file_id = ? AND table_name = ? AND record_id = ?',
-                [(int) $file['file_id'], $this->tb, $recordId],
-                'boolean'
-            );
-            $this->db->query(
-                'UPDATE bdus_files SET description = ? WHERE id = ? AND description = ?',
-                [trim('LAP ' . Drawing::lapId($drawing)), (int) $file['file_id'], trim('LAP ' . $oldLapId)],
-                'boolean'
-            );
-        }
     }
 
     private function fileExists(array $file): bool
     {
-        if (!empty($file['file_id'])) {
-            return Store::uuidOf($this->db, (int) $file['file_id']) !== null;
-        }
         return !empty($file['path']) && is_file($this->projDir . '/' . $file['path']);
     }
 
     /**
-     * Photos go to the files table, exactly as they are: mask, position and scale are in pixels, so
-     * they must not be resized or converted. Other resources stay in the project's `lap/` folder.
+     * Photos and other resources are working material of the drawing: they stay in the project's
+     * `lap/` folder, outside the files table and the record. They are kept exactly as they are, because
+     * mask, position and scale of a photo are in pixels.
      */
-    private function storeFile(Archive $archive, string $database, array $file, string $lapId): array
+    private function storeFile(Archive $archive, string $database, array $file): array
     {
         $bytes = $archive->resource($database, $file['name']);
         if ($bytes === null) {
             throw new LapException('lap_bad_zip', $file['name']);
         }
+        if ($file['image'] && @getimagesizefromstring($bytes) === false) {
+            throw new LapException('lap_not_an_image', $file['name']);
+        }
         $ext  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
         $sha1 = sha1($bytes);
-        $out  = ['name' => $file['name'], 'image' => $file['image'], 'sha1' => $sha1];
-
-        if ($file['image']) {
-            if (@getimagesizefromstring($bytes) === false) {
-                throw new LapException('lap_not_an_image', $file['name']);
-            }
-            ['id' => $id, 'uuid' => $uuid] = Store::create($this->db, $this->userId, $ext, pathinfo($file['name'], PATHINFO_FILENAME));
-            $this->db->query(
-                'UPDATE bdus_files SET keywords = ?, description = ? WHERE id = ?',
-                [$this->settings['photo_keyword'], trim('LAP ' . $lapId), $id],
-                'boolean'
-            );
-            $this->write(Store::path($this->projDir, $uuid, $ext), $bytes);
-
-            return $out + ['file_id' => $id];
-        }
-
         $path = "lap/files/{$sha1}.{$ext}";
         if (!is_file($this->projDir . '/' . $path)) {
             $this->write($this->projDir . '/' . $path, $bytes);
         }
-        return $out + ['path' => $path];
+
+        return ['name' => $file['name'], 'image' => $file['image'], 'sha1' => $sha1, 'path' => $path];
     }
 
     private function write(string $path, string $bytes): void

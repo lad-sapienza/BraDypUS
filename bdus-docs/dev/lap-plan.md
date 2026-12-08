@@ -20,7 +20,6 @@ The plugin is activated on the table that holds the pottery (`POST /api/config/t
 | Setting | Meaning | Default |
 |---|---|---|
 | `match_field` | field of `{tb}` compared with the LAP id | none, required |
-| `photo_keyword` | keyword added to every imported photo in the files table | `lap` |
 | `strip_suffix` | ignore a trailing `-D1`, `-D2`… (several drawings of one object) when matching | on |
 
 Activation creates the plugin table `{tb}_lap`, one row per drawing attached to a record.
@@ -30,9 +29,9 @@ Activation creates the plugin table `{tb}_lap`, one row per drawing attached to 
 - `{tb}_lap`: searchable summary (LAP id, source, radius, diameter, rim / bottom / lid, EVE, LAP dates,
   software version). Geometry is not here: record history would copy it at every edit.
 - `bdus_lap_drawings`: the original data of each drawing (compressed), attached or not to a record.
-- Photos: files table, **never resized or converted** (mask, position and scale are in pixels), with the
-  configured keyword, linked to the record when there is one.
-- Other resources (the LAP's own reconstruction, RTI): `projects/{app}/lap/`, not in the files table.
+- Photos and other resources (the LAP's own reconstruction, RTI): `projects/{app}/lap/files/`, named
+  by content hash, **never resized or converted** (mask, position and scale are in pixels). They are not
+  in the files table: they are material to build a drawing, not documentation of the record.
 
 ## Identity and merge
 

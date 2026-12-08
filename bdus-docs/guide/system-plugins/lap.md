@@ -20,7 +20,6 @@ As a super administrator, go to **Config → Tables**, select the table that hol
 | Setting | Meaning |
 |---|---|
 | Field matched with the LAP id | The field whose value is compared with the id of a drawing, for example the inventory number. Spaces around a value are ignored |
-| Keyword of imported photos | Added to every imported photo in **Files** (`lap` by default), so that you can find them and do not delete them as orphans |
 | Ignore a final -D1, -D2… | Several drawings of one object (`INV_12-D1`, `INV_12-D2`) all match the record `INV_12` |
 
 Activation creates the plugin table `{table}_lap`: one read-only row per drawing, with the LAP id,
@@ -72,8 +71,7 @@ Ids are typed by hand in the LAP, so some will not match: `2026-1`, `2026_01`, `
 3. Import the databases again, all of them if you like. What did not change is left alone
    (**Identical**), what was already newer is kept (**Older**), and the corrected drawings are matched.
 
-If a wrong id had attached a drawing to **another record**, the corrected id **moves** it, with its
-photos. A drawing you attached by hand is never moved. When a drawing stays on a record whose value is
+If a wrong id had attached a drawing to **another record**, the corrected id **moves** it. A drawing you attached by hand is never moved. When a drawing stays on a record whose value is
 not its id, the preview marks it and the CSV includes it.
 
 ## Importing several seasons
@@ -89,10 +87,11 @@ If a merged LAP database has lost its photos, import the yearly databases too, i
 
 - The summary is in `{table}_lap`.
 - The **complete original data** of every drawing, including the geometry, is kept in the database.
-- Photos are in **Files**, never resized or converted, and linked to the record.
-- The other files of the LAP database (its reconstruction drawings, RTI) are kept in
-  `projects/{app}/lap/`. Include this folder, and `projects/{app}/files/`, in your
-  [backups](/guide/usage/backup).
+- The photos of the drawings and the other files of the LAP database (its reconstruction drawings, RTI)
+  are kept in `projects/{app}/lap/`, never resized or converted. They are working material of the
+  drawing: they do **not** appear in **Files** nor among the files of the record.
+- Like `projects/{app}/files/`, this folder is not part of the database
+  [backups](/guide/usage/backup): include it in the backups of the server.
 
 Large databases need memory on the server: the import raises the PHP memory limit to 1 GB for itself,
 and the server must have it available.

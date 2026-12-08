@@ -97,14 +97,14 @@ class LapImportTest extends BdusTestCase
         self::reloadConfig();
         $this->assertContains('items_lap', static::$cfg->get('tables.items.plugin'));
         $this->assertSame(
-            ['match_field' => 'name', 'photo_keyword' => 'lap', 'strip_suffix' => true, 'table' => 'items_lap'],
+            ['match_field' => 'name', 'strip_suffix' => true, 'table' => 'items_lap'],
             Plugin::settings(static::$cfg, 'items')
         );
     }
 
-    public function testUnknownMatchFieldAndBadKeywordAreRefused(): void
+    public function testUnknownMatchFieldIsRefused(): void
     {
-        foreach ([['match_field' => 'nope'], ['match_field' => 'name', 'photo_keyword' => 'a,b']] as $in) {
+        foreach ([['match_field' => 'nope'], []] as $in) {
             try {
                 Plugin::validate(static::$cfg, 'items', $in);
                 $this->fail('accepted');
@@ -123,21 +123,27 @@ class LapImportTest extends BdusTestCase
         $this->assertSame(1, $res['counts']['empty']);
         $this->assertSame(2, $res['counts']['no_record']);
         $this->assertSame([], $this->rows('SELECT id FROM bdus_lap_drawings'));
-        $this->assertSame([], $this->rows("SELECT id FROM bdus_files WHERE keywords = 'lap'"));
+        $this->assertSame([], $this->kept());
     }
 
     /** @depends testPreviewWritesNothing */
-    public function testImportStoresPendingDrawingsAndTaggedPhotosUnchanged(): void
+    public function testImportStoresPendingDrawingsAndTheirPhotosUnchanged(): void
     {
+        $appFiles = fn(): array => [
+            $this->rows('SELECT id FROM bdus_files ORDER BY id'),
+            $this->rows('SELECT id FROM bdus_file_links ORDER BY id'),
+        ];
+        $before = $appFiles();
         $this->importer()->run($this->season(), 'db.json', 'season', [], true);
 
         $this->assertCount(2, $this->rows('SELECT id FROM bdus_lap_drawings WHERE record_id IS NULL'));
-        $files = $this->rows("SELECT uuid, ext FROM bdus_files WHERE keywords = 'lap'");
-        $this->assertCount(1, $files);
-        $this->assertSame(base64_decode(F::PNG), file_get_contents(self::$dir . "/files/{$files[0]['uuid']}.png"));
+        $this->assertCount(1, $this->kept());
+        $this->assertSame(base64_decode(F::PNG), file_get_contents($this->kept()[0]));
+        // Working material of the drawing: not a file of the application
+        $this->assertSame($before, $appFiles());
     }
 
-    /** @depends testImportStoresPendingDrawingsAndTaggedPhotosUnchanged */
+    /** @depends testImportStoresPendingDrawingsAndTheirPhotosUnchanged */
     public function testImportingAgainChangesNothing(): void
     {
         $before = $this->rows('SELECT * FROM bdus_lap_drawings ORDER BY id');
@@ -145,12 +151,14 @@ class LapImportTest extends BdusTestCase
 
         $this->assertSame(2, $res['counts']['identical']);
         $this->assertSame($before, $this->rows('SELECT * FROM bdus_lap_drawings ORDER BY id'));
-        $this->assertCount(1, $this->rows("SELECT id FROM bdus_files WHERE keywords = 'lap'"));
+        $this->assertCount(1, $this->kept());
     }
 
     /** @depends testImportingAgainChangesNothing */
     public function testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost(): void
     {
+        $links = fn(): array => $this->rows('SELECT id FROM bdus_file_links ORDER BY id');
+        $before = $links();
         $res = $this->importer()->run($this->upload($this->renamed()), '', 'renamed', [], true);
 
         $this->assertSame(2, $res['counts']['updated']);
@@ -160,10 +168,10 @@ class LapImportTest extends BdusTestCase
         $this->assertSame(['INV_001-D1', 'INV_002'], array_column($rows, 'lap_id'));
         $this->assertSame([1, 2], array_map('intval', array_column($rows, 'id_link')));
         $this->assertEquals(100.0, $rows[0]['diameter']);
-        $this->assertCount(1, $this->rows(
-            "SELECT l.id FROM bdus_file_links l JOIN bdus_files f ON f.id = l.file_id
-              WHERE f.keywords = 'lap' AND l.table_name = 'items' AND l.record_id = 1"
-        ));
+        // The stored drawing still has the photo the newer database does not carry
+        $this->assertSame(1, $this->photosOf('2025-01-01T10:00:00'));
+        // Attaching a drawing to a record gives the record no file
+        $this->assertSame($before, $links());
     }
 
     /** @depends testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost */
@@ -216,10 +224,11 @@ class LapImportTest extends BdusTestCase
                 F::drawing('x', '2027-01-01T10:00:00', '2027-01-01T10:00:00', 'good.png'),
                 F::drawing('y', '2027-01-01T11:00:00', '2027-01-01T11:00:00', 'bad.png'),
             ]),
-            '0000/good.png' => base64_decode(F::PNG),
+            // Not the bytes already kept, so that the failed import has a file of its own to remove
+            '0000/good.png' => base64_decode(F::PNG) . 'other',
             '0000/bad.png'  => '<?php echo 1;',
         ]);
-        $files = count(glob(self::$dir . '/files/*'));
+        $files = $this->kept();
         $drawings = count($this->rows('SELECT id FROM bdus_lap_drawings'));
 
         try {
@@ -228,7 +237,7 @@ class LapImportTest extends BdusTestCase
         } catch (LapException $e) {
             $this->assertSame('lap_not_an_image', $e->getMessage());
         }
-        $this->assertCount($files, glob(self::$dir . '/files/*'));
+        $this->assertSame($files, $this->kept());
         $this->assertCount($drawings, $this->rows('SELECT id FROM bdus_lap_drawings'));
     }
 
@@ -336,6 +345,20 @@ class LapImportTest extends BdusTestCase
         return $this->importer()->run($zip, 'db.json', 'typos', $decisions, true)['items'][0];
     }
 
+    /** The resources kept in the project's lap/ folder. */
+    private function kept(): array
+    {
+        return glob(self::$dir . '/lap/files/*') ?: [];
+    }
+
+    /** How many photos the stored drawing has. */
+    private function photosOf(string $uid): int
+    {
+        $data = $this->rows("SELECT data FROM bdus_lap_drawings WHERE uid = '{$uid}'")[0]['data'];
+
+        return count(array_filter(\Lap\Drawing::unpack((string) $data)['files'], static fn(array $f): bool => $f['image']));
+    }
+
     private function recordsOf(string $uid): array
     {
         return array_map('intval', array_column($this->rows("SELECT id_link FROM items_lap WHERE lap_uid = '{$uid}'"), 'id_link'));
@@ -358,19 +381,14 @@ class LapImportTest extends BdusTestCase
     public function testCorrectedIdMovesADrawingAttachedByTheWrongOne(): void
     {
         $uid   = '2027-02-01T10:00:00';
-        $links = fn(int $record): int => count($this->rows(
-            "SELECT l.id FROM bdus_file_links l JOIN bdus_files f ON f.id = l.file_id
-              WHERE f.description LIKE 'LAP %' AND f.filename = 'moving' AND l.table_name = 'items' AND l.record_id = {$record}"
-        ));
         $this->edited('INV_002', $uid, 1, [], 'moving.png');
         $this->assertSame([2], $this->recordsOf($uid));
-        $this->assertSame(1, $links(2));
 
         $item = $this->edited('INV_001', $uid, 2, [], 'moving.png');
         $this->assertSame('moved', $item['match']);
         $this->assertSame(2, $item['from_record']);
         $this->assertSame([1], $this->recordsOf($uid));
-        $this->assertSame([0, 1], [$links(2), $links(1)]);
+        $this->assertSame(1, $this->photosOf($uid));
 
         $this->assertSame('identical', $this->edited('INV_001', $uid, 2, [], 'moving.png')['status']);
         $this->assertSame('older', $this->edited('INV_002', $uid, 1, [], 'moving.png')['status']);

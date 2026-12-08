@@ -3772,7 +3772,6 @@ paths:
               required: [match_field]
               properties:
                 match_field: { type: string, description: field of the table compared with the LAP id }
-                photo_keyword: { type: string, default: lap }
                 strip_suffix: { type: boolean, default: true }
       responses:
         '200':

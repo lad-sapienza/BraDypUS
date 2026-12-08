@@ -17,7 +17,7 @@ use DB\Inspect;
 /**
  * The LAP plugin of a table: the `{tb}_lap` plugin table (one row per drawing attached to a record)
  * and the settings, kept in the `lap` attribute of the table itself:
- * `match_field`, `photo_keyword`, `strip_suffix`.
+ * `match_field`, `strip_suffix`.
  */
 final class Plugin
 {
@@ -39,7 +39,7 @@ final class Plugin
         'lap_uid'       => ['LAP identifier',     'VARCHAR(64)'],
     ];
 
-    /** @return array{match_field: string, photo_keyword: string, strip_suffix: bool}|null */
+    /** @return array{match_field: string, strip_suffix: bool}|null */
     public static function settings(Config $cfg, string $tb): ?array
     {
         $lap = $cfg->get("tables.{$tb}.lap");
@@ -59,15 +59,9 @@ final class Plugin
         if (!is_string($match) || !in_array($match, $fields, true)) {
             throw new LapException('lap_match_field_invalid');
         }
-        $keyword = trim((string) ($in['photo_keyword'] ?? 'lap'));
-        if ($keyword === '' || mb_strlen($keyword) > 100 || str_contains($keyword, ',')) {
-            throw new LapException('lap_keyword_invalid');
-        }
-
         return [
-            'match_field'   => $match,
-            'photo_keyword' => $keyword,
-            'strip_suffix'  => filter_var($in['strip_suffix'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'match_field'  => $match,
+            'strip_suffix' => filter_var($in['strip_suffix'] ?? true, FILTER_VALIDATE_BOOLEAN),
         ];
     }
 

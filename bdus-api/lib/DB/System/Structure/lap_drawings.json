@@ -1,0 +1,19 @@
+{
+    "columns": [
+        { "name": "id",          "type": "INTEGER",  "pk": true, "notnull": false },
+        { "name": "table_name",  "type": "VARCHAR(100)",         "notnull": true  },
+        { "name": "uid",         "type": "VARCHAR(64)",          "notnull": true  },
+        { "name": "lap_id",      "type": "TEXT",                 "notnull": false },
+        { "name": "source",      "type": "TEXT",                 "notnull": false },
+        { "name": "record_id",   "type": "INTEGER",              "notnull": false },
+        { "name": "modified",    "type": "VARCHAR(40)",          "notnull": false },
+        { "name": "hash",        "type": "VARCHAR(64)",          "notnull": true  },
+        { "name": "data",        "type": "LONGTEXT",             "notnull": true  },
+        { "name": "user_id",     "type": "INTEGER",              "notnull": false },
+        { "name": "updated_at",  "type": "INTEGER",              "notnull": false }
+    ],
+    "indexes": [
+        { "name": "lap_drawings_uid_uq", "unique": true, "columns": ["table_name", "uid"] }
+    ],
+    "relations": []
+}

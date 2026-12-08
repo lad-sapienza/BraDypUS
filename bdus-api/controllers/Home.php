@@ -45,6 +45,7 @@ class Home extends \Bdus\Controller
                 'can'        => \Auth\Authorization::tableAbilities($name),
                 'rs'         => (bool) $this->cfg->get("tables.{$name}.rs"),
                 'fuzzy_date' => (bool) $this->cfg->get("tables.{$name}.fuzzy_date"),
+                'lap'        => \Lap\Plugin::settings($this->cfg, $name) !== null,
             ];
         }
 

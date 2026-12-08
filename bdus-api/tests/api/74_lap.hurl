@@ -1,0 +1,190 @@
+# ════════════════════════════════════════════════════════════════════
+# Phase 74 — LAP plugin: activation and import of a (synthetic) database
+#
+# Routes exercised:
+#   POST   /api/config/table/{tb}/lap
+#   DELETE /api/config/table/{tb}/lap
+#   POST   /api/lap/upload
+#   POST   /api/lap/{tb}/preview
+#   POST   /api/lap/{tb}/import
+#   GET    /api/lap/{tb}/pending
+#   POST   /api/lap/{tb}/attach
+#
+# Uses its own table, lap_test. fixtures/lap_test.zip holds two drawings
+# (LAP001-D1 with a photo, LAP999 with no matching record).
+# ════════════════════════════════════════════════════════════════════
+
+POST {{base_url}}/{{app_name}}/api/config/tables
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "name": "lap_test", "label": "LAP test", "is_plugin": "0" }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/field
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "name": "inventory", "label": "Inventory", "type": "text", "db_type": "TEXT" }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+POST {{base_url}}/{{app_name}}/api/record/lap_test
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "core": { "inventory": "LAP001" } }
+HTTP 200
+[Captures]
+lap_rec: jsonpath "$.id"
+[Asserts]
+jsonpath "$.status" == "success"
+
+
+# ── 74a. Import refused before activation; bad settings refused ───────
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/preview
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "00000000-0000-4000-8000-000000000000", "database": "db.json" }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "error"
+
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "match_field": "nope" }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_match_field_invalid"
+
+
+# ── 74b. Activate ────────────────────────────────────────────────────
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "match_field": "inventory", "photo_keyword": "lap-test" }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.code"   == "lap_activated"
+jsonpath "$.tb"     == "lap_test_lap"
+
+
+# ── 74c. Upload, preview, import ─────────────────────────────────────
+POST {{base_url}}/{{app_name}}/api/lap/upload
+Authorization: Bearer {{jwt}}
+[MultipartFormData]
+index: 0
+last: 1
+chunk: file,fixtures/lap_test.zip; application/zip
+HTTP 200
+[Captures]
+lap_upload: jsonpath "$.upload_id"
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.databases[0]" == "db.json"
+
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/preview
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.counts.new" == 2
+jsonpath "$.counts.matched" == 1
+jsonpath "$.counts.no_record" == 1
+
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/import
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}", "database": "db.json", "source": "season one" }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_imported"
+jsonpath "$.counts.new" == 2
+
+# The upload of a single database is removed once imported
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/import
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_upload_not_found"
+
+# Importing the same file again changes nothing
+POST {{base_url}}/{{app_name}}/api/lap/upload
+Authorization: Bearer {{jwt}}
+[MultipartFormData]
+index: 0
+last: 1
+chunk: file,fixtures/lap_test.zip; application/zip
+HTTP 200
+[Captures]
+lap_upload: jsonpath "$.upload_id"
+
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/import
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+HTTP 200
+[Asserts]
+jsonpath "$.counts.identical" == 2
+
+# The drawing is on the record, with its photo
+GET {{base_url}}/{{app_name}}/api/record/lap_test/{{lap_rec}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+body contains "LAP001-D1"
+body contains "lap-test"
+
+
+# ── 74d. The waiting drawing gets a record on request ────────────────
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/pending
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.items" count == 1
+jsonpath "$.items[0].lap_id" == "LAP999"
+
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/attach
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "decisions": { "2025-01-01T11:00:00": { "create": true } } }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_attached"
+jsonpath "$.attached" == 1
+
+
+# ── 74e. Saving the table settings keeps the plugin; deactivate ──────
+PUT {{base_url}}/{{app_name}}/api/config/table/lap_test
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "name": "lap_test", "label": "LAP test renamed", "is_plugin": "0", "order": "id", "id_field": "id", "preview": ["id"] }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/pending
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+DELETE {{base_url}}/{{app_name}}/api/config/table/lap_test/lap
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_deactivated"
+
+POST {{base_url}}/{{app_name}}/api/lap/lap_test/preview
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_not_active"

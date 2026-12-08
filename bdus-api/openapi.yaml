@@ -128,6 +128,8 @@ tags:
     description: User-defined database indexes (config panel)
   - name: zotero
     description: Zotero bibliography integration — library config and per-record citation links
+  - name: lap
+    description: Laser Aided Profiler drawings (import)
   - name: pleiades
     description: Pleiades gazetteer proxy — place search and lookup for the Pleiades plugin
   - name: widgets
@@ -3752,6 +3754,193 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/config/table/{tb}/lap:
+    post:
+      operationId: postConfigTableLapByTb
+      tags: [lap]
+      summary: Activate the LAP plugin on a table, or change its settings
+      description: |
+        Creates the plugin table `{tb}_lap`. Idempotent. Requires `super_admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [match_field]
+              properties:
+                match_field: { type: string, description: field of the table compared with the LAP id }
+                photo_keyword: { type: string, default: lap }
+                strip_suffix: { type: boolean, default: true }
+      responses:
+        '200':
+          description: "`code: lap_activated` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: deleteConfigTableLapByTb
+      tags: [lap]
+      summary: Deactivate the LAP plugin
+      description: |
+        Detaches the plugin table; data are preserved. Requires `super_admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      responses:
+        '200':
+          description: "`code: lap_deactivated` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/lap/upload:
+    post:
+      operationId: postLapUpload
+      tags: [lap]
+      summary: Upload one chunk of a LAP archive
+      description: |
+        A zip (Deposit JSON plus its numbered folders) or the JSON alone, in order.
+        The first chunk (`index` 0) returns `upload_id`; with `last` the response lists
+        the `databases` found. An upload with one database is removed once
+        imported; any other after a day. Requires `admin`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [chunk, index]
+              properties:
+                chunk: { type: string, format: binary }
+                index: { type: integer }
+                upload_id: { type: string }
+                last: { type: string, description: non-empty on the final chunk }
+      responses:
+        '200':
+          description: "`code: lap_chunk_received` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/preview:
+    post:
+      operationId: postLapPreviewByTb
+      tags: [lap]
+      summary: What importing a database would do
+      description: |
+        Nothing is written. Returns `items` (status `new`, `updated`, `completed`, `older`,
+        `identical`, `empty`, `repeated`, `skipped`; match `matched`, `attached`, `moved` (with
+        `from_record`), `chosen`, `create`, `no_record` (with `suggestions`), `no_id`, `ambiguous`;
+        flags `duplicate_id`, `id_differs`; `created`), `counts` and `missing_files`. Requires `admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload_id, database]
+              properties:
+                upload_id: { type: string, format: uuid }
+                database: { type: string, description: "one of `databases`; empty when the upload is the JSON itself" }
+                source: { type: string, description: label stored with the drawings }
+                decisions: { type: object, description: "uid => {skip: true} | {record_id: n} | {create: true}" }
+      responses:
+        '200':
+          description: "`code: ok` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/import:
+    post:
+      operationId: postLapImportByTb
+      tags: [lap]
+      summary: Import a database
+      description: |
+        All or nothing, in one transaction. Same body and response as the preview.
+        Requires `admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload_id, database]
+              properties:
+                upload_id: { type: string, format: uuid }
+                database: { type: string, description: "one of `databases`; empty when the upload is the JSON itself" }
+                source: { type: string, description: label stored with the drawings }
+                decisions: { type: object, description: "uid => {skip: true} | {record_id: n} | {create: true}" }
+      responses:
+        '200':
+          description: "`code: lap_imported` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/pending:
+    get:
+      operationId: getLapPendingByTb
+      tags: [lap]
+      summary: Drawings waiting for a record
+      description: |
+        Returns `items` with `uid`, `lap_id`, `source`, `modified`, `created` and `suggestions`
+        (values that differ from the id only in separators, case or leading zeros). Requires `admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      responses:
+        '200':
+          description: "`code: ok` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/attach:
+    post:
+      operationId: postLapAttachByTb
+      tags: [lap]
+      summary: Attach waiting drawings
+      description: |
+        Without `decisions`, attaches every waiting drawing whose id now matches a record.
+        Returns `attached`. Requires `admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decisions: { type: object, description: "uid => {record_id: n} | {create: true}" }
+      responses:
+        '200':
+          description: "`code: lap_attached` on success, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/config/table/{tb}/radiocarbon:
     post:
       operationId: postConfigTableRadiocarbonByTb
@@ -8867,6 +9056,9 @@ components:
         is_view:
           type: boolean
           description: Only in `GET /api/config/tables`. True for a registered SQL view.
+        lap:
+          type: boolean
+          description: Only in `GET /api/tables`. True when the LAP plugin is active on the table.
         can:
           $ref: '#/components/schemas/Abilities'
           description: >

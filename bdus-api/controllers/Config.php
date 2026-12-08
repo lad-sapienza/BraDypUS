@@ -116,6 +116,12 @@ class Config extends \Bdus\Controller
         }
       }
 
+      // Same for the LAP plugin, whose entry is its settings (see Lap\Plugin).
+      unset($post['lap']);
+      if ($lap = $this->cfg->get("tables.{$post['name']}.lap")) {
+        $post['lap'] = $lap;
+      }
+
       $this->cfg->setTable($post);
 
       // Keep bdus_cfg_relations in sync with plugin_of: this is the generic
@@ -859,6 +865,10 @@ class Config extends \Bdus\Controller
         // The user-defined indexes went with the table: forget their records too
         // (otherwise a table created later under the same name inherits them).
         $this->db->query('DELETE FROM bdus_cfg_indexes WHERE tb = ?', [$tb], 'boolean');
+        // Same for the LAP drawings imported into it.
+        if ((new Manage($this->db))->tableExists('bdus_lap_drawings')) {
+          $this->db->query('DELETE FROM bdus_lap_drawings WHERE table_name = ?', [$tb], 'boolean');
+        }
       }
       $this->returnJson(['status' => 'success', 'code' => 'ok_cfg_tb_delete']);
     } catch (\Throwable $th) {

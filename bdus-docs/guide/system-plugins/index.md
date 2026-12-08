@@ -53,6 +53,11 @@ search-as-you-type against the live Pleiades API. Fills the place id and officia
 name, plus a free-text alternative name, and drops a point marker into GeoFace when
 the place has coordinates.
 
+### [Laser Aided Profiler](/guide/system-plugins/lap)
+
+Import pottery drawings made with the Laser Aided Profiler, with their photos, and attach them to the
+records of a table. Databases of several seasons can be imported one after the other.
+
 ## Enabling a plugin
 
 Each plugin is configured at the table level in **Config → Tables** under the
@@ -67,6 +72,7 @@ Each plugin is configured at the table level in **Config → Tables** under the
 | Osteology | Toggle **Inventario osteologico** on — adds one `osteo_data` JSON column to the table |
 | Radiocarbon dating | Click **Activate** — creates a `{table}_radiocarbon` child table (no toggle to disable; delete the table to remove it) |
 | Pleiades | Toggle **Pleiades (place-name gazetteer)** on — adds four `pleiades_*` columns to the table |
+| Laser Aided Profiler | Choose the matching field and click **Activate** — creates a `{table}_lap` child table; **Deactivate** keeps the data |
 
 Once enabled, the corresponding panel appears in RecordView for all records of
 that table.

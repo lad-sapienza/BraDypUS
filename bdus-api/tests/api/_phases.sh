@@ -554,6 +554,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "74"; then
+    header "Phase 74 — LAP plugin (M065)"
+    run_phase "LAP" "74_lap.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   if should_run "70"; then
     header "Phase 70 — projects/ is not served as files (except files/ and geodata/)"
     run_phase "Static access" "70_static_access.hurl" \

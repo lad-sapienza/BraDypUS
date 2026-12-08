@@ -7,7 +7,7 @@
       </div>
 
       <!-- ── Step indicator ───────────────────────────────────────── -->
-      <div class="import-steps">
+      <div v-if="importType !== 'lap'" class="import-steps">
         <div
           v-for="(label, i) in currentStepLabels"
           :key="i"
@@ -32,8 +32,11 @@
           />
         </div>
 
-        <!-- Table selector (all types) -->
-        <div class="field-row">
+        <!-- LAP databases have their own steps -->
+        <LapImport v-if="importType === 'lap'" :tables="lapTables" />
+
+        <!-- Table selector (all other types) -->
+        <div v-if="importType !== 'lap'" class="field-row">
           <label>{{ t('table') }}</label>
           <ASelect
             v-model:value="selectedTable"
@@ -98,7 +101,7 @@
         <AProgress v-if="previewing && progress !== null" :percent="progress" />
         <AAlert v-if="setupError" type="error" :message="setupError" show-icon />
 
-        <div class="step-actions">
+        <div v-if="importType !== 'lap'" class="step-actions">
           <AButton type="primary" :loading="previewing" :disabled="!canPreview" @click="doPreview">
             <template #icon><EyeOutlined /></template>
             {{ t('preview') }}
@@ -284,6 +287,8 @@
 import { ArrowLeftOutlined, EyeOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons-vue'
 import { ref, computed, watch } from 'vue'
 import AppLayout     from '@/components/AppLayout.vue'
+import LapImport     from '@/components/LapImport.vue'
+import { useAuthStore } from '@/stores/auth'
 import { api }       from '@/api'
 import { useI18n }   from '@/i18n'
 import { useTables } from '@/composables/useTables'
@@ -294,6 +299,7 @@ function filterOption(input, option) {
 }
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const { tables, loadTables } = useTables()
 loadTables()
 
@@ -335,7 +341,11 @@ const importTypeOptions = computed(() => [
   { label: 'JSON',    value: 'json'    },
   { label: 'GeoJSON', value: 'geojson' },
   { label: t('import_type_photos'), value: 'photos' },
+  // Administrators only, and only where the LAP plugin is active.
+  ...(auth.user?.can_admin && lapTables.value.length ? [{ label: 'LAP', value: 'lap' }] : []),
 ])
+
+const lapTables = computed(() => tables.value.filter(tb => tb.lap))
 
 const currentStepLabels = computed(() => {
   const base = [t('import_step_setup'), t('import_step_config'), t('import_step_result')]

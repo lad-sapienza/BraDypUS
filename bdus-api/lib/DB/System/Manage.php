@@ -88,6 +88,8 @@ class Manage
         'bdus_mcp_prompts',
         // blocks of the home page (no FK deps: owner_id points at a user or a group by scope)
         'bdus_dashboard_blocks',
+        // original data of the imported LAP drawings (no FK deps)
+        'bdus_lap_drawings',
     ];
 
     /**
@@ -302,6 +304,9 @@ class Manage
             if (strtolower($clm['type']) === 'timestamp') {
                 // TIMESTAMP fields are set to DATETIME on MySQL and SQLite
                 $type = $driver === 'pgsql' ? 'TIMESTAMP' : 'DATETIME';
+            } else if (strtolower($clm['type']) === 'longtext') {
+                // MySQL's TEXT stops at 64 KB; the other engines have no limit on TEXT.
+                $type = $driver === 'mysql' ? 'LONGTEXT' : 'TEXT';
             } else if(strtolower($clm['type']) === 'geometry'){
                 // FUTURE: support native GEOMETRY type for PostGIS-enabled PostgreSQL.
                 // Requires detecting whether the DB has PostGIS active and adapting

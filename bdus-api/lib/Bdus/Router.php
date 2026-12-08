@@ -288,6 +288,13 @@ class Router
         'Bdus\\Controllers\\Zotero::syncAll'                       => 'admin',
 
         // ── Pleiades gazetteer integration ──────────────────────────────────────
+        'Bdus\\Controllers\\Lap::activate'                          => 'super_admin',
+        'Bdus\\Controllers\\Lap::deactivate'                        => 'super_admin',
+        'Bdus\\Controllers\\Lap::upload'                            => 'admin',
+        'Bdus\\Controllers\\Lap::preview'                           => 'admin',
+        'Bdus\\Controllers\\Lap::run'                               => 'admin',
+        'Bdus\\Controllers\\Lap::pending'                           => 'admin',
+        'Bdus\\Controllers\\Lap::attach'                            => 'admin',
         'Bdus\\Controllers\\Pleiades::search'                      => 'edit',
         'Bdus\\Controllers\\Pleiades::getPlace'                    => 'edit',
     ];
@@ -613,6 +620,13 @@ class Router
             $r->addRoute('DELETE', '/api/config/table/{tb}/osteology',  ['Bdus\\Controllers\\Config', 'deactivateOsteology']);
             $r->addRoute('POST',   '/api/config/table/{tb}/radiocarbon', ['Bdus\\Controllers\\Config', 'activateRadiocarbon']);
             $r->addRoute('DELETE', '/api/config/table/{tb}/radiocarbon', ['Bdus\\Controllers\\Config', 'deactivateRadiocarbon']);
+            $r->addRoute('POST',   '/api/config/table/{tb}/lap',  ['Bdus\\Controllers\\Lap', 'activate']);
+            $r->addRoute('DELETE', '/api/config/table/{tb}/lap',  ['Bdus\\Controllers\\Lap', 'deactivate']);
+            $r->addRoute('POST',   '/api/lap/upload',             ['Bdus\\Controllers\\Lap', 'upload']);
+            $r->addRoute('POST',   '/api/lap/{tb}/preview',       ['Bdus\\Controllers\\Lap', 'preview']);
+            $r->addRoute('POST',   '/api/lap/{tb}/import',        ['Bdus\\Controllers\\Lap', 'run']);
+            $r->addRoute('GET',    '/api/lap/{tb}/pending',       ['Bdus\\Controllers\\Lap', 'pending']);
+            $r->addRoute('POST',   '/api/lap/{tb}/attach',        ['Bdus\\Controllers\\Lap', 'attach']);
             $r->addRoute('POST',   '/api/config/table/{tb}/pleiades',   ['Bdus\\Controllers\\Config', 'activatePleiades']);
             $r->addRoute('DELETE', '/api/config/table/{tb}/pleiades',   ['Bdus\\Controllers\\Config', 'deactivatePleiades']);
             $r->addRoute('GET',    '/api/config/geoface',     ['Bdus\\Controllers\\Config', 'getGeoFaceConfig']);

@@ -249,6 +249,11 @@
         </div>
       </section>
 
+      <!-- ── Laser Aided Profiler drawings ───────────────────────── -->
+      <section v-if="tb && !isView && !isSystem && !isPlugin" class="cfg-section">
+        <ConfigLap :tb="tb" :settings="table?.lap ?? null" :field-options="fieldOptions" @changed="load" />
+      </section>
+
       <!-- ── Chrono density path (only meaningful once fuzzy_date exists
            somewhere reachable from this table) ───────────────────── -->
       <section v-if="tb" class="cfg-section">
@@ -318,6 +323,7 @@ import {
   Tag as ATag,
 } from 'ant-design-vue'
 import ConfigIndexes from '@/components/config/ConfigIndexes.vue'
+import ConfigLap from './ConfigLap.vue'
 import ConfigChronoDensityPath from '@/components/config/ConfigChronoDensityPath.vue'
 import { useToast, useConfirm } from '@/composables/useNotify'
 import { useI18n }    from '@/i18n'

@@ -235,6 +235,10 @@ class ToDB
             [$newName, $oldName],
             'boolean'
         );
+        // LAP drawings belong to the table they were imported into.
+        if ((new \DB\System\Manage($db))->tableExists('bdus_lap_drawings')) {
+            $db->query('UPDATE bdus_lap_drawings SET table_name=? WHERE table_name=?', [$newName, $oldName], 'boolean');
+        }
     }
 
     /**

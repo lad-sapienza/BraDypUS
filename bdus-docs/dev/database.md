@@ -282,6 +282,7 @@ bdus_dashboard_blocks  — Blocks of the home page, per project / group / user (
 bdus_file_links        — File ↔ record associations
 bdus_files             — Uploaded file metadata (integer id = internal key; uuid = disk name and URLs; public flag)
 bdus_group_rules       — Per-group, per-table CRUD grants (optional JSON row filter, optional `enforce` map of accepted values)
+bdus_lap_drawings      — Original data of each imported LAP drawing (compressed), per table, attached to a record or waiting (unique `table_name`, `uid`)
 bdus_mcp_prompts       — Prompt templates offered to MCP clients (name, title, description, arguments JSON, template, sort)
 bdus_groups            — User groups (optional JSON `attrs`, read by rules as `$GROUP.<key>`)
 bdus_table_locks       — Row subsets frozen against update/delete

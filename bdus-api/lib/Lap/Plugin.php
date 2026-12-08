@@ -17,7 +17,7 @@ use DB\Inspect;
 /**
  * The LAP plugin of a table: the `{tb}_lap` plugin table (one row per drawing attached to a record)
  * and the settings, kept in the `lap` attribute of the table itself:
- * `match_field`, `strip_suffix`, and `style` (Style) when the drawings are not shown with the defaults.
+ * `match_field`, `suffix` (Suffix), and `style` (Style) when the drawings are not shown with the defaults.
  */
 final class Plugin
 {
@@ -39,7 +39,7 @@ final class Plugin
         'lap_uid'       => ['LAP identifier',     'VARCHAR(64)'],
     ];
 
-    /** @return array{match_field: string, strip_suffix: bool}|null */
+    /** @return array{match_field: string, suffix?: string}|null */
     public static function settings(Config $cfg, string $tb): ?array
     {
         $lap = $cfg->get("tables.{$tb}.lap");
@@ -60,13 +60,27 @@ final class Plugin
             throw new LapException('lap_match_field_invalid');
         }
         $settings = [
-            'match_field'  => $match,
-            'strip_suffix' => filter_var($in['strip_suffix'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'match_field' => $match,
+            'suffix'      => Suffix::check($in['suffix'] ?? self::settings($cfg, $tb)['suffix'] ?? Suffix::DEFAULT),
         ];
         // Saving these settings again does not touch the style, which has its own page.
         $style = self::settings($cfg, $tb)['style'] ?? null;
 
         return $style ? $settings + ['style' => $style] : $settings;
+    }
+
+    /**
+     * How many values of the match field end like the suffix: with such a form, a value can be taken
+     * for a drawing of another object (`2026_12` read with `_{n}`). Worth a warning.
+     */
+    public static function resembling(DBInterface $db, string $tb, array $settings): int
+    {
+        $suffix = Suffix::of($settings);
+        $n = 0;
+        foreach ($db->query("SELECT {$settings['match_field']} AS v FROM {$tb}", [], 'read') ?: [] as $row) {
+            $n += $suffix->split(trim((string) $row['v']))[1] === null ? 0 : 1;
+        }
+        return $n;
     }
 
     /**

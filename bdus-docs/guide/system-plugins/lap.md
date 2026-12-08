@@ -20,7 +20,13 @@ As a super administrator, go to **Config → Tables**, select the table that hol
 | Setting | Meaning |
 |---|---|
 | Field matched with the LAP id | The field whose value is compared with the id of a drawing, for example the inventory number. Spaces around a value are ignored |
-| Ignore a final -D1, -D2… | Several drawings of one object (`INV_12-D1`, `INV_12-D2`) all match the record `INV_12` |
+| Suffix of several drawings of one object | Your naming rule, with `{n}` for the number. With the default `-D{n}`, `INV_12-D1` and `INV_12-D2` match the record `INV_12`. Empty: no suffix |
+
+Agree on the rule before drawing, and type it the same way in the LAP. A drawing whose whole id is the
+value of a record always matches that record; the suffix is removed only when it is not. Choose a
+separator your values do not use: with `_{n}` and values like `2026_12`, an id with no record could be
+read as drawing 12 of `2026`, and **Create record** would create `2026`. The page warns you when values
+of the field end like the suffix.
 
 Activation creates the plugin table `{table}_lap`: one read-only row per drawing, with the LAP id,
 source, radius, diameter, rim / bottom / lid, EVE, dates and software version. You can search and
@@ -94,7 +100,7 @@ leaves the photos out. Drawings are made on request from the imported data, so t
 import; they are not saved in **Files**.
 
 - Unless a [caption template](#the-style-of-the-drawings) says otherwise, the caption above the scale bar
-  is the value of the field matched with the LAP id, with `-D1`, `-D2`… when a record has several drawings.
+  is the value of the field matched with the LAP id, with the suffix and a number when a record has several drawings.
 - Unless the style says otherwise, each drawing follows the settings it was saved with in the LAP: side
   of the section, diameter text, photo in front. The LAP applies its current settings when it exports, so one of your exported SVGs can
   differ from the drawing shown here.

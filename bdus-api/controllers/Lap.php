@@ -48,7 +48,12 @@ class Lap extends \Bdus\Controller
             $settings = Plugin::validate($this->cfg, $tb, $this->post);
             Plugin::activate($this->db, $this->cfg, $tb, $settings);
 
-            return ['code' => 'lap_activated', 'tb' => Plugin::tableName($this->cfg, $tb), 'settings' => $settings];
+            return [
+                'code'       => 'lap_activated',
+                'tb'         => Plugin::tableName($this->cfg, $tb),
+                'settings'   => $settings,
+                'resembling' => Plugin::resembling($this->db, $tb, $settings),
+            ];
         });
     }
 

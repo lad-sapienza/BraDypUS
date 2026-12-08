@@ -47,7 +47,7 @@ final class Style
                 'visible' => true, 'length' => null, 'height' => 1.6, 'width' => 0.2, 'colour' => '#000000',
                 'distance' => 6.0, 'label_gap' => 1.2,
             ],
-            // An empty template: the value of the field matched with the LAP id, with -D1, -D2…
+            // An empty template: the value of the field matched with the LAP id, with its suffix
             'caption'    => ['visible' => true, 'distance' => 1.2, 'template' => ''],
             // fields: those of the record to write in the file, besides what identifies the drawing
             'metadata'   => ['fields' => [], 'creator' => '', 'rights' => ''],

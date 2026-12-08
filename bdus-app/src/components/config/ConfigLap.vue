@@ -10,8 +10,10 @@
     </div>
 
     <div class="lap-row">
-      <label>{{ t('lap_strip_suffix') }}</label>
-      <div><ASwitch v-model:checked="stripSuffix" /></div>
+      <label>{{ t('lap_suffix') }}</label>
+      <AInput v-model:value="suffix" :maxlength="20" placeholder="-D{n}" class="lap-input" />
+      <small class="cfg-hint">{{ t('lap_suffix_hint') }}</small>
+      <AAlert v-if="resembling" type="warning" show-icon :message="t('lap_suffix_resembles', resembling)" />
     </div>
 
     <div class="lap-actions">
@@ -26,7 +28,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { Button as AButton, Select as ASelect, Switch as ASwitch } from 'ant-design-vue'
+import { Alert as AAlert, Button as AButton, Input as AInput, Select as ASelect } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api'
 import { useI18n } from '@/i18n'
@@ -47,12 +49,15 @@ const toast = useToast()
 const { loadTables } = useTables()
 
 const matchField  = ref(null)
-const stripSuffix = ref(true)
+const suffix      = ref('-D{n}')
+const resembling  = ref(0)
 const busy        = ref(false)
+
+watch(() => props.tb, () => { resembling.value = 0 })
 
 watch(() => props.settings, (s) => {
   matchField.value  = s?.match_field ?? null
-  stripSuffix.value = s?.strip_suffix ?? true
+  suffix.value      = s?.suffix ?? '-D{n}'
 }, { immediate: true })
 
 async function send(request) {
@@ -61,6 +66,7 @@ async function send(request) {
     const res = await request()
     toast.add({ severity: res.status === 'success' ? 'success' : 'error', summary: t(res.code), life: 4000 })
     if (res.status === 'success') {
+      resembling.value = res.resembling ?? 0
       await loadTables(true)
       emit('changed')
     }
@@ -73,7 +79,7 @@ async function send(request) {
 
 const activate = () => send(() => api.post(`/api/config/table/${props.tb}/lap`, {
   match_field:  matchField.value,
-  strip_suffix: stripSuffix.value,
+  suffix:       suffix.value,
 }))
 
 const deactivate = () => send(() => api.delete(`/api/config/table/${props.tb}/lap`, {}))

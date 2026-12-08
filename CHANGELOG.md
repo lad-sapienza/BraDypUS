@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/lap/{tb}/drawing/{drawing}`, read access to the record).
 - **Laser Aided Profiler (LAP) plugin, first part: import.** Activate it on a pottery table, upload the
   zip of a LAP database (JSON only), preview and import: drawings are matched to records by a field you
-  choose, several seasons can be merged in any order, unmatched drawings wait. The photos of a drawing are
+  choose (with your own suffix rule for several drawings of one object), several seasons can be merged in any order, unmatched drawings wait. The photos of a drawing are
   working material: kept as they are in `projects/{app}/lap/`, not in Files. Excluded drawings can be downloaded as CSV with
   suggestions for misspelt ids; a corrected id is matched, or moves the drawing, at the next import. New endpoints `/api/lap/…` and `/api/config/table/{tb}/lap`, system
   table `bdus_lap_drawings` (migration M065), `lap` flag in `GET /api/tables`. Include

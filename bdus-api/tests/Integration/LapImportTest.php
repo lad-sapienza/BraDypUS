@@ -97,7 +97,7 @@ class LapImportTest extends BdusTestCase
         self::reloadConfig();
         $this->assertContains('items_lap', static::$cfg->get('tables.items.plugin'));
         $this->assertSame(
-            ['match_field' => 'name', 'strip_suffix' => true, 'table' => 'items_lap'],
+            ['match_field' => 'name', 'suffix' => '-D{n}', 'table' => 'items_lap'],
             Plugin::settings(static::$cfg, 'items')
         );
     }
@@ -372,6 +372,48 @@ class LapImportTest extends BdusTestCase
         Plugin::saveStyle(static::$db, static::$cfg, 'items', []);
         self::reloadConfig();
         $this->assertArrayNotHasKey('style', Plugin::settings(static::$cfg, 'items'));
+    }
+
+    public function testTheSuffixFollowsTheRuleOfTheProject(): void
+    {
+        $split = static fn(string $form, string $id): array => \Lap\Suffix::of(['suffix' => $form])->split($id);
+
+        $this->assertSame(['INV_12', 2], $split('-D{n}', 'INV_12-d2'));
+        $this->assertSame(['INV_12', 3], $split('_{n}', 'INV_12_3'));
+        $this->assertSame(['INV 12', 4], $split(' ({n})', 'INV 12 (4)'));
+        $this->assertSame(['INV_12', null], $split('.{n}', 'INV_12'));
+        $this->assertSame(['INV_12-D1', null], $split('', 'INV_12-D1'));
+        // Nothing would be left of the value
+        $this->assertSame(['-D1', null], $split('-D{n}', '-D1'));
+
+        foreach (['{n}', '-D', '{n}{n}', "\x01{n}", str_repeat('x', 20) . '{n}', 7] as $bad) {
+            try {
+                \Lap\Suffix::check($bad);
+                $this->fail((string) json_encode($bad));
+            } catch (LapException $e) {
+                $this->assertSame('lap_suffix_invalid', $e->getMessage());
+            }
+        }
+    }
+
+    /** @depends testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost */
+    public function testTheSettingKeepsTheSuffixAndWarnsOfAmbiguousForms(): void
+    {
+        $settings = Plugin::validate(static::$cfg, 'items', ['match_field' => 'name', 'suffix' => '.{n}']);
+        $this->assertSame('.{n}', $settings['suffix']);
+        // INV_001 and INV_002 read as drawings 1 and 2 of INV
+        $this->assertSame(0, Plugin::resembling(static::$db, 'items', $settings));
+        $this->assertGreaterThanOrEqual(2, Plugin::resembling(static::$db, 'items', ['suffix' => '_{n}'] + $settings));
+
+        Plugin::activate(static::$db, static::$cfg, 'items', $settings);
+        self::reloadConfig();
+        try {
+            // Not given: the stored one stays
+            $this->assertSame('.{n}', Plugin::validate(static::$cfg, 'items', ['match_field' => 'name'])['suffix']);
+        } finally {
+            Plugin::activate(static::$db, static::$cfg, 'items', ['suffix' => '-D{n}'] + $settings);
+            self::reloadConfig();
+        }
     }
 
     public function testDrawingsAreOnlyForThoseWhoReadTheRecord(): void

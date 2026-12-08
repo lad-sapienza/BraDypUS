@@ -72,6 +72,8 @@ HTTP 200
 jsonpath "$.status" == "success"
 jsonpath "$.code"   == "lap_activated"
 jsonpath "$.tb"     == "lap_test_lap"
+jsonpath "$.settings.suffix" == "-D{n}"
+jsonpath "$.resembling" == 0
 
 
 # ── 74c. Upload, preview, import ─────────────────────────────────────

@@ -376,7 +376,7 @@ final class Importer
     /** The LAP id as it is looked up in the match field. */
     private function key(string $lapId): string
     {
-        return $this->settings['strip_suffix'] ? (string) preg_replace('/\s*-D\d+$/i', '', $lapId) : $lapId;
+        return Suffix::of($this->settings)->split($lapId)[0];
     }
 
     /** @return array{0: string, 1: ?int} how it matched, and the record */

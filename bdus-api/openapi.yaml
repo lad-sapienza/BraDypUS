@@ -3760,7 +3760,9 @@ paths:
       tags: [lap]
       summary: Activate the LAP plugin on a table, or change its settings
       description: |
-        Creates the plugin table `{tb}_lap`. Idempotent. Requires `super_admin`.
+        Creates the plugin table `{tb}_lap`. Idempotent. Requires `super_admin`. Returns `settings` and
+        `resembling`: how many values of the match field end like the suffix, and so could be taken
+        for a drawing of another object.
       parameters:
         - $ref: '#/components/parameters/tb'
       requestBody:
@@ -3772,7 +3774,12 @@ paths:
               required: [match_field]
               properties:
                 match_field: { type: string, description: field of the table compared with the LAP id }
-                strip_suffix: { type: boolean, default: true }
+                suffix:
+                  type: string
+                  default: '-D{n}'
+                  description: |
+                    Form of the suffix of several drawings of one object, with `{n}` once for the
+                    number; empty for none. Refused with `lap_suffix_invalid`.
       responses:
         '200':
           description: "`code: lap_activated` on success, or an error code"

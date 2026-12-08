@@ -160,7 +160,7 @@ final class RecordDrawings
 
     /**
      * Oldest first, each with its caption: the value of the match field of the record, followed by the
-     * `-D1`, `-D2`… of the LAP id, or by a running number when there are several drawings.
+     * suffix of the LAP id (see Suffix), or by a running number when there are several drawings.
      */
     private function load(int $recordId): array
     {
@@ -177,20 +177,18 @@ final class RecordDrawings
             'read'
         ) ?: [];
 
+        $suffix = Suffix::of($this->settings);
         $used = [];
         $out  = [];
-        foreach ($rows as $i => $row) {
+        foreach ($rows as $row) {
             $lapId = (string) $row['lap_id'];
-            $suffix = '';
-            if (preg_match('/-D(\d+)$/i', $lapId, $m)) {
-                $suffix = '-D' . $m[1];
+            // An id that is the value itself has no suffix, whatever it ends with.
+            $number = strcasecmp($lapId, $value) === 0 ? null : $suffix->split($lapId)[1];
+            if (count($rows) > 1 && ($number === null || isset($used[$number]))) {
+                for ($number = 1; isset($used[$number]); $number++);
             }
-            if (count($rows) > 1 && ($suffix === '' || isset($used[$suffix]))) {
-                for ($n = 1; isset($used["-D{$n}"]); $n++);
-                $suffix = "-D{$n}";
-            }
-            $used[$suffix] = true;
-            $caption = $value === '' ? $lapId : (str_ends_with(strtoupper($value), strtoupper($suffix)) ? $value : $value . $suffix);
+            $number !== null && $used[$number] = true;
+            $caption = $value === '' ? $lapId : $value . ($number === null ? '' : $suffix->write($number));
 
             $out[] = [
                 'id'       => (int) $row['id'],

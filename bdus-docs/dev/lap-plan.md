@@ -21,7 +21,7 @@ The plugin is activated on the table that holds the pottery (`POST /api/config/t
 | Setting | Meaning | Default |
 |---|---|---|
 | `match_field` | field of `{tb}` compared with the LAP id | none, required |
-| `strip_suffix` | ignore a trailing `-D1`, `-D2`… (several drawings of one object) when matching | on |
+| `suffix` | naming rule for several drawings of one object, `{n}` being the number (`Lap\Suffix`); removed when matching an id that is not itself a value, and used in captions | `-D{n}` |
 
 Activation creates the plugin table `{tb}_lap`, one row per drawing attached to a record.
 

@@ -127,14 +127,29 @@ class RendererTest extends TestCase
             ]]],
             files: ['k0|Image' => ['image' => true, 'path' => 'x']]
         );
-        $image = static fn(): string => (string) base64_decode(F::PNG);
+        // 40x40, red, with a green square from 10 to 20
+        $source = imagecreatetruecolor(40, 40);
+        imagefill($source, 0, 0, (int) imagecolorallocate($source, 255, 0, 0));
+        imagefilledrectangle($source, 10, 10, 20, 20, (int) imagecolorallocate($source, 0, 255, 0));
+        ob_start();
+        imagepng($source);
+        $png = (string) ob_get_clean();
+        $image = static fn(): string => $png;
 
         $svg = $this->svg($drawing, [], $image);
         $img = $svg->xpath('//s:image')[0];
         // p' = centre + scale·(p − centre) + position
         $this->assertSame('matrix(2 0 0 2 -55 35)', (string) $img['transform']);
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $img->attributes('http://www.w3.org/1999/xlink')['href']);
+        $href = (string) $img->attributes('http://www.w3.org/1999/xlink')['href'];
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $href);
         $this->assertCount(1, $svg->xpath('//s:clipPath'));
+        // Only the rectangle around the mask (0…10, plus a small bleed), in its place
+        $this->assertSame(['0', '0', '13', '13'], [(string) $img['x'], (string) $img['y'], (string) $img['width'], (string) $img['height']]);
+        $embedded = imagecreatefromstring((string) base64_decode(substr($href, strpos($href, ',') + 1)));
+        $this->assertSame([13, 13], [imagesx($embedded), imagesy($embedded)]);
+        // …and white outside the mask: the lower left corner is not part of the triangle
+        $corner = imagecolorsforindex($embedded, imagecolorat($embedded, 0, 12));
+        $this->assertGreaterThan(240, min($corner['red'], $corner['green'], $corner['blue']));
 
         $this->assertSame([], $this->svg($drawing, ['photo' => false], $image)->xpath('//s:image'));
         $this->assertSame([], $this->svg($drawing, [], static fn(): string => '<svg/>')->xpath('//s:image'));

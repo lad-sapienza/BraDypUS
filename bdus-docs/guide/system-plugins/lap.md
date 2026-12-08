@@ -97,8 +97,8 @@ import; they are not saved in **Files**.
 - Profile, details, lines and photos are placed as the LAP stores them. Axis, rim and base lines and the
   mirrored contour are rebuilt from the data and can differ slightly. Labels and scale bar are placed
   similarly, not identically.
-- A downloaded SVG with a photo embeds the **whole** picture, hidden outside the cut: it can weigh
-  several MB, and what is hidden can be recovered from the file.
+- Of a photo the SVG embeds only the part the drawing shows: cropped to the cut, white outside it, as
+  JPEG. The imported photo stays as it is.
 
 ## Where the data are
 

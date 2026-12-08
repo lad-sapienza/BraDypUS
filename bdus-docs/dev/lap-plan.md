@@ -87,15 +87,17 @@ On the data of the pilot project 97% of the straight and curved lines fall withi
 Known differences: rim and base line ends, label positions. `show_half_vessel` has no visible effect in
 the exports examined and is ignored.
 
-Later: settings for graphic norms (the LAP's are not optimal for publication), photos cut to their mask
-in the output, measures derived from the profile (preserved height, maximum and base diameter, wall
+In the output a photo is cropped to the rectangle around its mask and painted white outside it
+(`Lap\Cutout`, JPEG), unlike the LAP, which embeds the whole picture. Stored photos are never changed.
+
+Later: settings for graphic norms (the LAP's are not optimal for publication), measures derived from the profile (preserved height, maximum and base diameter, wall
 thickness; capacity only for complete profiles).
 
 ## Code
 
 `lib/Lap/`: `Archive` (safe reading), `Deposit` (reads the graph), `Drawing` (identity,
 comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings), `Geometry` (WKT),
-`Renderer` (SVG; no I/O), `RecordDrawings`. Controller `Lap`.
+`Renderer` (SVG; no I/O), `Cutout` (photo), `RecordDrawings`. Controller `Lap`.
 The settings are the `lap` attribute of the parent table and include the name of the plugin table, which
 does not change when the parent is renamed; `bdus_lap_drawings.table_name` follows the rename and is
 cleared when the table is dropped.

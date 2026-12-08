@@ -18,6 +18,8 @@ namespace Lap;
  * comparing exported data with the drawings the LAP makes from them (see the LAP plugin plan). The
  * layout of labels and scale bar is an approximation of it.
  *
+ * Of a photo only what the mask shows goes into the file (Cutout).
+ *
  * Everything that comes from the data is escaped, cast to a number or checked: the data are untrusted.
  */
 final class Renderer
@@ -261,9 +263,8 @@ final class Renderer
             if ($bytes === null) {
                 continue;
             }
-            $size = @getimagesizefromstring($bytes);
-            // A browser can show these inside an SVG.
-            if (!$size || !in_array($size['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            $cut = Cutout::make($bytes, $mask);
+            if ($cut === null) {
                 continue;
             }
 
@@ -286,8 +287,9 @@ final class Renderer
                 $d .= 'M ' . implode(' L ', array_map(static fn(array $p): string => self::number($p[0]) . ' ' . self::number($p[1]), $ring)) . ' Z ';
             }
             $svg .= "<clipPath id=\"photo{$n}\" clipPathUnits=\"userSpaceOnUse\"><path transform=\"{$matrix}\" d=\"" . trim($d) . '"/></clipPath>'
-                . "<g clip-path=\"url(#photo{$n})\"><image transform=\"{$matrix}\" width=\"{$size[0]}\" height=\"{$size[1]}\" "
-                . 'preserveAspectRatio="none" xlink:href="data:' . $size['mime'] . ';base64,' . base64_encode($bytes) . '"/></g>';
+                . "<g clip-path=\"url(#photo{$n})\"><image transform=\"{$matrix}\" x=\"{$cut['x']}\" y=\"{$cut['y']}\" "
+                . "width=\"{$cut['width']}\" height=\"{$cut['height']}\" "
+                . 'preserveAspectRatio="none" xlink:href="data:image/jpeg;base64,' . base64_encode($cut['bytes']) . '"/></g>';
         }
         return $svg;
     }

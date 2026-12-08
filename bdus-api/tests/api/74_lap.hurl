@@ -159,6 +159,7 @@ HTTP 200
 [Asserts]
 body contains "LAP001-D1"
 jsonpath "$.files" count == 0
+jsonpath "$.schema.plugins.lap_test_lap.lap" == true
 
 GET {{base_url}}/{{app_name}}/api/lap/lap_test/record/{{lap_rec}}
 Authorization: Bearer {{jwt}}
@@ -168,6 +169,8 @@ lap_drawing: jsonpath "$.drawings[0].id"
 [Asserts]
 jsonpath "$.drawings" count == 1
 jsonpath "$.drawings[0].photos" == 1
+jsonpath "$.drawings[0].date_created" exists
+jsonpath "$.drawings[0].sw_version" exists
 
 GET {{base_url}}/{{app_name}}/api/lap/lap_test/drawing/{{lap_drawing}}?scale=2&download=1
 Authorization: Bearer {{jwt}}

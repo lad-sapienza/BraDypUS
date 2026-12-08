@@ -1,6 +1,6 @@
 <template>
   <fieldset v-if="drawings.length" class="record-section">
-    <legend class="record-section-title">{{ t('lap_drawings') }}</legend>
+    <legend class="record-section-title">LAP</legend>
 
     <div class="lap-bar">
       <label>{{ t('lap_drawing_scale') }}</label>
@@ -18,7 +18,12 @@
         <AAlert v-else type="warning" :message="t(errors[d.id])" show-icon />
         <figcaption>
           <strong>{{ d.caption }}</strong>
-          <span class="lap-meta">{{ d.source }} · {{ d.modified }}</span>
+          <dl>
+            <template v-for="f in facts(d)" :key="f.label">
+              <dt>{{ f.label }}</dt>
+              <dd>{{ f.value }}</dd>
+            </template>
+          </dl>
           <AButton size="small" :disabled="!images[d.id]" @click="download(d)">{{ t('lap_drawing_download') }}</AButton>
         </figcaption>
       </figure>
@@ -85,6 +90,23 @@ async function load() {
   await draw()
 }
 
+// What the drawing says; what it does not say is left out.
+function facts(d) {
+  const yesNo = v => v === null ? null : t(v ? 'yes' : 'no')
+  return [
+    ['lap_fact_id', d.lap_id],
+    ['lap_fact_diameter', d.diameter === null ? null : `${d.diameter} mm`],
+    ['lap_fact_rim', yesNo(d.rim)],
+    ['lap_fact_bottom', yesNo(d.bottom)],
+    ['lap_fact_lid', yesNo(d.lid)],
+    ['lap_fact_eve', d.eve],
+    ['lap_fact_drawn', d.date_created],
+    ['lap_fact_changed', d.date_modified],
+    ['lap_fact_source', d.source],
+    ['lap_fact_version', d.sw_version],
+  ].filter(([, v]) => v !== null && v !== '').map(([key, value]) => ({ label: t(key), value }))
+}
+
 const download = (d) => api.download(path(d, '&download=1'), `${d.caption}.svg`)
 
 watch(() => [props.tb, props.recordId], load, { immediate: true })
@@ -95,10 +117,13 @@ onBeforeUnmount(() => { run++; forget() })
 <style scoped>
 .lap-bar     { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
 .lap-scale   { width: 6rem; }
-.lap-list    { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; }
-.lap-drawing { margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.lap-list    { display: flex; flex-direction: column; gap: 1.5rem; }
+.lap-drawing { margin: 0; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
 /* Drawings are black on white, also in dark mode. */
-.lap-drawing img { width: 100%; max-height: 22rem; object-fit: contain; background: #fff; border-radius: 4px; }
-.lap-drawing figcaption { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-.lap-meta    { opacity: .7; flex: 1; }
+.lap-drawing img { flex: 3 1 18rem; min-width: 0; max-height: 22rem; object-fit: contain; background: #fff; border-radius: 4px; }
+.lap-drawing .ant-spin, .lap-drawing .ant-alert { flex: 3 1 18rem; }
+.lap-drawing figcaption { flex: 1 1 14rem; display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
+.lap-drawing dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .75rem; margin: 0; }
+.lap-drawing dt { opacity: .7; }
+.lap-drawing dd { margin: 0; overflow-wrap: anywhere; }
 </style>

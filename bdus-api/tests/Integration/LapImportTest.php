@@ -311,6 +311,16 @@ class LapImportTest extends BdusTestCase
         $first = $list['INV_001-D1'];
         $this->assertSame('INV_001-D1', $first['caption']);
         $this->assertSame(1, $first['photos']);
+        // What the drawing says goes with it, and the schema marks the table it is also summarised in
+        foreach (['diameter', 'rim', 'bottom', 'lid', 'eve', 'date_created', 'date_modified', 'sw_version'] as $key) {
+            $this->assertArrayHasKey($key, $first);
+        }
+        $schema = (new \Config\TableSchema(static::$cfg))->describe('items');
+        $this->assertTrue($schema['plugins']['items_lap']['lap']);
+        $this->assertArrayNotHasKey('lap', $schema['plugins']['tags']);
+        $hidden = array_column((new \Config\TableSchema(static::$cfg))->fields('items_lap'), 'hide', 'name');
+        $this->assertTrue($hidden['lap_uid']);
+        $this->assertFalse($hidden['lap_id']);
         // Several drawings of one record never share a caption
         $captions = array_column($drawings->all(1), 'caption');
         $this->assertSame(array_unique($captions), $captions);

@@ -2,8 +2,8 @@
   <fieldset class="plugin-section record-section" v-if="hasContent">
     <legend>{{ schema?.label ?? plugin.metadata?.tb_label }}</legend>
 
-    <!-- Read mode: table -->
-    <template v-if="mode === 'read'">
+    <!-- Read mode, and rows only the server writes (LAP): table -->
+    <template v-if="readOnly">
       <div v-if="!dataRows.length" class="plugin-empty">—</div>
       <div v-else class="plugin-table-wrap">
         <table class="plugin-table">
@@ -127,8 +127,10 @@ const dataRows = computed(() => {
   return Array.isArray(data) ? data : Object.values(data)
 })
 
+const readOnly = computed(() => props.mode === 'read' || !!props.schema?.lap)
+
 const hasContent = computed(() =>
-  props.mode === 'edit' || dataRows.value.length > 0
+  !readOnly.value || dataRows.value.length > 0
 )
 
 // ── Edit rows management ───────────────────────────────────────

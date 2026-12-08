@@ -46,19 +46,24 @@ final class RecordDrawings
         return empty($rows[0]['record_id']) ? null : (int) $rows[0]['record_id'];
     }
 
-    /** @return list<array{id: int, lap_id: string, caption: string, source: string, modified: string, photos: int}> */
+    /**
+     * @return list<array{id: int, lap_id: string, caption: string, source: string, photos: int,
+     *                    diameter: ?float, rim: ?int, bottom: ?int, lid: ?int, eve: ?float,
+     *                    date_created: string, date_modified: string, sw_version: string}>
+     */
     public function all(int $recordId): array
     {
         $out = [];
         foreach ($this->load($recordId) as $row) {
+            $summary = Drawing::summary($row['drawing']);
+            unset($summary['lap_id'], $summary['radius']);
             $out[] = [
-                'id'       => $row['id'],
-                'lap_id'   => $row['lap_id'],
-                'caption'  => $row['caption'],
-                'source'   => $row['source'],
-                'modified' => str_replace('T', ' ', substr($row['modified'], 0, 16)),
-                'photos'   => count(array_filter($row['drawing']['files'], static fn(array $f): bool => !empty($f['image']))),
-            ];
+                'id'      => $row['id'],
+                'lap_id'  => $row['lap_id'],
+                'caption' => $row['caption'],
+                'source'  => $row['source'],
+                'photos'  => count(array_filter($row['drawing']['files'], static fn(array $f): bool => !empty($f['image']))),
+            ] + $summary;
         }
         return $out;
     }

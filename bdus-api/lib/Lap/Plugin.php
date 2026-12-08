@@ -143,11 +143,11 @@ final class Plugin
             'preview'   => ['lap_id'],
         ]);
         $cfg->setFld($plugin, 'id', ['name' => 'id', 'label' => 'Id', 'type' => 'text', 'readonly' => true, 'db_type' => 'INTEGER']);
-        $cfg->setFld($plugin, 'id_link', ['name' => 'id_link', 'label' => 'Linked id', 'type' => 'text', 'db_type' => 'INTEGER', 'hidden' => true]);
+        $cfg->setFld($plugin, 'id_link', ['name' => 'id_link', 'label' => 'Linked id', 'type' => 'text', 'db_type' => 'INTEGER', 'hide' => true]);
         foreach (self::COLUMNS as $col => [$label, $type]) {
             $cfg->setFld($plugin, $col, [
                 'name' => $col, 'label' => $label, 'type' => 'text', 'db_type' => $type, 'readonly' => true,
-            ] + ($col === 'lap_uid' ? ['hidden' => true] : []));
+            ] + ($col === 'lap_uid' ? ['hide' => true] : []));
         }
 
         self::storeSettings($db, $tb, $settings + ['table' => $plugin]);

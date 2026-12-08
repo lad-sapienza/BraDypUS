@@ -165,7 +165,7 @@
 
           <!-- Plugin sections -->
           <PluginSection
-            v-for="(plg, plgTb) in record.plugins"
+            v-for="(plg, plgTb) in ownSectionPlugins"
             :key="plgTb"
             :schema="record.schema?.plugins?.[plgTb]"
             :plugin="plg"
@@ -193,7 +193,7 @@
 
         <!-- Laser Aided Profiler drawings -->
         <LapDrawingsSection
-          v-if="!isNew && mode === 'read' && hasLap"
+          v-if="!isNew && hasLap"
           :tb="record.metadata.tb_id"
           :recordId="id"
         />
@@ -388,7 +388,6 @@ import ZoteroSection          from '@/components/record/ZoteroSection.vue'
 import ChronoSection          from '@/components/record/ChronoSection.vue'
 import PleiadesSection        from '@/components/record/PleiadesSection.vue'
 import LapDrawingsSection     from '@/components/record/LapDrawingsSection.vue'
-import { useTables } from '@/composables/useTables'
 import OsteologySection       from '@/components/record/osteology/OsteologySection.vue'
 import ChronoDensityPanel     from '@/components/record/ChronoDensityPanel.vue'
 import RecordVersionsDrawer   from '@/components/record/RecordVersionsDrawer.vue'
@@ -408,9 +407,11 @@ const tb = computed(() => route.params.tb)
 const id = computed(() => route.params.id === 'new' ? null : route.params.id)
 const isNew = computed(() => !id.value)
 
-const { tables: allTables, loadTables } = useTables()
-const hasLap = computed(() => allTables.value.some(x => x.name === record.value?.metadata?.tb_id && x.lap))
-loadTables()
+const hasLap = computed(() => Object.values(record.value?.schema?.plugins ?? {}).some(p => p.lap))
+// The LAP table has no section of its own: its data are shown beside the drawings.
+const ownSectionPlugins = computed(() => Object.fromEntries(
+  Object.entries(record.value?.plugins ?? {}).filter(([name]) => !record.value.schema?.plugins?.[name]?.lap)
+))
 
 /**
  * Where the back-link returns to.

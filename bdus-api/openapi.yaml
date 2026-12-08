@@ -3904,8 +3904,9 @@ paths:
       tags: [lap]
       summary: The LAP drawings of a record
       description: |
-        `drawings`: `id`, `lap_id`, `caption`, `source`, `modified`, `photos`. Requires read access
-        to the record.
+        `drawings`: `id`, `lap_id`, `caption`, `source`, `photos`, and what the drawing says:
+        `diameter` (mm), `rim`, `bottom`, `lid`, `eve`, `date_created`, `date_modified`,
+        `sw_version` (null or empty when it does not). Requires read access to the record.
       parameters:
         - $ref: '#/components/parameters/tb'
         - { name: id, in: path, required: true, schema: { type: integer }, description: record id }

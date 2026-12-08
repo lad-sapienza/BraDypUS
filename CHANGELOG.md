@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/api/config/table/{tb}/lap/style`, super administrators).
 - **LAP export.** From the list of a table with the plugin, an administrator downloads the drawings of the
   records found, or all of them, as a zip the LAP can read (new `GET /api/lap/{tb}/export`).
-- **LAP drawings.** A record with imported LAP drawings shows them and offers each as SVG at 1:1, 1:2
+- **LAP drawings.** A record with imported LAP drawings shows them in one **LAP** section, each with its
+  data (diameter, rim / bottom / lid, EVE, dates, source, version), and offers each as SVG at 1:1, 1:2
   or 1:3 (line width and text size the same on paper at any scale, one layer per kind of element), with or without the photo, of which only the cut-out is embedded (new `GET /api/lap/{tb}/record/{id}` and
   `GET /api/lap/{tb}/drawing/{drawing}`, read access to the record).
 - **Laser Aided Profiler (LAP) plugin, first part: import.** Activate it on a pottery table, upload the

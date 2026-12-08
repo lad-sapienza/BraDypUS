@@ -18,18 +18,20 @@ class TableSchema
   public function __construct(private readonly Config $cfg) {}
 
   /**
-   * Builds { fields: [...], plugins: { tb: { tb_id, label, fields } } }
+   * Builds { fields: [...], plugins: { tb: { tb_id, label, fields, lap? } } }
    * for the given table.
    */
   public function describe(string $tb): array
   {
     $plugins = [];
+    // The rows of the LAP plugin table are written by the import: clients show them with the drawings.
+    $lap = \Lap\Plugin::settings($this->cfg, $tb) ? \Lap\Plugin::tableName($this->cfg, $tb) : null;
     foreach ($this->cfg->get("tables.{$tb}.plugin") ?: [] as $plg) {
       $plugins[$plg] = [
         'tb_id'  => $plg,
         'label'  => $this->cfg->get("tables.{$plg}.label") ?: $plg,
         'fields'      => $this->fields($plg),
-      ];
+      ] + ($plg === $lap ? ['lap' => true] : []);
     }
 
     return [

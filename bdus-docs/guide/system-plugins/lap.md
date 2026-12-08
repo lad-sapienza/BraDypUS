@@ -92,7 +92,11 @@ If a merged LAP database has lost its photos, import the yearly databases too, i
 
 ## The drawings
 
-A record with drawings shows them in the **LAP drawings** section, to anyone who may read the record.
+A record with drawings shows them in its **LAP** section, to anyone who may read the record: each drawing
+with its LAP id, diameter, rim / bottom / lid, EVE, dates, source and software version. These data are
+written by the import only and cannot be added, changed or removed on the record page. A
+[record template](/guide/setup/record-layouts) that places the `{table}_lap` fields shows them as a
+read-only table, besides the section.
 Each can be downloaded as SVG at scale 1:1, 1:2 or 1:3. On paper lines are 0.3 mm wide and text is
 2.5 mm high at every scale. In the file each kind of element (section, axis, rim line, details, scale
 bar…) is a layer of its own, so it can be selected as a whole in a drawing program. A switch

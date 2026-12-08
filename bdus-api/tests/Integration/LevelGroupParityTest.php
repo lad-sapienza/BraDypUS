@@ -161,9 +161,7 @@ class LevelGroupParityTest extends BdusTestCase
 
     private function plant(string $csv): string
     {
-        $id = bin2hex(random_bytes(8));
-        file_put_contents(sys_get_temp_dir() . '/bdus_import_' . $id, $csv);
-        return $id;
+        return $this->plantImport($csv);
     }
 
     /**

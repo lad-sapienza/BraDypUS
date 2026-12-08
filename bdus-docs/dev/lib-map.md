@@ -252,6 +252,12 @@ See [Groups & permissions](./groups-permissions#record-layouts-per-group).
 
 ---
 
+### `Upload\` — Large files
+
+`Upload\Temp` keeps the temporary files of one user or API key (chunked upload, claim by an import,
+removal after a day); `Upload\JsonStream` reads JSON and GeoJSON item by item. Used by the
+`Upload` and `Import` controllers.
+
 ### `Image\` — Image handling
 
 **`Image\Resizer`** uses `intervention/image` (GD) to downscale and/or convert an

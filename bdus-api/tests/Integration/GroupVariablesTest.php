@@ -453,8 +453,7 @@ class GroupVariablesTest extends BdusTestCase
 
     private function importCsv(string $csv, array $mapping): array
     {
-        $id = bin2hex(random_bytes(8));
-        file_put_contents(sys_get_temp_dir() . '/bdus_import_' . $id, $csv);
+        $id = $this->plantImport($csv);
         return $this->call('Import', 'importData', [], [
             'temp_id' => $id, 'type' => 'csv', 'tb' => 'items', 'mapping' => $mapping, 'key_field' => 'name',
         ]);

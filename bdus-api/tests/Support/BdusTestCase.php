@@ -267,6 +267,25 @@ abstract class BdusTestCase extends TestCase
         ]);
     }
 
+    // ── Import helpers ────────────────────────────────────────────────────
+
+    /**
+     * Puts a file where an import of the current user looks, as a preview does.
+     *
+     * @return string the temp_id
+     */
+    protected function plantImport(string $content, ?string $tempId = null, string $kind = 'data'): string
+    {
+        $tempId ??= \Upload\Temp::newId();
+        $temp   = \Upload\Temp::forCurrentUser();
+        $source = (string) tempnam(sys_get_temp_dir(), 'bdus_test_');
+        file_put_contents($source, $content);
+        $temp->claim($temp->addChunk(null, 0, $source), $tempId, $kind);
+        unlink($source);
+
+        return $tempId;
+    }
+
     // ── Controller helpers ────────────────────────────────────────────────
 
     /**

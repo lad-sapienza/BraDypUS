@@ -3,6 +3,7 @@
 namespace Tests\Integration;
 
 use Tests\Support\BdusTestCase;
+use Upload\Temp;
 
 /**
  * Integration tests for import_ctrl v5 endpoints:
@@ -30,10 +31,7 @@ class ImportCtrlTest extends BdusTestCase
      */
     private function plantTempFile(string $content, string $suffix = ''): string
     {
-        $tempId   = bin2hex(random_bytes(8));
-        $tempPath = sys_get_temp_dir() . '/bdus_import_' . $tempId . $suffix;
-        file_put_contents($tempPath, $content);
-        return $tempId;
+        return $this->plantImport($content, null, ltrim($suffix, '.') ?: 'data');
     }
 
     // ── getTableFields ────────────────────────────────────────────────────────
@@ -99,7 +97,7 @@ class ImportCtrlTest extends BdusTestCase
      */
     public function testCsvRowsAreStreamedNotLoadedInMemory(): void
     {
-        $path = sys_get_temp_dir() . '/bdus_import_' . bin2hex(random_bytes(8));
+        $path = (string) tempnam(sys_get_temp_dir(), 'bdus_csv_');
         $fh = fopen($path, 'w');
         fwrite($fh, "name,description\n");
         for ($i = 1; $i <= 200000; $i++) {
@@ -571,14 +569,15 @@ class ImportCtrlTest extends BdusTestCase
         $zip->addFromString('photo1.jpg', 'fake_image_bytes');
         $zip->close();
 
-        // Plant temp files as if previewPhotos() already stored them
-        $tempId = bin2hex(random_bytes(8));
-        copy($tempZipFile, sys_get_temp_dir() . '/bdus_import_' . $tempId . '.zip');
-        file_put_contents(
-            sys_get_temp_dir() . '/bdus_import_' . $tempId . '.csv',
-            "filename,record_id\nphoto1.jpg,{$recordId}\n"
-        );
+        // As the interface does: both files sent to /api/upload, then previewed
+        $preview = $this->callController($this->makeController('Bdus\\Controllers\\Import', [], [
+            'zip_upload_id'   => $this->send((string) file_get_contents($tempZipFile)),
+            'index_upload_id' => $this->send("filename,record_id\nphoto1.jpg,{$recordId}\n"),
+            'tb'              => self::TB,
+        ]), 'previewPhotos');
         @unlink($tempZipFile);
+        $this->assertSame([], $preview['missing_files']);
+        $tempId = $preview['temp_id'];
 
         $ctrl = $this->makeController('Bdus\\Controllers\\Import', [], [
             'temp_id' => $tempId,
@@ -641,12 +640,8 @@ class ImportCtrlTest extends BdusTestCase
         $zip->addFromString('present.jpg', 'fake_bytes');
         $zip->close();
 
-        $tempId = bin2hex(random_bytes(8));
-        copy($tempZip, sys_get_temp_dir() . '/bdus_import_' . $tempId . '.zip');
-        file_put_contents(
-            sys_get_temp_dir() . '/bdus_import_' . $tempId . '.csv',
-            "filename,record_id\npresent.jpg,{$recordId}\nmissing.jpg,{$recordId}\n"
-        );
+        $tempId = $this->plantTempFile((string) file_get_contents($tempZip), '.zip');
+        $this->plantImport("filename,record_id\npresent.jpg,{$recordId}\nmissing.jpg,{$recordId}\n", $tempId, 'csv');
         @unlink($tempZip);
 
         $ctrl = $this->makeController('Bdus\\Controllers\\Import', [], [
@@ -689,5 +684,167 @@ class ImportCtrlTest extends BdusTestCase
         $this->assertSame('not_enough_privilege', $res['code']);
 
         $this->setPrivilege(1);
+    }
+
+    // ── Large files: chunks, streaming, ownership ─────────────────────────────
+
+    /** Sends a file to /api/upload in pieces and returns the upload id. */
+    private function send(string $bytes, int $pieces = 3): string
+    {
+        $id   = '';
+        $path = tempnam(sys_get_temp_dir(), 'bdus_chunk_');
+        foreach (str_split($bytes, max(1, (int) ceil(strlen($bytes) / $pieces))) as $index => $piece) {
+            file_put_contents($path, $piece);
+            $_FILES = ['chunk' => ['tmp_name' => $path, 'error' => UPLOAD_ERR_OK]];
+            $res = $this->callController(
+                $this->makeController('Bdus\\Controllers\\Upload', [], ['index' => $index, 'upload_id' => $id]),
+                'chunk'
+            );
+            $this->assertSame('success', $res['status'], $res['code']);
+            $id = $res['upload_id'];
+        }
+        $_FILES = [];
+        unlink($path);
+
+        return $id;
+    }
+
+    private function preview(string $type, string $bytes): array
+    {
+        return $this->callController($this->makeController('Bdus\\Controllers\\Import', [], [
+            'type' => $type, 'tb' => self::TB, 'upload_id' => $this->send($bytes),
+        ]), 'previewFile');
+    }
+
+    private function importRows(string $type, string $tempId): array
+    {
+        return $this->callController($this->makeController('Bdus\\Controllers\\Import', [], [
+            'temp_id' => $tempId, 'type' => $type, 'tb' => self::TB,
+            'mapping' => ['name' => 'name'], 'key_field' => 'name',
+        ]), 'importData');
+    }
+
+    private function countNamed(string $like): int
+    {
+        return (int) static::$db->query('SELECT COUNT(*) AS n FROM items WHERE name LIKE ?', [$like], 'read')[0]['n'];
+    }
+
+    public function testChunkedUploadIsPreviewedAndImported(): void
+    {
+        $preview = $this->preview('csv', "name\nChunked one\nChunked two\n");
+        $this->assertSame(2, $preview['count']);
+        $this->assertSame(['name'], $preview['columns']);
+
+        $this->assertSame(2, $this->importRows('csv', $preview['temp_id'])['inserted']);
+        $this->assertSame(2, $this->countNamed('Chunked %'));
+    }
+
+    public function testJsonIsStreamedInBothShapes(): void
+    {
+        foreach (['[{"name":"Streamed a"}]', ' {"meta":1,"data":[{"name":"Streamed b"}]}'] as $json) {
+            $preview = $this->preview('json', $json);
+            $this->assertSame(1, $preview['count']);
+            $this->assertSame(1, $this->importRows('json', $preview['temp_id'])['inserted']);
+        }
+        $this->assertSame(0, $this->preview('json', '{"other":[]}')['count']);
+        $this->assertSame('import_error_parse', $this->preview('json', '"a string"')['code']);
+    }
+
+    public function testJsonCutHalfWayImportsNothing(): void
+    {
+        // Preview would refuse it: put it where an import looks, as a damaged file would be.
+        $tempId = $this->plantTempFile('[{"name":"Cut one"},{"name":"Cut two"},{"na');
+        $res = $this->importRows('json', $tempId);
+
+        $this->assertSame('error', $res['status']);
+        $this->assertSame('import_error_parse', $res['code']);
+        $this->assertSame(0, $this->countNamed('Cut %'));
+    }
+
+    public function testGeoJsonPreviewReadsTypesAndProperties(): void
+    {
+        $preview = $this->preview('geojson', '{"features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},'
+            . '"properties":{"code":"a"}},{"type":"Feature","geometry":null,"properties":{"other":1}}],"type":"FeatureCollection"}');
+
+        $this->assertSame(2, $preview['count']);
+        $this->assertSame(['Point'], $preview['geometry_types']);
+        $this->assertSame(['code', 'other'], $preview['geo_props']);
+    }
+
+    public function testJsonMemoryDoesNotGrowWithTheFile(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'bdus_big_');
+        $handle = fopen($path, 'w');
+        fwrite($handle, '[');
+        for ($i = 0; $i < 50000; $i++) {
+            fwrite($handle, ($i ? ',' : '') . '{"name":"Big ' . $i . '","description":"' . str_repeat('x', 200) . '"}');
+        }
+        fwrite($handle, ']');
+        fclose($handle);
+
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $n = 0;
+        foreach (\Upload\JsonStream::rows($path) as $row) {
+            $n++;
+        }
+        $growth = memory_get_peak_usage() - $before;
+        unlink($path);
+
+        $this->assertSame(50000, $n);
+        $this->assertLessThan(4 * 1024 * 1024, $growth, 'a 12 MB file must not be held in memory');
+    }
+
+    public function testNobodyElseCanUseAnUploadOrAnImport(): void
+    {
+        $upload = $this->send("name\nMine\n");
+        $temp   = $this->plantTempFile("name\nMine\n");
+        \Auth\CurrentUser::set(['id' => 99, 'privilege' => 1, 'name' => 'x', 'email' => 'x@example.com', 'app' => 'test']);
+        try {
+            $res = $this->callController($this->makeController('Bdus\\Controllers\\Import', [], [
+                'type' => 'csv', 'tb' => self::TB, 'upload_id' => $upload,
+            ]), 'previewFile');
+            $this->assertSame('upload_not_found', $res['code']);
+            $this->assertSame('import_error_no_file', $this->importRows('csv', $temp)['code']);
+        } finally {
+            $this->setPrivilege(1);
+        }
+    }
+
+    public function testIdsThatAreNotIdsFindNothing(): void
+    {
+        foreach (['../../etc/passwd', str_repeat('a', 31), 'x/../' . str_repeat('a', 32)] as $id) {
+            $this->assertSame('import_error_no_file', $this->importRows('csv', $id)['code'], $id);
+            $this->assertNull(Temp::forCurrentUser()->path($id, 'data'));
+        }
+    }
+
+    public function testChunksMustArriveInOrder(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'bdus_chunk_');
+        file_put_contents($path, 'abc');
+        $temp = Temp::forCurrentUser();
+        $id   = $temp->addChunk(null, 0, $path);
+
+        try {
+            $temp->addChunk($id, 2, $path);
+            $this->fail('accepted');
+        } catch (\Upload\UploadException $e) {
+            $this->assertSame('upload_out_of_order', $e->getMessage());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function testUploadNeedsTheRightToImport(): void
+    {
+        $this->setPrivilege(30);
+        try {
+            $res = $this->callController($this->makeController('Bdus\\Controllers\\Upload', [], ['index' => 0]), 'chunk');
+            $this->assertSame('not_enough_privilege', $res['code']);
+        } finally {
+            $this->setPrivilege(1);
+        }
     }
 }

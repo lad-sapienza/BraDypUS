@@ -335,3 +335,45 @@ HTTP 200
 [Asserts]
 jsonpath "$.status" == "error"
 jsonpath "$.code"   == "parameter_missing"
+
+
+# ── 12s. A file sent in pieces to /api/upload, then previewed ────────
+POST {{base_url}}/{{app_name}}/api/upload
+Authorization: Bearer {{jwt}}
+[MultipartFormData]
+index: 0
+chunk: file,fixtures/import_test.csv; text/csv
+HTTP 200
+[Captures]
+chunk_upload: jsonpath "$.upload_id"
+[Asserts]
+jsonpath "$.status" == "success"
+
+# A piece out of order is refused
+POST {{base_url}}/{{app_name}}/api/upload
+Authorization: Bearer {{jwt}}
+[MultipartFormData]
+index: 5
+upload_id: {{chunk_upload}}
+chunk: file,fixtures/import_test.csv; text/csv
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "upload_out_of_order"
+
+POST {{base_url}}/{{app_name}}/api/import/preview-file
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "type": "csv", "tb": "crud_test", "upload_id": "{{chunk_upload}}" }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.count"  == 2
+
+# An upload is used once
+POST {{base_url}}/{{app_name}}/api/import/preview-file
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "type": "csv", "tb": "crud_test", "upload_id": "{{chunk_upload}}" }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "upload_not_found"

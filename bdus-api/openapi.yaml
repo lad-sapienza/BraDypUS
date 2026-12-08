@@ -5852,40 +5852,74 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
-  /api/import/preview-file:
+  /api/upload:
     post:
-      operationId: postImportPreviewFile
+      operationId: postUpload
       tags: [import]
-      summary: Upload a CSV/XLSX file and return column headers + sample rows
+      summary: Send one piece of a large file
+      description: |
+        For files larger than one request may carry, up to 2 GB. Pieces are sent in order; the first
+        (`index` 0) returns `upload_id`, which the following ones repeat and a preview endpoint
+        then takes. An upload belongs to the user or API key that sent it, is used once, and is
+        removed after a day. Error codes: `upload_not_found`, `upload_out_of_order`,
+        `upload_too_large`, `upload_failed`.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [file]
+              required: [chunk, index]
               properties:
-                file:
-                  type: string
-                  format: binary
+                chunk: { type: string, format: binary }
+                index: { type: integer, minimum: 0 }
+                upload_id: { type: string }
       responses:
         '200':
-          description: File preview
+          description: "`upload_id`, or an error code"
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      columns:
-                        type: array
-                        items:
-                          type: string
-                      preview:
-                        type: array
-                        items:
-                          type: object
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/import/preview-file:
+    post:
+      operationId: postImportPreviewFile
+      tags: [import]
+      summary: Read a CSV, JSON or GeoJSON file before importing it
+      description: |
+        The file is sent either whole (`file`, up to the request size limit of the server) or
+        beforehand with `POST /api/upload` (`upload_id`). Returns `temp_id`, to be passed to the import,
+        with `columns`, `rows` (first ten) and `count`, or for GeoJSON `count`, `geometry_types` and
+        `geo_props`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, file]
+              properties:
+                type: { type: string, enum: [csv, json, geojson] }
+                tb: { type: string }
+                file: { type: string, format: binary }
+          application/json:
+            schema:
+              type: object
+              required: [type, upload_id]
+              properties:
+                type: { type: string, enum: [csv, json, geojson] }
+                tb: { type: string }
+                upload_id: { type: string }
+      responses:
+        '200':
+          description: File preview, or an error code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -5893,21 +5927,33 @@ paths:
     post:
       operationId: postImportPreviewPhotos
       tags: [import]
-      summary: Upload a ZIP of photos and return the file list
+      summary: Read a ZIP of photos and its index before importing them
+      description: |
+        The ZIP and the CSV index (`filename`, `record_id`) are sent either whole (`zip`, `index`) or
+        beforehand with `POST /api/upload` (`zip_upload_id`, `index_upload_id`). Returns `temp_id`,
+        `index_rows` (first ten), `missing_files` and `total`.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [file]
+              required: [zip, index]
               properties:
-                file:
-                  type: string
-                  format: binary
+                zip: { type: string, format: binary }
+                index: { type: string, format: binary }
+                tb: { type: string }
+          application/json:
+            schema:
+              type: object
+              required: [zip_upload_id, index_upload_id]
+              properties:
+                zip_upload_id: { type: string }
+                index_upload_id: { type: string }
+                tb: { type: string }
       responses:
         '200':
-          description: Photo list preview
+          description: Photo preview, or an error code
           content:
             application/json:
               schema:

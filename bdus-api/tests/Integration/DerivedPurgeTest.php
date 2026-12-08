@@ -133,14 +133,16 @@ class DerivedPurgeTest extends BdusTestCase
             "INSERT INTO items (creator, name, description, status) VALUES ('test', 'imp', 'd', 'draft')", [], 'id'
         );
         $id     = $this->nextFileId();
-        $tempId = 'derivedtest' . uniqid();
         $png    = $this->png(sys_get_temp_dir() . '/bdus_imp_' . uniqid() . '.png');
 
         $zip = new \ZipArchive();
-        $zip->open(sys_get_temp_dir() . "/bdus_import_{$tempId}.zip", \ZipArchive::CREATE);
+        $zipPath = sys_get_temp_dir() . '/bdus_imp_' . uniqid() . '.zip';
+        $zip->open($zipPath, \ZipArchive::CREATE);
         $zip->addFile($png, 'pic.png');
         $zip->close();
-        file_put_contents(sys_get_temp_dir() . "/bdus_import_{$tempId}.csv", "filename,record_id\npic.png,{$rec}\n");
+        $tempId = $this->plantImport((string) file_get_contents($zipPath), null, 'zip');
+        $this->plantImport("filename,record_id\npic.png,{$rec}\n", $tempId, 'csv');
+        unlink($zipPath);
 
         $ctrl = $this->makeController('Bdus\\Controllers\\Import', [], ['temp_id' => $tempId, 'tb' => 'items']);
         $res  = $this->callController($ctrl, 'importPhotos');
@@ -153,7 +155,5 @@ class DerivedPurgeTest extends BdusTestCase
         $this->assertFileDoesNotExist(PROJ_DIR . "files/{$id}.png");
         @unlink(PROJ_DIR . "files/{$uuid}.png");
         @unlink($png);
-        @unlink(sys_get_temp_dir() . "/bdus_import_{$tempId}.zip");
-        @unlink(sys_get_temp_dir() . "/bdus_import_{$tempId}.csv");
     }
 }

@@ -81,6 +81,15 @@ post_max_size = 300M
 memory_limit = 512M
 ```
 
+**Large imports** <Badge type="tip" text="v5.34.1" /> (CSV, JSON, GeoJSON, photos) are sent in pieces
+of 8 MB, so these limits do not cap them. Two other things matter: the temporary folder of PHP needs
+room for the file (up to 2 GB), and every proxy in front must wait for the answer of a long import.
+The BraDypUS images allow 15 minutes; with nginx:
+
+```nginx
+proxy_read_timeout 900s;
+```
+
 ## Shared hosting (PHP-only)
 
 For hosts that support PHP but not Docker, follow the

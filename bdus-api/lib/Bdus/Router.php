@@ -137,6 +137,7 @@ class Router
         'Bdus\\Controllers\\Geoface::updateGeometry'               => 'edit',
         'Bdus\\Controllers\\Geoface::saveColorField'               => 'edit',
         'Bdus\\Controllers\\Geoface::eraseGeometry'                => 'edit',
+        'Bdus\\Controllers\\Upload::chunk'                         => 'edit',
         'Bdus\\Controllers\\Import::getTableFields'                => 'edit',
         'Bdus\\Controllers\\Import::previewFile'                   => 'edit',
         'Bdus\\Controllers\\Import::previewPhotos'                 => 'edit',
@@ -767,6 +768,7 @@ class Router
             $r->addRoute('POST', '/api/free-sql/run',    ['Bdus\\Controllers\\FreeSql', 'runSql']);
 
             // ── Data import ───────────────────────────────────────────────────
+            $r->addRoute('POST', '/api/upload',              ['Bdus\\Controllers\\Upload', 'chunk']);
             $r->addRoute('GET',  '/api/import/{tb}/fields',  ['Bdus\\Controllers\\Import', 'getTableFields']);
             $r->addRoute('POST', '/api/import/preview-file', ['Bdus\\Controllers\\Import', 'previewFile']);
             $r->addRoute('POST', '/api/import/preview-photos', ['Bdus\\Controllers\\Import', 'previewPhotos']);

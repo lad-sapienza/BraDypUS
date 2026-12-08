@@ -95,6 +95,7 @@
           </div>
         </template>
 
+        <AProgress v-if="previewing && progress !== null" :percent="progress" />
         <AAlert v-if="setupError" type="error" :message="setupError" show-icon />
 
         <div class="step-actions">
@@ -286,7 +287,7 @@ import AppLayout     from '@/components/AppLayout.vue'
 import { api }       from '@/api'
 import { useI18n }   from '@/i18n'
 import { useTables } from '@/composables/useTables'
-import { Table as ATable, Button as AButton, Select as ASelect, Segmented as ASegmented, Alert as AAlert, Tag as ATag } from 'ant-design-vue'
+import { Table as ATable, Button as AButton, Select as ASelect, Segmented as ASegmented, Alert as AAlert, Progress as AProgress, Tag as ATag } from 'ant-design-vue'
 
 function filterOption(input, option) {
   return String(option?.label ?? '').toLowerCase().includes(String(input).toLowerCase())
@@ -311,6 +312,7 @@ const selectedIndex = ref(null)
 
 // Preview
 const previewing   = ref(false)
+const progress      = ref(null)
 const previewData  = ref({})
 const setupError   = ref(null)
 
@@ -456,21 +458,30 @@ function onIndexChange(e) { selectedIndex.value = e.target.files[0] ?? null }
 async function doPreview() {
   setupError.value = null
   previewing.value = true
+  progress.value = 0
   try {
-    let res
-    if (importType.value === 'photos') {
-      res = await api.uploadMulti(
-        '/api/import/preview-photos',
-        { zip: selectedZip.value, index: selectedIndex.value },
-        { tb: selectedTable.value }
-      )
-    } else {
-      res = await api.uploadMulti(
-        '/api/import/preview-file',
-        { file: selectedFile.value },
-        { type: importType.value, tb: selectedTable.value }
-      )
+    const photos = importType.value === 'photos'
+    const files  = photos ? [selectedZip.value, selectedIndex.value] : [selectedFile.value]
+    const total  = files.reduce((sum, f) => sum + f.size, 0) || 1
+
+    // The files first, in pieces; then the preview, which refers to them.
+    const ids = []
+    let sent = 0
+    for (const file of files) {
+      const up = await api.uploadChunked(file, done => {
+        progress.value = Math.round(((sent + done) / total) * 100)
+      })
+      if (up.status !== 'success') {
+        setupError.value = t(up.code ?? 'generic_error')
+        return
+      }
+      ids.push(up.upload_id)
+      sent += file.size
     }
+
+    const res = photos
+      ? await api.post('/api/import/preview-photos', { zip_upload_id: ids[0], index_upload_id: ids[1], tb: selectedTable.value })
+      : await api.post('/api/import/preview-file', { upload_id: ids[0], type: importType.value, tb: selectedTable.value })
 
     if (res.status !== 'success') {
       setupError.value = t(res.code ?? 'generic_error')

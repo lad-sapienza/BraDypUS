@@ -3,6 +3,9 @@
 namespace Bdus\Controllers;
 
 use Geo\WktGeoJson;
+use Upload\JsonStream;
+use Upload\Temp;
+use Upload\UploadException;
 
 /**
  * @copyright 2007-2025 Julian Bogdani
@@ -14,6 +17,7 @@ use Geo\WktGeoJson;
  *   Step 1 — previewFile() / previewPhotos()
  *             Uploads file(s) to a server-side temp location, returns
  *             a temp_id plus preview data (columns, rows, geo props, …).
+ *             A large file is first sent in pieces to POST /api/upload.
  *   Step 2 — importData() / importGeoJson() / importPhotos()
  *             Receives temp_id, runs the atomic import and cleans up.
  *
@@ -79,19 +83,22 @@ class Import extends \Bdus\Controller
             return;
         }
 
-        $type = $this->post['type'] ?? null;
-        $tb   = $this->post['tb']   ?? null;
+        $type     = $this->post['type']      ?? null;
+        $uploadId = $this->post['upload_id'] ?? null;
+        $file     = $_FILES['file']          ?? null;
 
-        if (!$type || !isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+        if (!$type || (!$uploadId && (!$file || $file['error'] !== UPLOAD_ERR_OK))) {
             $this->returnJson(['status' => 'error', 'code' => 'import_error_no_file']);
             return;
         }
 
-        $tempId   = bin2hex(random_bytes(8));
-        $tempPath = sys_get_temp_dir() . '/bdus_import_' . $tempId;
-
-        if (!move_uploaded_file($_FILES['file']['tmp_name'], $tempPath)) {
-            $this->returnJson(['status' => 'error', 'code' => 'import_error_file']);
+        set_time_limit(0);
+        $temp   = Temp::forCurrentUser();
+        $tempId = Temp::newId();
+        try {
+            $tempPath = $uploadId ? $temp->claim($uploadId, $tempId, 'data') : $temp->adopt($file, $tempId, 'data');
+        } catch (UploadException $e) {
+            $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
             return;
         }
 
@@ -144,6 +151,7 @@ class Import extends \Bdus\Controller
 
     /**
      * POST multipart: zip, index (CSV with filename,record_id columns), tb
+     * or JSON: { zip_upload_id, index_upload_id, tb } — files sent to POST /api/upload
      *
      * Response:
      *   { status, temp_id, index_rows: [{filename,record_id}…],
@@ -156,25 +164,31 @@ class Import extends \Bdus\Controller
             return;
         }
 
-        if (
-            !isset($_FILES['zip'])   || $_FILES['zip']['error']   !== UPLOAD_ERR_OK ||
-            !isset($_FILES['index']) || $_FILES['index']['error']  !== UPLOAD_ERR_OK
-        ) {
-            $this->returnJson(['status' => 'error', 'code' => 'import_error_no_file']);
-            return;
+        $given = [];
+        foreach (['zip', 'index'] as $name) {
+            $uploadId = $this->post[$name . '_upload_id'] ?? null;
+            $file     = $_FILES[$name] ?? null;
+            if (!$uploadId && (!$file || $file['error'] !== UPLOAD_ERR_OK)) {
+                $this->returnJson(['status' => 'error', 'code' => 'import_error_no_file']);
+                return;
+            }
+            $given[$name] = [$uploadId, $file];
         }
 
-        $tempId  = bin2hex(random_bytes(8));
-        $zipPath = sys_get_temp_dir() . '/bdus_import_' . $tempId . '.zip';
-        $idxPath = sys_get_temp_dir() . '/bdus_import_' . $tempId . '.csv';
-
-        if (
-            !move_uploaded_file($_FILES['zip']['tmp_name'],   $zipPath) ||
-            !move_uploaded_file($_FILES['index']['tmp_name'], $idxPath)
-        ) {
-            $this->returnJson(['status' => 'error', 'code' => 'import_error_file']);
+        set_time_limit(0);
+        $temp   = Temp::forCurrentUser();
+        $tempId = Temp::newId();
+        try {
+            $paths = [];
+            foreach (['zip' => 'zip', 'index' => 'csv'] as $name => $kind) {
+                [$uploadId, $file] = $given[$name];
+                $paths[$kind] = $uploadId ? $temp->claim($uploadId, $tempId, $kind) : $temp->adopt($file, $tempId, $kind);
+            }
+        } catch (UploadException $e) {
+            $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
             return;
         }
+        ['zip' => $zipPath, 'csv' => $idxPath] = $paths;
 
         try {
             $index = $this->parseCsvIndex($idxPath);
@@ -186,13 +200,13 @@ class Import extends \Bdus\Controller
             }
             $zipFiles = [];
             for ($i = 0; $i < $zip->numFiles; $i++) {
-                $zipFiles[] = basename($zip->getNameIndex($i));
+                $zipFiles[basename($zip->getNameIndex($i))] = true;
             }
             $zip->close();
 
             $missing = [];
             foreach ($index as $row) {
-                if ($row['filename'] && !in_array($row['filename'], $zipFiles, true)) {
+                if ($row['filename'] && !isset($zipFiles[$row['filename']])) {
                     $missing[] = $row['filename'];
                 }
             }
@@ -245,8 +259,9 @@ class Import extends \Bdus\Controller
             return;
         }
 
-        $tempPath = sys_get_temp_dir() . '/bdus_import_' . $tempId;
-        if (!file_exists($tempPath)) {
+        set_time_limit(0);
+        $tempPath = Temp::forCurrentUser()->path($tempId, 'data');
+        if ($tempPath === null) {
             $this->returnJson(['status' => 'error', 'code' => 'import_error_no_file']);
             return;
         }
@@ -412,7 +427,8 @@ class Import extends \Bdus\Controller
         } catch (\Throwable $e) {
             $this->db->rollBack();
             @unlink($tempPath);
-            if ($e instanceof \DomainException) {
+            // A refusal, or a file found to be malformed half way: nothing was written.
+            if ($e instanceof \DomainException || $e instanceof UploadException) {
                 $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
                 return;
             }
@@ -458,26 +474,28 @@ class Import extends \Bdus\Controller
             return;
         }
 
-        $tempPath = sys_get_temp_dir() . '/bdus_import_' . $tempId;
-        if (!file_exists($tempPath)) {
+        set_time_limit(0);
+        $tempPath = Temp::forCurrentUser()->path($tempId, 'data');
+        if ($tempPath === null) {
             $this->returnJson(['status' => 'error', 'code' => 'import_error_no_file']);
             return;
         }
 
-        $geojson = json_decode(file_get_contents($tempPath), true);
-        if (!$geojson || ($geojson['type'] ?? '') !== 'FeatureCollection') {
+        if (JsonStream::type($tempPath) !== 'FeatureCollection') {
             @unlink($tempPath);
             $this->returnJson(['status' => 'error', 'code' => 'import_error_parse']);
             return;
         }
 
+        $total    = 0;
         $updated  = 0;
         $notFound = 0;
 
         try {
             $this->db->beginTransaction();
 
-            foreach ($geojson['features'] as $feature) {
+            foreach (JsonStream::features($tempPath) as $feature) {
+                $total++;
                 $keyValue = $feature['properties'][$geoProp] ?? null;
                 if ($keyValue === null) { $notFound++; continue; }
 
@@ -528,13 +546,14 @@ class Import extends \Bdus\Controller
                 'code'      => 'ok_import_geojson',
                 'updated'   => $updated,
                 'not_found' => $notFound,
-                'total'     => count($geojson['features']),
+                'total'     => $total,
             ]);
 
         } catch (\Throwable $e) {
             $this->db->rollBack();
             @unlink($tempPath);
-            if ($e instanceof \DomainException) {
+            // A refusal, or a file found to be malformed half way: nothing was written.
+            if ($e instanceof \DomainException || $e instanceof UploadException) {
                 $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
                 return;
             }
@@ -578,10 +597,12 @@ class Import extends \Bdus\Controller
             return;
         }
 
-        $zipPath = sys_get_temp_dir() . '/bdus_import_' . $tempId . '.zip';
-        $idxPath = sys_get_temp_dir() . '/bdus_import_' . $tempId . '.csv';
+        set_time_limit(0);
+        $temp    = Temp::forCurrentUser();
+        $zipPath = $temp->path($tempId, 'zip');
+        $idxPath = $temp->path($tempId, 'csv');
 
-        if (!file_exists($zipPath) || !file_exists($idxPath)) {
+        if ($zipPath === null || $idxPath === null) {
             $this->returnJson(['status' => 'error', 'code' => 'import_error_no_file']);
             return;
         }
@@ -612,6 +633,12 @@ class Import extends \Bdus\Controller
         $linked   = 0;
         $notFound = 0;
 
+        // Where each file name is in the archive, read once: thousands of photos are looked up.
+        $byName = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $byName[basename($zip->getNameIndex($i))] ??= $i;
+        }
+
         try {
             $this->db->beginTransaction();
 
@@ -624,12 +651,7 @@ class Import extends \Bdus\Controller
                 // Locate file in ZIP (exact path first, then basename)
                 $zipIdx = $zip->locateName($filename);
                 if ($zipIdx === false) {
-                    for ($i = 0; $i < $zip->numFiles; $i++) {
-                        if (basename($zip->getNameIndex($i)) === $filename) {
-                            $zipIdx = $i;
-                            break;
-                        }
-                    }
+                    $zipIdx = $byName[$filename] ?? false;
                 }
                 if ($zipIdx === false) { $notFound++; continue; }
 
@@ -657,7 +679,11 @@ class Import extends \Bdus\Controller
                 if (!$fileId) { $notFound++; continue; }
 
                 $destPath = \File\Store::path(PROJ_DIR, $uuid, $ext);
-                file_put_contents($destPath, $zip->getFromIndex($zipIdx));
+                $in = $zip->getStreamIndex($zipIdx);
+                if ($in === false || file_put_contents($destPath, $in) === false) {
+                    throw new \RuntimeException('Cannot extract ' . $filename);
+                }
+                fclose($in);
 
                 // Resize / convert format if configured — same as a normal
                 // upload (Record::uploadFile()) — bulk-imported images were
@@ -713,34 +739,42 @@ class Import extends \Bdus\Controller
     /** Returns [columns, preview_rows, total_count] for a CSV file. */
     private function previewCsvFile(string $path): array
     {
-        $rows    = $this->readCsvRows($path);
-        $columns = $rows ? array_keys($rows[0]) : [];
-        return [$columns, array_map('array_values', array_slice($rows, 0, 10)), count($rows)];
+        return $this->previewRows($this->iterateCsvRows($path));
     }
 
     /** Returns [columns, preview_rows, total_count] for a JSON file. */
     private function previewJsonFile(string $path): array
     {
-        $rows    = $this->readJsonRows($path);
-        $columns = $rows ? array_keys($rows[0]) : [];
-        return [$columns, array_map('array_values', array_slice($rows, 0, 10)), count($rows)];
+        return $this->previewRows(JsonStream::rows($path));
+    }
+
+    /** The first ten rows and the count, without keeping the others in memory. */
+    private function previewRows(iterable $rows): array
+    {
+        $first = [];
+        $count = 0;
+        foreach ($rows as $row) {
+            if ($count++ < 10) {
+                $first[] = $row;
+            }
+        }
+        return [$first ? array_keys($first[0]) : [], array_map('array_values', $first), $count];
     }
 
     /** Returns [feature_count, geometry_types[], property_names[]] for GeoJSON. */
     private function previewGeoJsonFile(string $path): array
     {
-        $geojson = json_decode(file_get_contents($path), true);
-        if (!$geojson) throw new \RuntimeException('import_error_parse');
-
-        $features  = $geojson['features'] ?? [];
-        $geoTypes  = array_values(array_unique(
-            array_column(array_filter(array_column($features, 'geometry')), 'type')
-        ));
-        $geoProps  = [];
-        foreach ($features as $f) {
-            $geoProps = array_unique(array_merge($geoProps, array_keys($f['properties'] ?? [])));
+        $count    = 0;
+        $geoTypes = [];
+        $geoProps = [];
+        foreach (JsonStream::features($path) as $feature) {
+            $count++;
+            if (isset($feature['geometry']['type'])) {
+                $geoTypes[$feature['geometry']['type']] = true;
+            }
+            $geoProps += array_fill_keys(array_keys($feature['properties'] ?? []), true);
         }
-        return [count($features), $geoTypes, array_values($geoProps)];
+        return [$count, array_keys($geoTypes), array_map('strval', array_keys($geoProps))];
     }
 
     /**
@@ -781,25 +815,13 @@ class Import extends \Bdus\Controller
     }
 
     /**
-     * The rows of an import file as an iterator: a CSV is streamed; a JSON file has to be
-     * decoded as a whole (its rows are then walked one by one).
+     * The rows of an import file as an iterator: both formats are read as they go.
      *
      * @return iterable<int, array>
      */
     private function iterateImportRows(string $path, string $type): iterable
     {
-        return $type === 'json' ? $this->readJsonRows($path) : $this->iterateCsvRows($path);
-    }
-
-    /**
-     * Reads a JSON file into an array of associative rows.
-     * Supports: top-level array, or {"data": [...]} envelope.
-     */
-    private function readJsonRows(string $path): array
-    {
-        $data = json_decode(file_get_contents($path), true);
-        if (!is_array($data)) throw new \RuntimeException('import_error_parse');
-        return isset($data[0]) ? $data : ($data['data'] ?? []);
+        return $type === 'json' ? JsonStream::rows($path) : $this->iterateCsvRows($path);
     }
 
     /**

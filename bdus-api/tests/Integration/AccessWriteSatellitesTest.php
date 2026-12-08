@@ -75,9 +75,7 @@ class AccessWriteSatellitesTest extends BdusTestCase
 
     private function plant(string $content, string $suffix = ''): string
     {
-        $id = bin2hex(random_bytes(8));
-        file_put_contents(sys_get_temp_dir() . '/bdus_import_' . $id . $suffix, $content);
-        return $id;
+        return $this->plantImport($content, null, ltrim($suffix, '.') ?: 'data');
     }
 
     // ── GeoFace ───────────────────────────────────────────────────────────────
@@ -242,14 +240,16 @@ class AccessWriteSatellitesTest extends BdusTestCase
         if (!class_exists(\ZipArchive::class)) {
             $this->markTestSkipped('ext-zip not available');
         }
-        $zipId   = bin2hex(random_bytes(8));
-        $zipPath = sys_get_temp_dir() . '/bdus_import_' . $zipId . '.zip';
+        $zipPath = (string) tempnam(sys_get_temp_dir(), 'bdus_zip_');
+        unlink($zipPath);
         $zip     = new \ZipArchive();
         $zip->open($zipPath, \ZipArchive::CREATE);
         $zip->addFromString('a.jpg', 'x');
         $zip->addFromString('b.jpg', 'x');
         $zip->close();
-        file_put_contents(sys_get_temp_dir() . '/bdus_import_' . $zipId . '.csv', "filename,record_id\na.jpg,3\nb.jpg,2\n");
+        $zipId = $this->plantImport((string) file_get_contents($zipPath), null, 'zip');
+        $this->plantImport("filename,record_id\na.jpg,3\nb.jpg,2\n", $zipId, 'csv');
+        unlink($zipPath);
 
         $before = $this->scalar('SELECT COUNT(*) AS n FROM bdus_files');
         $this->denied($this->call('Import', 'importPhotos', [], ['temp_id' => $zipId, 'tb' => 'items']));

@@ -167,6 +167,9 @@ POST {base}/{app}/api/import/data
    → {"inserted": n, "updated": n, "total": n}
 ```
 
+- A file larger than the server's request limit (64 MB in the images) is first sent in pieces, in
+  order, to `POST /api/upload` (multipart `chunk`, `index`, then `upload_id`; BraDypUS ≥ 5.34.1, up to
+  2 GB); then call `preview-file` with `{"type", "tb", "upload_id"}`.
 - `key_field` is the field used to match existing rows: a match is **updated**, a new
   value is **inserted**. Re-running an import is therefore safe and idempotent.
 - The import is **one transaction**: any bad row rolls everything back and writes

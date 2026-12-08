@@ -121,7 +121,8 @@ Typical order, from cheapest to most expensive step:
    ([DBML import](/guide/setup/dbml)). This is the step an assistant does well.
 2. **Import the rows** from CSV or JSON, with a mapping from columns to fields and a key
    field for update-or-insert; the whole import is one transaction, so it either
-   succeeds or changes nothing ([import](/guide/usage/import)).
+   succeeds or changes nothing; files up to 2 GB are accepted, and a very large one takes
+   minutes ([import](/guide/usage/import)).
 3. **Check the result** with the schema validator and a few records opened by hand
    ([validation](/guide/setup/finalizing-setup)).
 4. Users, groups and print templates, which depend on how you work, not on the data.

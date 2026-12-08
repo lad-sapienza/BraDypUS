@@ -46,16 +46,19 @@ error, **all changes are rolled back** and no data is written. Fix the file and
 try again.
 :::
 
-### Large files <Badge type="tip" text="v5.26.0" />
+### Large files <Badge type="tip" text="v5.34.1" />
 
-A CSV file is read **one row at a time**, so its size no longer limits the import: memory
-use stays flat whether the file has a hundred rows or a million. (A JSON file still has to be
-decoded as a whole, so very large files are better supplied as CSV.) The import is still a
-single transaction, which means that an interrupted or refused import leaves **nothing**
-behind. Since matching is by the key field, running the same file again is always safe:
-existing records are updated, not duplicated. The time a very large import takes is
-bounded by the server's request time limit (`max_execution_time` and the web server /
-proxy timeouts); split the file if it is hit.
+Every import format accepts files up to **2 GB**: the interface sends them in pieces, so the request
+size limit of the server does not apply. CSV, JSON and GeoJSON files are read one row at a time, and
+photos are copied one at a time, so memory use does not grow with the file.
+
+The import is still a single transaction: an interrupted or refused import leaves **nothing** behind.
+Since matching is by the key field, running the same data file again is always safe.
+
+A very large import takes minutes and answers only at the end. The images of BraDypUS wait up to 15
+minutes; [a proxy of your own](/guide/deploy/#file-uploads) must wait as long. If a proxy gives up
+first, the page shows an error while the server may still finish the import: check the data before
+running it again.
 
 ## Importing GeoJSON
 

@@ -310,6 +310,32 @@ async function uploadMulti(path, files = {}, data = {}) {
   return res.json()
 }
 
+// ── Chunked upload ───────────────────────────────────────────────────────────
+// The server limits the size of one request, not of a file: large ones go in pieces.
+const CHUNK_SIZE = 8 * 1024 * 1024
+
+/**
+ * Send a file to /api/upload, to be used by the `upload_id` it returns.
+ *
+ * @param {File}     file
+ * @param {Function} [onProgress] called with the bytes sent so far
+ * @returns {Promise<object>} the last response: { status, code, upload_id }
+ */
+async function uploadChunked(file, onProgress) {
+  let res
+  let id = ''
+  let index = 0
+  do {
+    const from = index * CHUNK_SIZE
+    res = await uploadMulti('/api/upload', { chunk: file.slice(from, from + CHUNK_SIZE) }, { index, upload_id: id })
+    if (res.status !== 'success') return res
+    id = res.upload_id
+    index++
+    onProgress?.(Math.min(index * CHUNK_SIZE, file.size))
+  } while (index * CHUNK_SIZE < file.size)
+  return res
+}
+
 // ── Authenticated file download ──────────────────────────────────────────────
 /**
  * Download a file from an endpoint that answers with Content-Disposition.
@@ -376,4 +402,4 @@ export function filterToSearchParams(filter, extraParams = {}) {
   return url.searchParams
 }
 
-export const api = { get, post, put, delete: _delete, patch, upload, uploadMulti, download, responseMessage }
+export const api = { get, post, put, delete: _delete, patch, upload, uploadMulti, uploadChunked, download, responseMessage }

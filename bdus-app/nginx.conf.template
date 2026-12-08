@@ -27,6 +27,9 @@ server {
     # file uploads are rejected here with 413 before reaching PHP.
     client_max_body_size 100m;
 
+    # A large import answers only when it is done.
+    proxy_read_timeout 900s;
+
     # Baseline security headers, for the pages served here and for what is proxied.
     # The API sends the same three by itself: its copies are hidden so that each
     # reaches the browser once. Inherited by the locations below — none set their

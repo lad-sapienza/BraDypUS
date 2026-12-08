@@ -110,15 +110,31 @@ final class Drawing
                 $have[] = $child['key'];
             }
         }
-        // Files already stored win over incoming copies of the same resource.
+        // Files already stored win over incoming copies, except the sample's own resources (the
+        // reconstruction): a later version of the drawing brings its own, which replaces the old one.
         $files = $stored['files'] + $incoming['files'];
+        if (self::isLater($incoming, $stored)) {
+            $files = array_filter($incoming['files'], self::ofSample(...), ARRAY_FILTER_USE_KEY) + $files;
+        }
         $base['files'] = array_filter(
             $files,
-            static fn(string $key): bool => str_starts_with($key, 'S|') || in_array(strstr($key, '|', true), $have, true),
+            static fn(string $key): bool => self::ofSample($key) || in_array(strstr($key, '|', true), $have, true),
             ARRAY_FILTER_USE_KEY
         );
 
         return $base;
+    }
+
+    /** True when `$a` was modified after `$b`. */
+    public static function isLater(array $a, array $b): bool
+    {
+        return self::modified($a) > self::modified($b);
+    }
+
+    /** True for the key of a resource of the sample itself, not of one of its children. */
+    public static function ofSample(string $key): bool
+    {
+        return str_starts_with($key, 'S|');
     }
 
     private static function hasFile(array $drawing, string $childKey): bool
@@ -203,7 +219,7 @@ final class Drawing
 
     public static function pack(array $drawing): string
     {
-        return base64_encode(gzencode(json_encode($drawing, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 6));
+        return base64_encode(gzencode(json_encode($drawing, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR), 6));
     }
 
     public static function unpack(string $data): array

@@ -148,10 +148,10 @@ final class Importer
             $old['files'] = array_filter($old['files'], fn(array $f): bool => $this->fileExists($f));
         }
 
-        // What the archive can add: referenced resources not stored yet.
-        $refs = Drawing::references($incoming);
-        foreach ($refs as $key => $ref) {
-            if (isset($old['files'][$key])) {
+        // What the archive can add: resources not stored yet, and those a later version replaces.
+        $later = $old && Drawing::isLater($incoming, $old);
+        foreach (Drawing::references($incoming) as $key => $ref) {
+            if (isset($old['files'][$key]) && !($later && Drawing::ofSample($key))) {
                 continue;
             }
             $ext = strtolower(pathinfo($ref['name'], PATHINFO_EXTENSION));

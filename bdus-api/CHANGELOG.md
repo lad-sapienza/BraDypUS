@@ -5,6 +5,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.34.1] - 2026-12-08
+
+### Fixed
+
+- **GeoJSON import works again in the interface**: it stopped at "This table has no geodata field
+  configured" for every table, because the preview did not say whether the table has geodata.
+- **Imports work with large files.** CSV, JSON, GeoJSON and photo archives were limited to one request
+  (64 MB). The interface now sends them in pieces (new `POST /api/upload`, up to 2 GB); the preview
+  endpoints take the resulting `upload_id`, and still accept the file itself.
+- JSON and GeoJSON imports and the CSV preview no longer load the whole file in memory (new dependency
+  `halaxa/json-machine`). A JSON file found to be damaged half way imports nothing.
+- Imports have no PHP time limit, and the web servers of the images wait up to 15 minutes. **A proxy of
+  your own needs the same** (nginx: `proxy_read_timeout 900s`).
+- Photo import reads the archive index once and no longer holds each photo in memory.
+- Temporary import files belong to the user or API key that sent them and are removed after a day.
+
 ## [5.34.0] - 2026-12-07
 
 ### Added

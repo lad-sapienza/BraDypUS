@@ -13,6 +13,7 @@ use Lap\Importer;
 use Lap\LapException;
 use Lap\Plugin;
 use Lap\RecordDrawings;
+use Lap\Sheets;
 use Lap\Style;
 use SQL\ExportSearch;
 use SQL\QueryFromRequest;
@@ -183,6 +184,78 @@ class Lap extends \Bdus\Controller
      * drawing of the table is exported, the waiting ones too.
      * Response: application/zip; errors are the usual JSON.
      */
+    public function sheets(): void
+    {
+        $zip = null;
+        try {
+            $tb = $this->table();
+            if (!\Auth\Authorization::can('read', table: $tb)) {
+                throw new LapException('not_enough_privilege');
+            }
+            set_time_limit(0);
+            $drawings = new RecordDrawings($this->db, $this->cfg, rtrim(PROJ_DIR, '/'), $tb);
+            $labels = [];
+            foreach ($this->cfg->get("tables.{$tb}.fields") ?: [] as $field) {
+                if (empty($field['hide'])) {
+                    $labels[$field['name']] = $field['label'] ?? $field['name'];
+                }
+            }
+
+            $zip = (string) tempnam(sys_get_temp_dir(), 'lapzip');
+            $scale = max(1, min(100, (int) ($this->get['scale'] ?? 1)));
+            (new Sheets($drawings))->write($zip, $this->listed($tb), [
+                'app'   => defined('APP') ? APP : '',
+                'scale' => $scale,
+                'photo' => filter_var($this->get['photo'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ], $labels);
+
+            header('Content-Type: application/zip');
+            header(sprintf('Content-Disposition: attachment; filename="drawings_%s_1-%d_%s.zip"', $tb, $scale, date('Ymd_His')));
+            header('Content-Length: ' . filesize($zip));
+            header('Cache-Control: private, no-store');
+            \File\Send::file($zip);
+        } catch (LapException $e) {
+            $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
+        } catch (\InvalidArgumentException $e) {
+            $this->returnJson(['status' => 'error', 'code' => 'invalid_parameters', 'detail' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            $this->log->error($e);
+            $this->returnJson(['status' => 'error', 'code' => 'db_error']);
+        } finally {
+            $zip && is_file($zip) && unlink($zip);
+        }
+    }
+
+    /**
+     * The records of the list on screen, with drawings, in its order: what the user may read only,
+     * as in any search.
+     *
+     * @return list<int>
+     */
+    private function listed(string $tb): array
+    {
+        $search = ExportSearch::fromParams($this->get['filter'] ?? null, $this->get['qt'] ?? null, $this->get['q'] ?? null);
+        $fields = ['id' => 'id'];
+        foreach ($this->cfg->get("tables.{$tb}.fields") ?: [] as $field) {
+            $fields[$field['name']] = $field['label'] ?? $field['name'];
+        }
+        $query = new QueryFromRequest($this->db, $this->cfg, ['tb' => $tb, 'fields' => $fields] + $search, false);
+        $sort = $this->get['sort_field'] ?? '';
+        is_string($sort) && $sort !== '' && $query->setOrder($sort, $this->get['sort_dir'] ?? 'asc');
+
+        $with = array_flip(array_column($this->db->query(
+            'SELECT DISTINCT record_id FROM bdus_lap_drawings WHERE table_name = ? AND record_id IS NOT NULL',
+            [$tb],
+            'read'
+        ) ?: [], 'record_id'));
+
+        $ids = [];
+        foreach ($query->iterateResults() as $row) {
+            isset($with[(int) $row['id']]) && $ids[(int) $row['id']] = (int) $row['id'];
+        }
+        return array_values($ids);
+    }
+
     public function export(): void
     {
         if (!\Auth\Authorization::can('admin')) {

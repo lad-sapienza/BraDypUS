@@ -3,7 +3,7 @@
 Import of [Laser Aided Profiler](https://www.laseraidedprofiler.com) (LAP) pottery drawings, stored by
 the LAP in [Deposit](https://github.com/demjanp/deposit) databases. **Phase 1 (import and merge) is
 implemented** ([user guide](/guide/system-plugins/lap)), as are the SVG drawing (phase 2) and the
-export back to the LAP (phase 3); plates are a later phase.
+export back to the LAP (phase 3); sheets of drawings to compose plates with are exported, but BraDypUS does not lay out plates.
 
 ## Principles
 
@@ -110,6 +110,12 @@ the `<metadata>` of the SVG (Dublin Core in RDF, and names of our own). Endpoint
 Later: measures derived from the profile (preserved height, maximum and base diameter, wall
 thickness; capacity only for complete profiles).
 
+## Sheets
+
+`GET /api/lap/{tb}/sheets` (`Lap\Sheets`, read access) writes a zip of SVG for composing plates: large
+sheets with one group per drawing, one file per drawing, a CSV index. Records come from the same query
+as the list, so row restrictions apply. Plate layout (packing, pagination) is left to other programs.
+
 ## Export
 
 `GET /api/lap/{tb}/export` (`Lap\Exporter`, administrators) writes a zip with `lap_data.json` and the
@@ -131,7 +137,7 @@ export imports again with every drawing identical. **Not yet verified: opening i
 
 `lib/Lap/`: `Archive` (safe reading), `Deposit` (reads the graph), `Drawing` (identity,
 comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings), `Geometry` (WKT),
-`Renderer` (SVG; no I/O), `Cutout` (photo), `RecordDrawings`, `Exporter`. Controller `Lap`.
+`Renderer` (SVG; no I/O), `Cutout` (photo), `RecordDrawings`, `Sheets`, `Exporter`. Controller `Lap`.
 The settings are the `lap` attribute of the parent table and include the name of the plugin table, which
 does not change when the parent is renamed; `bdus_lap_drawings.table_name` follows the rename and is
 cleared when the table is dropped.

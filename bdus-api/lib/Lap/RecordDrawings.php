@@ -81,23 +81,71 @@ final class RecordDrawings
             if ($row['id'] !== $drawingId) {
                 continue;
             }
-            $custom = (array) ($options['style'] ?? $this->settings['style'] ?? []);
-            $style  = Style::resolve($custom);
-            $record = (new Read($recordId, null, $this->tb, $this->db, $this->cfg))->getCore();
-            $scale  = (int) ($options['scale'] ?? 1);
-            $values = $this->values($row, $record, $style, $scale);
-            $value  = static fn(string $name): string => $values($name);
-
-            $template = $style['caption']['template'];
-            $svg = Renderer::svg($row['drawing'], [
-                'style'    => $custom,
-                'caption'  => $template === '' ? $row['caption'] : Caption::fill($template, $value),
-                'metadata' => $this->metadata($row, $recordId, $record, $style, $value, (string) ($options['app'] ?? ''), $scale),
-            ] + $options, $this->image(...));
+            $record = $this->record($recordId);
+            $svg = Renderer::svg($row['drawing'], $this->options($row, $recordId, $record, $options), $this->image(...));
 
             return ['svg' => $svg, 'caption' => $row['caption']];
         }
         throw new LapException('lap_drawing_not_found');
+    }
+
+    /**
+     * Every drawing of a record, drawn for an export: as a file and as a piece of a sheet, with what
+     * describes it. A drawing that cannot be drawn (no profile) has `svg` and `piece` null.
+     *
+     * @return iterable<array{caption: string, svg: ?string, piece: ?array, facts: array, record: array}>
+     */
+    public function forExport(int $recordId, array $options): iterable
+    {
+        $rows = $this->load($recordId);
+        if (!$rows) {
+            return;
+        }
+        $record = $this->record($recordId);
+        $values = [];
+        foreach ($record as $name => $field) {
+            $values[$name] = trim((string) ($field['val_label'] ?? $field['val'] ?? ''));
+        }
+        foreach ($rows as $row) {
+            try {
+                $drawn = Renderer::withPiece($row['drawing'], $this->options($row, $recordId, $record, $options), $this->image(...));
+            } catch (LapException $e) {
+                $drawn = ['svg' => null, 'piece' => null];
+            }
+            yield $drawn + [
+                'caption' => $row['caption'],
+                'facts'   => ['lap_id' => $row['lap_id'], 'source' => $row['source']] + Drawing::summary($row['drawing']),
+                'record'  => $values,
+            ];
+        }
+    }
+
+    /** The style stored for the table, which a request may replace. */
+    public function style(): array
+    {
+        return (array) ($this->settings['style'] ?? []);
+    }
+
+    private function record(int $recordId): array
+    {
+        return (new Read($recordId, null, $this->tb, $this->db, $this->cfg))->getCore() ?: [];
+    }
+
+    /** The options of Renderer for one drawing. */
+    private function options(array $row, int $recordId, array $record, array $options): array
+    {
+        $custom = (array) ($options['style'] ?? $this->style());
+        $style  = Style::resolve($custom);
+        $scale  = (int) ($options['scale'] ?? 1);
+        $value  = $this->values($row, $record, $style, $scale);
+
+        $template = $style['caption']['template'];
+
+        return [
+            'style'    => $custom,
+            'caption'  => $template === '' ? $row['caption'] : Caption::fill($template, $value),
+            'metadata' => $this->metadata($row, $recordId, $record, $style, $value, (string) ($options['app'] ?? ''), $scale),
+        ] + $options;
     }
 
     /**

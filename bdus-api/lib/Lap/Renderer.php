@@ -44,6 +44,10 @@ final class Renderer
     private float $side = 1.0;
     private int $scale = 1;
     private string $metadata = '';
+    /** y of the top of the profile, which sheets align */
+    private float $top = 0.0;
+    /** @var list<array{0: float, 1: float}> the points of everything but the scale bar */
+    private array $withoutBar = [];
 
     private function __construct(private readonly array $drawing)
     {
@@ -60,6 +64,50 @@ final class Renderer
     public static function svg(array $drawing, array $options = [], ?callable $image = null): string
     {
         return (new self($drawing))->render($options, $image);
+    }
+
+    /**
+     * A drawing both as a file of its own and as a piece to be placed on a sheet (see Sheets): its
+     * layers without the scale bar, the rectangle around them and the height of its rim.
+     *
+     * @return array{svg: string, piece: array{x: float, y: float, width: float, height: float,
+     *               rim: float, metadata: string, layers: array<string, list<string>>}}
+     * @throws LapException
+     */
+    public static function withPiece(array $drawing, array $options = [], ?callable $image = null): array
+    {
+        $renderer = new self($drawing);
+        $svg = $renderer->render($options, $image);
+        $layers = $renderer->layers;
+        unset($layers['scalebar']);
+        $xs = array_column($renderer->withoutBar, 0);
+        $ys = array_column($renderer->withoutBar, 1);
+
+        return ['svg' => $svg, 'piece' => [
+            'x'        => min($xs),
+            'y'        => min($ys),
+            'width'    => max($xs) - min($xs),
+            'height'   => max($ys) - min($ys),
+            'rim'      => $renderer->top,
+            'metadata' => $renderer->metadata,
+            'layers'   => $layers,
+        ]];
+    }
+
+    /**
+     * A scale bar alone, for a sheet: its elements, from (x, y) downwards and to the right.
+     *
+     * @return list<string>
+     */
+    public static function bar(array $style, int $scale, float $x, float $y, float $length): array
+    {
+        $renderer = new self([]);
+        $renderer->scale = $scale;
+        $renderer->style = Style::resolve($style);
+        $renderer->font  = $renderer->mm($renderer->style['text']['size']);
+        $renderer->scaleBar($x, $y, $length, true);
+
+        return $renderer->layers['scalebar'] ?? [];
     }
 
     private function render(array $options, ?callable $image): string
@@ -89,7 +137,7 @@ final class Renderer
             : (float) ($settings['rim_gap'] ?? self::RIM_GAP);
 
         $ys   = array_column($profile[0], 1);
-        $top  = min($ys);
+        $top  = $this->top = min($ys);
         $base = max($ys);
 
         $mirrored = $radius > 0 ? $this->mirrored($profile[0], $radius, $top, $base) : [];
@@ -330,6 +378,7 @@ final class Renderer
     {
         $bar     = $this->style['scalebar'];
         $caption = $this->style['caption']['visible'] ? trim($caption) : '';
+        $this->withoutBar = $this->extent;
         if (!$bar['visible'] && $caption === '') {
             return;
         }
@@ -359,12 +408,18 @@ final class Renderer
             $y += $capital;
             $this->label('caption', $caption, $x, $y);
             $y += substr_count($caption, "\n") * 1.2 * $this->font;
+            $this->withoutBar = $this->extent;
             $y += $this->mm($this->style['caption']['distance']) + 0.28 * $this->font;
         }
-        if (!$bar['visible']) {
-            return;
-        }
+        $bar['visible'] && $this->scaleBar($x, $y, $length, $cm);
+    }
 
+    /** Segments of 1 cm with their numbers below; `$length` is a length of the object. */
+    private function scaleBar(float $x, float $y, float $length, bool $cm): void
+    {
+        $bar = $this->style['scalebar'];
+        // Digits are about this high.
+        $capital = 0.72 * $this->font;
         $height = $this->mm($bar['height']);
         $rect = function (float $x, float $w, float $h, string $fill) use ($y, $bar): void {
             $this->emit('scalebar', '<rect x="' . self::number($x) . '" y="' . self::number($y) . '" width="' . self::number($w)

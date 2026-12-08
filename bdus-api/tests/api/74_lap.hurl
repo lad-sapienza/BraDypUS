@@ -10,7 +10,7 @@
 #   POST   /api/lap/{tb}/import
 #   GET    /api/lap/{tb}/pending
 #   POST   /api/lap/{tb}/attach
-#   GET    /api/lap/{tb}/export
+#   GET    /api/lap/{tb}/export, /api/lap/{tb}/sheets
 #   GET/POST /api/config/table/{tb}/lap/style, POST …/preview
 #
 # Uses its own table, lap_test. fixtures/lap_test.zip holds two drawings
@@ -227,6 +227,19 @@ HTTP 200
 [Asserts]
 jsonpath "$.code" == "lap_nothing_to_export"
 
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/sheets?scale=3&photo=0&sort_field=id&sort_dir=desc
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "application/zip"
+header "Content-Disposition" contains "drawings_lap_test_1-3_"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/sheets?qt=fast&q=nothing-like-this
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_nothing_to_export"
 
 # ── 74f. The style of the drawings: try it, store it ─────────────────
 GET {{base_url}}/{{app_name}}/api/config/table/lap_test/lap/style

@@ -300,6 +300,7 @@ class Router
         'Bdus\\Controllers\\Lap::attach'                            => 'admin',
         'Bdus\\Controllers\\Lap::export'                            => 'admin',
         'Bdus\\Controllers\\Lap::drawings'                          => 'read',
+        'Bdus\\Controllers\\Lap::sheets'                            => 'read',
         'Bdus\\Controllers\\Lap::drawing'                           => 'read',
         'Bdus\\Controllers\\Pleiades::search'                      => 'edit',
         'Bdus\\Controllers\\Pleiades::getPlace'                    => 'edit',
@@ -637,6 +638,7 @@ class Router
             $r->addRoute('GET',    '/api/lap/{tb}/pending',       ['Bdus\\Controllers\\Lap', 'pending']);
             $r->addRoute('POST',   '/api/lap/{tb}/attach',        ['Bdus\\Controllers\\Lap', 'attach']);
             $r->addRoute('GET',    '/api/lap/{tb}/export',        ['Bdus\\Controllers\\Lap', 'export']);
+            $r->addRoute('GET',    '/api/lap/{tb}/sheets',        ['Bdus\\Controllers\\Lap', 'sheets']);
             $r->addRoute('GET',    '/api/lap/{tb}/record/{id:\d+}', ['Bdus\\Controllers\\Lap', 'drawings']);
             $r->addRoute('GET',    '/api/lap/{tb}/drawing/{drawing:\d+}', ['Bdus\\Controllers\\Lap', 'drawing']);
             $r->addRoute('POST',   '/api/config/table/{tb}/pleiades',   ['Bdus\\Controllers\\Config', 'activatePleiades']);

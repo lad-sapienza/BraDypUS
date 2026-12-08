@@ -89,10 +89,23 @@ export function useResultActions({ table, query, list }) {
    * (which already encodes the search); the browser navigates to it and PHP
    * answers with Content-Disposition: attachment.
    */
-  function exportAs(format) {
-    // `lap` is not a format of the records: it is the drawings of those found.
-    const lap = format === 'lap'
-    const qs = new URLSearchParams(lap ? {} : { format })
+  function exportAs(format, options = {}) {
+    // `lap` and `drawings` are not formats of the records: they are the LAP drawings of those found,
+    // for the LAP or as SVG to compose plates with.
+    const lap      = format === 'lap'
+    const drawings = format === 'drawings'
+    const zip      = lap || drawings
+    const qs = new URLSearchParams(zip ? {} : { format })
+    if (drawings) {
+      qs.set('scale', options.scale)
+      qs.set('photo', options.photo ? 1 : 0)
+      // In the order of the list on screen.
+      const sort = list.request()?.body ?? {}
+      if (sort.sort_field) {
+        qs.set('sort_field', sort.sort_field)
+        qs.set('sort_dir', sort.sort_dir ?? 'asc')
+      }
+    }
     if (query.activeSearch.value === SEARCH.FILTER && query.activeFilter.value) {
       // Bracket notation, so PHP parses the filter as a nested array.
       filterToSearchParams(query.activeFilter.value).forEach((v, k) => qs.set(k, v))
@@ -100,16 +113,19 @@ export function useResultActions({ table, query, list }) {
       if (route.query.qt) qs.set('qt', route.query.qt)
       if (route.query.q)  qs.set('q',  route.query.q)
     }
-    // fetch + blob: a new tab would not carry the Authorization header.
+    // fetch + blob: a new tab would not carry the Authorization header. The browser shows nothing
+    // until the whole file has arrived, so say that it is being prepared.
+    const done = toast.loading(t('export_preparing'))
     const name = encodeURIComponent(tb() ?? '')
+    const path = drawings ? `/api/lap/${name}/sheets` : `${lap ? `/api/lap/${name}` : `/api/records/${name}`}/export`
     return api.download(
-      `${lap ? `/api/lap/${name}` : `/api/records/${name}`}/export?${qs.toString()}`,
-      `${tb() ?? 'export'}.${lap ? 'zip' : format}`,
-      { binary: lap },
+      `${path}?${qs.toString()}`,
+      `${tb() ?? 'export'}${drawings ? '_drawings' : ''}.${zip ? 'zip' : format}`,
+      { binary: zip },
     ).catch(e => {
       console.error('export failed', e)
       toast.add({ severity: 'error', summary: t(e.message), life: 5000 })
-    })
+    }).finally(done)
   }
 
   return { addRecord, openRecord, openGeoface, createChart, openTimeline, openMatrix, exportAs }

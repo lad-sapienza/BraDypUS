@@ -426,6 +426,55 @@ class LapImportTest extends BdusTestCase
         }
     }
 
+    /** @depends testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost */
+    public function testDrawingsOfAListAreExportedAsSheetsFilesAndIndex(): void
+    {
+        $sheets = new \Lap\Sheets(new \Lap\RecordDrawings(static::$db, static::$cfg, self::$dir, 'items'));
+        $path = self::$dir . '/sheets.zip';
+        // Record 1 sixty times over: enough drawings for more than one sheet. 999 has none.
+        $result = $sheets->write($path, [999, ...array_fill(0, 60, 1)], ['scale' => 3], ['name' => 'Name']);
+        $this->assertGreaterThan(1, $result['sheets']);
+
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path));
+        $this->assertSame($result['drawings'] + $result['sheets'] + 1, $zip->numFiles);
+
+        $csv = array_map(static fn(string $l): array => str_getcsv($l, ',', '"', ''), explode("\n", trim($zip->getFromName('index.csv'), "\xEF\xBB\xBF\n")));
+        $head = array_shift($csv);
+        $this->assertSame(['name', 'sheet', 'record_id', 'caption', 'scale'], array_slice($head, 0, 5));
+        $this->assertSame('Name', end($head));
+        $this->assertSame('INV_001', end($csv[0]));
+        $names = array_column($csv, 0);
+        $this->assertSame($names, array_unique($names));
+
+        $onSheets = 0;
+        for ($n = 1; $n <= $result['sheets']; $n++) {
+            $svg = new \DOMDocument();
+            $this->assertTrue($svg->loadXML($zip->getFromName(sprintf('sheets/sheet_%02d.svg', $n))));
+            $x = new \DOMXPath($svg);
+            $ids = array_map(static fn($a): string => $a->value, iterator_to_array($x->query('//@id')));
+            $this->assertSame($ids, array_unique($ids), 'ids are not repeated on a sheet');
+            // Each drawing is one group, and the index says on which sheet it is
+            $here = array_column(array_filter($csv, static fn(array $r): bool => $r[1] === (string) $n), 0);
+            $groups = array_map(
+                static fn($g): string => substr($g->getAttribute('id'), 2),
+                iterator_to_array($x->query('//*[local-name()="g"][@class="drawing"]'))
+            );
+            $this->assertSame($here, $groups);
+            $this->assertLessThanOrEqual(100, count($groups));
+            $this->assertSame(1, $x->query('//*[local-name()="g"][@id="scalebar"]')->length);
+            $this->assertSame(0, $x->query('//*[@class="drawing"]//*[@class="scalebar"]')->length);
+            $onSheets += count($groups);
+        }
+        $this->assertSame($result['drawings'], $onSheets);
+        // A drawing on its own keeps its scale bar
+        $this->assertStringContainsString('id="scalebar"', $zip->getFromName("drawings/{$names[0]}.svg"));
+        $zip->close();
+
+        $this->expectExceptionMessage('lap_nothing_to_export');
+        $sheets->write($path, [999], [], []);
+    }
+
     public function testDrawingsAreOnlyForThoseWhoReadTheRecord(): void
     {
         $this->importer()->run($this->season(), 'db.json', 'season', [], true);
@@ -434,6 +483,7 @@ class LapImportTest extends BdusTestCase
             $this->setPrivilege(\Auth\Authorization::ENTER);
             $this->assertSame('not_enough_privilege', $call('drawings', ['tb' => 'items', 'id' => 1])['code']);
             $this->assertSame('not_enough_privilege', $call('drawing', ['tb' => 'items', 'drawing' => 1])['code']);
+            $this->assertSame('not_enough_privilege', $call('sheets', ['tb' => 'items'])['code']);
 
             $this->setPrivilege(\Auth\Authorization::READ);
             $this->assertSame('success', $call('drawings', ['tb' => 'items', 'id' => 1])['status']);

@@ -31,6 +31,10 @@ export function useToast() {
       const content = summary && detail ? `${summary}: ${detail}` : (summary || detail || '')
       message[type](content, life === 0 ? 0 : life / 1000)
     },
+    /** A spinner with a text, for work in progress. Returns the function that removes it. */
+    loading(text) {
+      return message.loading(text, 0)
+    },
   }
 }
 

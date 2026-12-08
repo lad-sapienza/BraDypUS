@@ -155,6 +155,29 @@ LAP id, scale, diameter, date of the version ([Dublin Core](https://www.dublinco
 own names). You can add fields of the record, an author and a licence. **Metadata travel with the file**:
 add only what may leave the database. Some programs drop them when they import or save a drawing.
 
+## Drawings for plates
+
+BraDypUS does not lay out plates: it gives you the material. In the list of a table with the plugin,
+anyone who may read the table opens **Export → Drawings for plates (SVG)**, chooses the scale and
+whether to include the photos. The zip holds the drawings of the records found (all of them without a
+search), in the order of the list:
+
+| In the zip | What it is |
+|---|---|
+| `sheets/sheet_01.svg`… | Every drawing at the same scale, in rows with the rims aligned. Each drawing is a group named after it, to move as a whole in Inkscape, Affinity or Illustrator. One scale bar per sheet. At most A0 and 100 drawings each; a larger drawing makes a larger sheet |
+| `drawings/…svg` | Each drawing on its own, as downloaded from the record |
+| `index.csv` | One row per drawing: file name (without `.svg`), sheet, record, caption, scale, the LAP data and the fields of the record |
+
+The [style](#the-style-of-the-drawings) applies. The sheets are not finished plates: filling the gaps and
+choosing what goes where is up to you. Drawings without a profile are listed in the index only.
+
+For automatic layout there is [PyPotteryLayout](https://github.com/lrncrd/PyPotteryLayout), another
+project, not connected with BraDypUS. It takes raster images, not SVG: convert the files of `drawings/`
+to PNG first, all at the same resolution, keeping their names, and give it `index.csv` as the table of
+data.
+
+Many drawings with photos make large files and take a while.
+
 ## Exporting back to the LAP
 
 In the list of a table with the plugin, an administrator opens **Export → LAP drawings (zip)**:

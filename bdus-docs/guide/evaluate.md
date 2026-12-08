@@ -42,7 +42,7 @@ versions of every record, files, maps and print templates on top of them.
   bibliographies or Pleiades places: these are built in
   ([system plugins](/guide/system-plugins/)). Pottery drawings made with the **Laser Aided
   Profiler** can be [imported](/guide/system-plugins/lap), linked to the records, downloaded as
-  SVG ready for print (line styles, caption from record fields) and exported back as a LAP database, all of them or those of a search (plates are not available).
+  SVG ready for print (line styles, caption from record fields) and exported back as a LAP database, all of them or those of a search The drawings of a search can also be taken as SVG sheets with a CSV index, to compose plates in a drawing program; BraDypUS does not lay out plates.
 - You would like an **AI assistant** to answer questions about the data, draft reports
   from counts and breakdowns, or help enter records from a description. BraDypUS offers
   an optional, off-by-default [MCP endpoint](/guide/setup/mcp): the assistant sees and

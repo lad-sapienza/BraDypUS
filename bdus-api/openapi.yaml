@@ -4070,6 +4070,43 @@ paths:
                 $ref: '#/components/schemas/CodedResult'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/sheets:
+    get:
+      operationId: getLapSheetsByTb
+      tags: [lap]
+      summary: The drawings of the records found, as SVG, to compose plates with
+      description: |
+        A zip with `sheets/sheet_01.svg`… (every drawing at one scale as a group of its own, in rows,
+        A0 at most and 100 drawings each, one scale bar), `drawings/{name}.svg` (each on its own) and
+        `index.csv` (`name`, `sheet`, `record_id`, `caption`, `scale`, the LAP data and the visible
+        fields of the record). Takes the search parameters of the record export and the sort of the
+        record list. Requires read access to the table; only records the user may read.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+        - { name: scale, in: query, schema: { type: integer, default: 1, minimum: 1, maximum: 100 }, description: "n of the scale 1:n" }
+        - { name: photo, in: query, schema: { type: string, default: '1' }, description: "0 leaves the photos out" }
+        - { name: sort_field, in: query, schema: { type: string } }
+        - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
+        - name: qt
+          in: query
+          schema: { type: string, enum: [fast, expert, filter, advanced] }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: 'filter[{field}][{op}]'
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: The zip; or JSON with an error code (`lap_nothing_to_export`, `lap_not_active`)
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/lap/{tb}/export:
     get:
       operationId: getLapExportByTb

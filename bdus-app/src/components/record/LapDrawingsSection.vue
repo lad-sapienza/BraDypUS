@@ -24,7 +24,7 @@
               <dd>{{ f.value }}</dd>
             </template>
           </dl>
-          <AButton size="small" :disabled="!images[d.id]" @click="download(d)">{{ t('lap_drawing_download') }}</AButton>
+          <AButton size="small" :disabled="!images[d.id]" :loading="downloading === d.id" @click="download(d)">{{ t('lap_drawing_download') }}</AButton>
         </figcaption>
       </figure>
     </div>
@@ -36,12 +36,14 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Alert as AAlert, Button as AButton, Select as ASelect, Spin as ASpin, Switch as ASwitch } from 'ant-design-vue'
 import { api } from '@/api'
 import { useI18n } from '@/i18n'
+import { useToast } from '@/composables/useNotify'
 
 const props = defineProps({
   tb:       { type: String, required: true },
   recordId: { type: [String, Number], required: true },
 })
 const { t } = useI18n()
+const toast = useToast()
 
 const drawings  = ref([])
 const images    = ref({})
@@ -107,7 +109,19 @@ function facts(d) {
   ].filter(([, v]) => v !== null && v !== '').map(([key, value]) => ({ label: t(key), value }))
 }
 
-const download = (d) => api.download(path(d, '&download=1'), `${d.caption}.svg`)
+// The server draws the file anew, which takes a moment when it has a photo.
+const downloading = ref(null)
+
+async function download(d) {
+  downloading.value = d.id
+  try {
+    await api.download(path(d, '&download=1'), `${d.caption}.svg`, { binary: true })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: t(e.message), life: 5000 })
+  } finally {
+    downloading.value = null
+  }
+}
 
 watch(() => [props.tb, props.recordId], load, { immediate: true })
 watch([withPhoto, scale], draw)

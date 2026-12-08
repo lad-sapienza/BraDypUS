@@ -12,6 +12,7 @@
           <AMenuItem key="export-csv">CSV</AMenuItem>
           <AMenuItem key="export-xlsx">XLSX</AMenuItem>
           <AMenuItem key="export-json">JSON</AMenuItem>
+          <AMenuItem v-if="table?.lap" key="export-drawings">{{ t('lap_sheets') }}</AMenuItem>
           <AMenuItem v-if="withLap" key="export-lap">{{ t('lap_export') }}</AMenuItem>
         </ASubMenu>
         <AMenuDivider />
@@ -46,6 +47,7 @@
             <div class="col-toggler-item" @click="exportAs('csv')"><FileOutlined /><span>CSV</span></div>
             <div class="col-toggler-item" @click="exportAs('xlsx')"><FileExcelOutlined /><span>XLSX</span></div>
             <div class="col-toggler-item" @click="exportAs('json')"><FileTextOutlined /><span>JSON</span></div>
+            <div v-if="table?.lap" class="col-toggler-item" @click="openSheets"><FileImageOutlined /><span>{{ t('lap_sheets') }}</span></div>
             <div v-if="withLap" class="col-toggler-item" @click="exportAs('lap')"><FileZipOutlined /><span>{{ t('lap_export') }}</span></div>
           </div>
         </div>
@@ -92,6 +94,17 @@
       @load-query="onLoadSaved"
     />
   </AModal>
+  <AModal v-model:open="sheetsDialog" :title="t('lap_sheets')" :ok-text="t('export')" :cancel-text="t('cancel')" width="28rem" @ok="exportSheets">
+    <p>{{ t('lap_sheets_hint') }}</p>
+    <div class="sheets-option">
+      <label>{{ t('lap_drawing_scale') }}</label>
+      <ASelect v-model:value="sheets.scale" :options="scales" class="sheets-scale" />
+    </div>
+    <div class="sheets-option">
+      <ASwitch v-model:checked="sheets.photo" size="small" />
+      <span>{{ t('lap_drawing_with_photo') }}</span>
+    </div>
+  </AModal>
   <AModal v-model:open="columnsDialog" :title="t('preview_fields')" :footer="null" width="28rem">
     <ColumnList :prefs="prefs" />
   </AModal>
@@ -104,10 +117,11 @@
 import { computed, ref, watch } from 'vue'
 import {
   ApartmentOutlined, BarChartOutlined, CalendarOutlined, CompassOutlined, DownloadOutlined, EllipsisOutlined,
-  FileExcelOutlined, FileOutlined, FileTextOutlined, FileZipOutlined, PlusOutlined, PushpinOutlined, TableOutlined,
+  FileExcelOutlined, FileImageOutlined, FileOutlined, FileTextOutlined, FileZipOutlined, PlusOutlined, PushpinOutlined, TableOutlined,
 } from '@ant-design/icons-vue'
 import {
   Divider as ADivider, Popover as APopover, Modal as AModal, Button as AButton, Dropdown as ADropdown, Menu as AMenu,
+  Select as ASelect, Switch as ASwitch,
 } from 'ant-design-vue'
 import { useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -134,6 +148,19 @@ const columnsOpen    = ref(false)   // the popover (icon row)
 const exportOpen     = ref(false)
 const columnsDialog  = ref(false)   // the dialog (compact menu)
 const savedOpen      = ref(false)
+const sheetsDialog   = ref(false)
+const sheets         = ref({ scale: 3, photo: true })
+const scales         = [1, 2, 3].map(n => ({ value: n, label: `1:${n}` }))
+
+function openSheets() {
+  exportOpen.value = false
+  sheetsDialog.value = true
+}
+
+function exportSheets() {
+  sheetsDialog.value = false
+  props.actions.exportAs('drawings', sheets.value)
+}
 
 // AntD's Popover is a plain v-model per instance: two triggers can be open at
 // once with no built-in exclusivity. Enforce it.
@@ -154,6 +181,7 @@ function onLoadSaved(payload) {
 function onMenu({ key }) {
   switch (key) {
     case 'saved':    savedOpen.value = true; break
+    case 'export-drawings': openSheets(); break
     case 'columns':  columnsDialog.value = true; break
     case 'chart':    props.actions.createChart(); break
     case 'map':      props.actions.openGeoface(); break
@@ -188,6 +216,9 @@ function onMenu({ key }) {
 }
 .col-toggler-item:hover { background: var(--p-content-hover-background); }
 .col-toggler-item .anticon { color: var(--p-primary-color); font-size: 0.95rem; }
+
+.sheets-option { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.sheets-scale  { width: 6rem; }
 
 /* Pushed to the right of the toolbar row. */
 .add-record-btn { margin-left: auto; flex-shrink: 0; }

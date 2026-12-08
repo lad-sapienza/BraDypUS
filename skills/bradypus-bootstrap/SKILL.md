@@ -38,7 +38,7 @@ Do not import dirty keys and hope: fix or flag them now.
 
 If the user has pottery drawings made with the Laser Aided Profiler, give the pottery table a field
 that holds the same identifier as the drawings. After the data are loaded, the LAP plugin imports the
-drawings from the interface, shows each one on its record as SVG, and exports them back for the LAP
+drawings from the interface, shows each one on its record as SVG, exports them as SVG sheets to compose plates with (no automatic plate layout), and back for the LAP
 (guide: `bdus-docs/guide/system-plugins/lap.md`).
 
 ## 2. Write the DBML

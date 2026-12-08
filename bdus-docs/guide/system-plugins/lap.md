@@ -93,7 +93,7 @@ If a merged LAP database has lost its photos, import the yearly databases too, i
 ## The drawings
 
 A record with drawings shows them in its **LAP** section, to anyone who may read the record: each drawing
-with its LAP id, diameter, rim / bottom / lid, EVE, dates, source and software version. These data are
+(a click opens it full screen) with its LAP id, diameter, rim / bottom / lid, EVE, dates, source and software version. These data are
 written by the import only and cannot be added, changed or removed on the record page. A
 [record template](/guide/setup/record-layouts) that places the `{table}_lap` fields shows them as a
 read-only table, besides the section.

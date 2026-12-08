@@ -13,7 +13,8 @@
 
     <div class="lap-list">
       <figure v-for="d in drawings" :key="d.id" class="lap-drawing">
-        <img v-if="images[d.id]" :src="images[d.id]" :alt="d.caption" />
+        <!-- A click opens it full screen, as the images of the record -->
+        <AImage v-if="images[d.id]" :src="images[d.id]" :alt="d.caption" root-class-name="lap-image" />
         <ASpin v-else-if="!errors[d.id]" />
         <AAlert v-else type="warning" :message="t(errors[d.id])" show-icon />
         <figcaption>
@@ -33,7 +34,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Alert as AAlert, Button as AButton, Select as ASelect, Spin as ASpin, Switch as ASwitch } from 'ant-design-vue'
+import { Alert as AAlert, Button as AButton, Image as AImage, Select as ASelect, Spin as ASpin, Switch as ASwitch } from 'ant-design-vue'
 import { api } from '@/api'
 import { useI18n } from '@/i18n'
 import { useToast } from '@/composables/useNotify'
@@ -133,11 +134,17 @@ onBeforeUnmount(() => { run++; forget() })
 .lap-scale   { width: 6rem; }
 .lap-list    { display: flex; flex-direction: column; gap: 1.5rem; }
 .lap-drawing { margin: 0; display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.lap-drawing :deep(.ant-image), .lap-drawing .ant-spin, .lap-drawing .ant-alert { flex: 3 1 18rem; min-width: 0; }
 /* Drawings are black on white, also in dark mode. */
-.lap-drawing img { flex: 3 1 18rem; min-width: 0; max-height: 22rem; object-fit: contain; background: #fff; border-radius: 4px; }
-.lap-drawing .ant-spin, .lap-drawing .ant-alert { flex: 3 1 18rem; }
+.lap-drawing :deep(.ant-image-img) { width: 100%; max-height: 22rem; object-fit: contain; background: #fff; border-radius: 4px; }
 .lap-drawing figcaption { flex: 1 1 14rem; display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
 .lap-drawing dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .75rem; margin: 0; }
 .lap-drawing dt { opacity: .7; }
 .lap-drawing dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+
+<style>
+/* The preview is outside this component. A drawing has the size of the paper it is for: here it fills
+   the screen instead. */
+.lap-image .ant-image-preview-img { width: 92vw; height: 80vh; object-fit: contain; background: #fff; }
 </style>

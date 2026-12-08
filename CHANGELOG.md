@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **GeoJSON import works again in the interface**: it stopped at "This table has no geodata field
+  configured" for every table, because the preview did not say whether the table has geodata.
 - **Imports work with large files.** CSV, JSON, GeoJSON and photo archives were limited to one request
   (64 MB). The interface now sends them in pieces (new `POST /api/upload`, up to 2 GB); the preview
   endpoints take the resulting `upload_id`, and still accept the file itself.

@@ -144,6 +144,7 @@ jsonpath "$.temp_id"         isString
 jsonpath "$.count"           == 1
 jsonpath "$.geometry_types"  isCollection
 jsonpath "$.geo_props"       isCollection
+jsonpath "$.geo_field"       exists
 [Captures]
 geojson_temp_id: jsonpath "$.temp_id"
 

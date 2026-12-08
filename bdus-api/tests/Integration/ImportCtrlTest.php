@@ -847,4 +847,20 @@ class ImportCtrlTest extends BdusTestCase
             $this->setPrivilege(1);
         }
     }
+
+    /** The interface blocks the import unless the preview names the geodata field. */
+    public function testGeoJsonPreviewSaysWhetherTheTableHasGeodata(): void
+    {
+        $json = '{"type":"FeatureCollection","features":[]}';
+
+        foreach ([self::TB => 'geodata', 'reviews' => null, '' => null] as $tb => $expected) {
+            $res = $this->callController($this->makeController('Bdus\\Controllers\\Import', [], [
+                'type' => 'geojson', 'tb' => $tb, 'upload_id' => $this->send($json),
+            ]), 'previewFile');
+
+            $this->assertSame('success', $res['status'], $tb);
+            $this->assertArrayHasKey('geo_field', $res);
+            $this->assertSame($expected, $res['geo_field'], $tb);
+        }
+    }
 }

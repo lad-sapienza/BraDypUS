@@ -5892,8 +5892,8 @@ paths:
       description: |
         The file is sent either whole (`file`, up to the request size limit of the server) or
         beforehand with `POST /api/upload` (`upload_id`). Returns `temp_id`, to be passed to the import,
-        with `columns`, `rows` (first ten) and `count`, or for GeoJSON `count`, `geometry_types` and
-        `geo_props`.
+        with `columns`, `rows` (first ten) and `count`, or for GeoJSON `count`, `geometry_types`,
+        `geo_props` and `geo_field` (`geodata`, or null when the table `tb` has no geodata).
       requestBody:
         required: true
         content:

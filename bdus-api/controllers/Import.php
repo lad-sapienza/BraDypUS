@@ -131,6 +131,10 @@ class Import extends \Bdus\Controller
                     'count'          => $count,
                     'geometry_types' => $geoTypes,
                     'geo_props'      => $geoProps,
+                    // Null when the table has no geodata: the interface does not let go on.
+                    'geo_field'      => !empty($this->post['tb']) && $this->cfg->get("tables.{$this->post['tb']}.geodata")
+                        ? 'geodata'
+                        : null,
                 ]);
 
             } else {

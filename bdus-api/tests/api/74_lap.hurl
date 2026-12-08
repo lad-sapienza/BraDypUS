@@ -11,6 +11,7 @@
 #   GET    /api/lap/{tb}/pending
 #   POST   /api/lap/{tb}/attach
 #   GET    /api/lap/{tb}/export
+#   GET/POST /api/config/table/{tb}/lap/style, POST …/preview
 #
 # Uses its own table, lap_test. fixtures/lap_test.zip holds two drawings
 # (LAP001-D1 with a photo, LAP999 with no matching record).
@@ -222,7 +223,51 @@ HTTP 200
 jsonpath "$.code" == "lap_nothing_to_export"
 
 
-# ── 74f. Saving the table settings keeps the plugin; deactivate ──────
+# ── 74f. The style of the drawings: try it, store it ─────────────────
+GET {{base_url}}/{{app_name}}/api/config/table/lap_test/lap/style
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.defaults.axis.width" == 0.3
+jsonpath "$.drawings" count == 2
+
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap/style/preview
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "drawing": {{lap_drawing}}, "scale": 3, "style": { "caption": { "template": "Inv. \u007b\u007binventory\u007d\u007d" } } }
+HTTP 200
+[Asserts]
+header "Content-Type" startsWith "image/svg+xml"
+body contains "Inv. LAP001"
+body contains "<metadata>"
+
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap/style
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "style": { "axis": { "colour": "red" } } }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_style_invalid"
+
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap/style
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "style": { "axis": { "colour": "#ff0000", "width": 0.3 } } }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_style_saved"
+jsonpath "$.style.axis.colour" == "#ff0000"
+jsonpath "$.style.axis.width" not exists
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/drawing/{{lap_drawing}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+body contains "stroke=\"#ff0000\""
+
+
+# ── 74g. Saving the table settings keeps the plugin; deactivate ──────
 PUT {{base_url}}/{{app_name}}/api/config/table/lap_test
 Authorization: Bearer {{jwt}}
 Content-Type: application/json

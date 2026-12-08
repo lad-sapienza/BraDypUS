@@ -3982,6 +3982,86 @@ paths:
                 $ref: '#/components/schemas/CodedResult'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/config/table/{tb}/lap/style:
+    get:
+      operationId: getConfigTableLapStyleByTb
+      tags: [lap]
+      summary: Style of the LAP drawings of a table
+      description: |
+        Returns `style` (only the values that differ from the defaults), `defaults`, the `fields` of
+        the table that a caption template or the metadata can use, and the attached `drawings`
+        (`id`, `label`) to try a style on. Requires `super_admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      responses:
+        '200':
+          description: "`code: ok`, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: postConfigTableLapStyleByTb
+      tags: [lap]
+      summary: Store the style of the LAP drawings
+      description: |
+        `style` is an object of groups (`section`, `contour`, `axis`, `rim`, `base`, `inflection`,
+        `break`, `measure`, `detail`, `patterns`, `text`, `diameter`, `annotation`, `scalebar`,
+        `caption`, `metadata`, `layout`) shaped as `defaults`. Lengths are millimetres on paper.
+        `null` keeps the default. An unknown key or unusable value is refused with
+        `lap_style_invalid`. Requires `super_admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                style: { type: object }
+      responses:
+        '200':
+          description: "`code: lap_style_saved`, or an error code"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/config/table/{tb}/lap/style/preview:
+    post:
+      operationId: postConfigTableLapStylePreviewByTb
+      tags: [lap]
+      summary: Draw one drawing in a style, without storing it
+      description: Requires `super_admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drawing]
+              properties:
+                drawing: { type: integer }
+                style: { type: object }
+                scale: { type: integer, default: 1 }
+                photo: { type: boolean, default: true }
+      responses:
+        '200':
+          description: The SVG, or JSON with an error code
+          content:
+            image/svg+xml:
+              schema: { type: string }
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/lap/{tb}/export:
     get:
       operationId: getLapExportByTb

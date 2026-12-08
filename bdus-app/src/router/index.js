@@ -85,6 +85,11 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/:app/lap-style/:tb',
+    component: () => import('@/views/LapStyleView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/:app/templates',
     component: () => import('@/views/TemplatesView.vue'),
     meta: { requiresAuth: true }

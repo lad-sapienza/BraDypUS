@@ -102,8 +102,10 @@ the length the scale bar measures. Unlike the LAP, the font size does not follow
 drawing. `null` means as the drawing was saved. Data are not style: shape, preserved rim and bottom,
 which lines are marked as dashed. Each kind of element is a layer (`<g>`) of the SVG.
 
-The engine takes a style; **storing one per table and editing it is the next step**, with a caption
-template filled from the record and metadata inside the SVG.
+The style is stored per table (`lap.style`, only the values that differ from the defaults) and edited
+on its own page, with a preview. It holds also the caption template (`Lap\Caption`) and what goes into
+the `<metadata>` of the SVG (Dublin Core in RDF, and names of our own). Endpoints
+`/api/config/table/{tb}/lap/style` (read, save) and `…/preview`, super administrators.
 
 Later: measures derived from the profile (preserved height, maximum and base diameter, wall
 thickness; capacity only for complete profiles).

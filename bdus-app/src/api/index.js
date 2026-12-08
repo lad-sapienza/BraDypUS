@@ -337,12 +337,15 @@ async function uploadChunked(file, onProgress) {
 }
 
 /**
- * The body of an authenticated GET, to be shown by the page (an <img> cannot send the Authorization
- * header). Throws the error code when the answer is the JSON of an error.
+ * The body of an authenticated request, to be shown by the page (an <img> cannot send the Authorization
+ * header): a GET, or a POST when there is a body. Throws the error code when the answer is the JSON of
+ * an error.
  */
-async function getBlob(path) {
+async function getBlob(path, body) {
   await _guardRefresh()
-  const res = await fetch(apiUrl(path), { headers: { ..._bearer() }, credentials: CREDENTIALS })
+  const res = await fetch(apiUrl(path), body === undefined
+    ? { headers: { ..._bearer() }, credentials: CREDENTIALS }
+    : { method: 'POST', headers: { ..._bearer(), 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: CREDENTIALS })
   if (res.status === 401) { _handle401(); throw new Error('Unauthenticated') }
   if (!res.ok || res.headers.get('Content-Type')?.includes('application/json')) {
     let body = null

@@ -13,6 +13,7 @@ use Lap\Importer;
 use Lap\LapException;
 use Lap\Plugin;
 use Lap\RecordDrawings;
+use Lap\Style;
 use SQL\ExportSearch;
 use SQL\QueryFromRequest;
 use Upload\Temp;
@@ -23,6 +24,9 @@ use Upload\UploadException;
  *
  *   POST   /api/config/table/{tb}/lap     activate, or change the settings   (super admin)
  *   DELETE /api/config/table/{tb}/lap     deactivate, data preserved         (super admin)
+ *   GET    /api/config/table/{tb}/lap/style         the style and what to try it on  (super admin)
+ *   POST   /api/config/table/{tb}/lap/style         store it                         (super admin)
+ *   POST   /api/config/table/{tb}/lap/style/preview one drawing in a style as SVG    (super admin)
  *   POST   /api/lap/open                  take a file sent to /api/upload      (admin)
  *   POST   /api/lap/{tb}/preview          what the import would do           (admin)
  *   POST   /api/lap/{tb}/import           do it                              (admin)
@@ -55,6 +59,67 @@ class Lap extends \Bdus\Controller
             Plugin::deactivate($this->db, $this->cfg, $tb);
 
             return ['code' => 'lap_deactivated'];
+        });
+    }
+
+    public function getStyle(): void
+    {
+        $this->guarded('super_admin', function (): array {
+            $tb = $this->table();
+            $settings = Plugin::settings($this->cfg, $tb) ?? throw new LapException('lap_not_active');
+            $drawings = $this->db->query(
+                "SELECT d.id, d.lap_id, r.{$settings['match_field']} AS name
+                   FROM bdus_lap_drawings d JOIN {$tb} r ON r.id = d.record_id
+                  WHERE d.table_name = ? ORDER BY d.lap_id, d.id",
+                [$tb],
+                'read'
+            ) ?: [];
+
+            return [
+                'code'     => 'ok',
+                'style'    => (object) ($settings['style'] ?? []),
+                'defaults' => Style::defaults(),
+                'fields'   => array_values(array_map(
+                    static fn(array $f): array => ['name' => $f['name'], 'label' => $f['label'] ?? $f['name']],
+                    $this->cfg->get("tables.{$tb}.fields") ?: []
+                )),
+                'drawings' => array_map(static fn(array $d): array => [
+                    'id'    => (int) $d['id'],
+                    'label' => trim((string) $d['name']) === (string) $d['lap_id'] ? (string) $d['lap_id'] : trim("{$d['name']} · {$d['lap_id']}", ' ·'),
+                ], $drawings),
+            ];
+        });
+    }
+
+    /** Body: { style } — the whole style as wanted; what equals the defaults is not stored. */
+    public function saveStyle(): void
+    {
+        $this->guarded('super_admin', fn(): array => [
+            'code'  => 'lap_style_saved',
+            'style' => (object) Plugin::saveStyle($this->db, $this->cfg, $this->table(), (array) ($this->post['style'] ?? [])),
+        ]);
+    }
+
+    /**
+     * Body: { drawing, style?, scale?, photo? } — nothing is stored.
+     * Response: image/svg+xml; errors are the usual JSON.
+     */
+    public function previewStyle(): void
+    {
+        if (!\Auth\Authorization::can('super_admin')) {
+            $this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+            return;
+        }
+        $this->forReader(function (RecordDrawings $drawings): void {
+            $drawingId = (int) ($this->post['drawing'] ?? 0);
+            $recordId  = $drawings->recordOf($drawingId) ?? throw new LapException('lap_drawing_not_found');
+            $result = $drawings->svg($recordId, $drawingId, [
+                'app'   => defined('APP') ? APP : '',
+                'style' => (array) ($this->post['style'] ?? []),
+                'scale' => max(1, min(100, (int) ($this->post['scale'] ?? 1))),
+                'photo' => filter_var($this->post['photo'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ]);
+            $this->sendSvg($result['svg']);
         });
     }
 
@@ -189,19 +254,25 @@ class Lap extends \Bdus\Controller
 
             $scale  = max(1, min(100, (int) ($this->get['scale'] ?? 1)));
             $result = $drawings->svg($recordId, $drawingId, [
+                'app'   => defined('APP') ? APP : '',
                 'scale' => $scale,
                 'photo' => filter_var($this->get['photo'] ?? true, FILTER_VALIDATE_BOOLEAN),
             ]);
 
             $name = trim((string) preg_replace('/[^\p{L}\p{N}._-]+/u', '_', $result['caption']), '._') ?: 'drawing';
             $disposition = empty($this->get['download']) ? 'inline' : 'attachment';
-            header('Content-Type: image/svg+xml; charset=utf-8');
             header(sprintf("Content-Disposition: %s; filename*=UTF-8''%s", $disposition, rawurlencode("{$name}_1-{$scale}.svg")));
-            // Opened on its own, the file must not be able to load or run anything.
-            header("Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'");
-            header('Cache-Control: private, no-store');
-            echo $result['svg'];
+            $this->sendSvg($result['svg']);
         });
+    }
+
+    private function sendSvg(string $svg): void
+    {
+        header('Content-Type: image/svg+xml; charset=utf-8');
+        // Opened on its own, the file must not be able to load or run anything.
+        header("Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+        header('Cache-Control: private, no-store');
+        echo $svg;
     }
 
     private function mayRead(int $recordId): void

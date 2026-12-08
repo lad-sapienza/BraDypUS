@@ -321,6 +321,59 @@ class LapImportTest extends BdusTestCase
         $drawings->svg(2, $first['id'], []);
     }
 
+    /** @depends testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost */
+    public function testTheCaptionTemplateAndTheMetadataComeFromTheRecord(): void
+    {
+        $drawings = new \Lap\RecordDrawings(static::$db, static::$cfg, self::$dir, 'items');
+        $id = array_column($drawings->all(1), 'id', 'lap_id')['INV_001-D1'];
+        $svg = $drawings->svg(1, $id, ['app' => 'demo', 'scale' => 3, 'style' => [
+            'caption'  => ['template' => "{{name}} [({{nothing}})] [Ø {{ lap.diameter_cm }} cm]\nscale 1:{{scale}}"],
+            'metadata' => ['fields' => ['name', 'gone'], 'rights' => 'CC BY <4.0>'],
+        ]]);
+
+        $xml = simplexml_load_string($svg['svg']);
+        $xml->registerXPathNamespace('s', 'http://www.w3.org/2000/svg');
+        $xml->registerXPathNamespace('dc', 'http://purl.org/dc/elements/1.1/');
+        $xml->registerXPathNamespace('bdus', \Lap\Renderer::NAMESPACE);
+        $this->assertSame(
+            ['INV_001  Ø 10.0 cm', 'scale 1:3'],
+            array_map('strval', $xml->xpath('//s:g[@id="caption"]/s:text'))
+        );
+        $one = static fn(string $path): string => (string) ($xml->xpath("//{$path}")[0] ?? '');
+        $this->assertSame('/demo/record/items/1', $one('dc:source'));
+        $this->assertSame('CC BY <4.0>', $one('dc:rights'));
+        $this->assertSame('2025-01-01T10:00:00', $one('dc:identifier'));
+        $this->assertSame('1:3', $one('bdus:scale'));
+        // Only the chosen fields the table has
+        $this->assertCount(1, $xml->xpath('//bdus:field'));
+        $this->assertSame('INV_001', $one('bdus:field'));
+        // The file is still named after the short caption
+        $this->assertSame('INV_001-D1', $svg['caption']);
+    }
+
+    /** @depends testNewerDatabaseUpdatesAttachesAndKeepsTheImageItLost */
+    public function testTheStyleIsStoredWithTheTableAndSurvivesTheSettings(): void
+    {
+        $stored = Plugin::saveStyle(static::$db, static::$cfg, 'items', [
+            'axis' => ['colour' => '#ff0000', 'width' => 0.3], 'rim' => ['visible' => true],
+        ]);
+        self::reloadConfig();
+        $this->assertSame(['axis' => ['colour' => '#ff0000']], $stored);
+        $this->assertSame($stored, Plugin::settings(static::$cfg, 'items')['style']);
+
+        Plugin::activate(static::$db, static::$cfg, 'items', Plugin::validate(static::$cfg, 'items', ['match_field' => 'name']));
+        self::reloadConfig();
+        $this->assertSame($stored, Plugin::settings(static::$cfg, 'items')['style']);
+
+        $drawings = new \Lap\RecordDrawings(static::$db, static::$cfg, self::$dir, 'items');
+        $this->assertStringContainsString('stroke="#ff0000"', $drawings->svg(1, $drawings->all(1)[0]['id'], [])['svg']);
+
+        // Back to the defaults: nothing is kept
+        Plugin::saveStyle(static::$db, static::$cfg, 'items', []);
+        self::reloadConfig();
+        $this->assertArrayNotHasKey('style', Plugin::settings(static::$cfg, 'items'));
+    }
+
     public function testDrawingsAreOnlyForThoseWhoReadTheRecord(): void
     {
         $this->importer()->run($this->season(), 'db.json', 'season', [], true);
@@ -360,7 +413,7 @@ class LapImportTest extends BdusTestCase
     {
         $calls = [
             ['open', 20], ['preview', 20], ['run', 20], ['pending', 20], ['attach', 20],
-            ['activate', 10], ['deactivate', 10],
+            ['activate', 10], ['deactivate', 10], ['getStyle', 10], ['saveStyle', 10], ['previewStyle', 10],
         ];
         try {
             foreach ($calls as [$method, $privilege]) {

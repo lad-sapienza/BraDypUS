@@ -93,16 +93,57 @@ bar…) is a layer of its own, so it can be selected as a whole in a drawing pro
 leaves the photos out. Drawings are made on request from the imported data, so they follow the last
 import; they are not saved in **Files**.
 
-- The caption under the scale bar is the value of the field matched with the LAP id, with `-D1`, `-D2`…
-  when a record has several drawings.
-- Each drawing follows the settings it was saved with in the LAP: side of the section, diameter text,
-  photo in front. The LAP applies its current settings when it exports, so one of your exported SVGs can
+- Unless a [caption template](#the-style-of-the-drawings) says otherwise, the caption above the scale bar
+  is the value of the field matched with the LAP id, with `-D1`, `-D2`… when a record has several drawings.
+- Unless the style says otherwise, each drawing follows the settings it was saved with in the LAP: side
+  of the section, diameter text, photo in front. The LAP applies its current settings when it exports, so one of your exported SVGs can
   differ from the drawing shown here.
 - Profile, details, lines and photos are placed as the LAP stores them. Axis, rim and base lines and the
   mirrored contour are rebuilt from the data and can differ slightly. Labels and scale bar are laid out
   for publication, not as the LAP does.
 - Of a photo the SVG embeds only the part the drawing shows: cropped to the cut, white outside it, as
   JPEG. The imported photo stays as it is.
+
+## The style of the drawings
+
+A super administrator opens **Config → Tables → (table) → Drawing style**. The page shows a real drawing
+and redraws it as you change the values; **Print size** shows it as large as it will be printed (as far
+as your screen is true to size). Nothing changes for others until you **Save**. The style applies to the
+drawings on the records and to their downloads, not to the export back to the LAP.
+
+| Part | What you choose |
+|---|---|
+| Lines | For each kind (section, mirrored contour, axis, rim and base lines, inflection and break lines, measures, details): shown or not, width, colour, solid / dashed / dotted. Fill of the section |
+| Layout | Side of the section, photo in front or behind, annotations |
+| Texts | Font, size; diameter text: shown, text before and after the number, decimals, comma |
+| Scale bar | Shown, length measured, height, line width, colour, distances |
+| Caption | A template, see below |
+| Metadata | What is written inside the file |
+
+All sizes are **millimetres on paper**, the same at any scale, except the length the scale bar measures.
+Where you can choose **As in the drawing**, each drawing keeps what was saved with it in the LAP. A line
+marked as dashed in a drawing stays dashed; you decide how dashes look.
+
+### Caption template
+
+Empty, the caption is the usual one. Otherwise write one or more lines:
+
+```
+{{inventory_no}} [· {{class}}]
+[Ø {{lap.diameter_cm}} cm — ]scale 1:{{scale}}
+```
+
+- `{{name}}` writes a field of the record (a linked value by its label, as on the record), or
+  `{{caption}}`, `{{scale}}`, `{{lap.id}}`, `{{lap.diameter_cm}}`, `{{lap.diameter_mm}}`, `{{lap.eve}}`,
+  `{{lap.date}}`, `{{lap.source}}`. Use the list under the box to add them.
+- A part in square brackets is left out when one of its values is empty; empty lines are dropped.
+
+### Metadata in the SVG
+
+Every file says, invisibly, what it is: caption, identifier of the drawing, application, table, record,
+LAP id, scale, diameter, date of the version ([Dublin Core](https://www.dublincore.org) and BraDypUS's
+own names). You can add fields of the record, an author and a licence. **Metadata travel with the file**:
+add only what may leave the database. Some programs drop them when they import or save a drawing.
 
 ## Exporting back to the LAP
 

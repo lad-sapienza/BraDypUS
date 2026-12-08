@@ -17,7 +17,7 @@ use DB\Inspect;
 /**
  * The LAP plugin of a table: the `{tb}_lap` plugin table (one row per drawing attached to a record)
  * and the settings, kept in the `lap` attribute of the table itself:
- * `match_field`, `strip_suffix`.
+ * `match_field`, `strip_suffix`, and `style` (Style) when the drawings are not shown with the defaults.
  */
 final class Plugin
 {
@@ -59,10 +59,29 @@ final class Plugin
         if (!is_string($match) || !in_array($match, $fields, true)) {
             throw new LapException('lap_match_field_invalid');
         }
-        return [
+        $settings = [
             'match_field'  => $match,
             'strip_suffix' => filter_var($in['strip_suffix'] ?? true, FILTER_VALIDATE_BOOLEAN),
         ];
+        // Saving these settings again does not touch the style, which has its own page.
+        $style = self::settings($cfg, $tb)['style'] ?? null;
+
+        return $style ? $settings + ['style' => $style] : $settings;
+    }
+
+    /**
+     * @param array $style as sent; only what differs from the defaults is kept
+     * @return array what was stored
+     * @throws LapException
+     */
+    public static function saveStyle(DBInterface $db, Config $cfg, string $tb, array $style): array
+    {
+        $settings = self::settings($cfg, $tb) ?? throw new LapException('lap_not_active');
+        $custom = Style::custom($style);
+        unset($settings['style']);
+        self::storeSettings($db, $tb, $custom ? $settings + ['style' => $custom] : $settings);
+
+        return $custom;
     }
 
     /**

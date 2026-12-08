@@ -16,6 +16,9 @@ namespace Lap;
  * Every length is in millimetres **on paper**: it is the same at 1:1 and at 1:3.
  *
  * null means "as the drawing says", that is what was saved with it in the LAP.
+ *
+ * `caption.template` (see Caption) and `metadata`, the information written inside the SVG, are kept
+ * with the style: together they are how a drawing leaves the database.
  */
 final class Style
 {
@@ -44,7 +47,10 @@ final class Style
                 'visible' => true, 'length' => null, 'height' => 1.6, 'width' => 0.2, 'colour' => '#000000',
                 'distance' => 6.0, 'label_gap' => 1.2,
             ],
-            'caption'    => ['visible' => true, 'distance' => 1.2],
+            // An empty template: the value of the field matched with the LAP id, with -D1, -D2…
+            'caption'    => ['visible' => true, 'distance' => 1.2, 'template' => ''],
+            // fields: those of the record to write in the file, besides what identifies the drawing
+            'metadata'   => ['fields' => [], 'creator' => '', 'rights' => ''],
             // side: left | right; photo: front | behind
             'layout'     => ['side' => null, 'photo' => null],
         ];
@@ -67,19 +73,39 @@ final class Style
                 if (!array_key_exists($key, $style[$group])) {
                     throw new LapException('lap_style_invalid', "{$group}.{$key}");
                 }
-                $style[$group][$key] = self::check($group, (string) $key, $value, $style[$group][$key])
-                    ?? throw new LapException('lap_style_invalid', "{$group}.{$key}");
+                // null keeps the default, which for some values is null too: "as in the drawing".
+                if ($value !== null) {
+                    $style[$group][$key] = self::check($group, (string) $key, $value)
+                        ?? throw new LapException('lap_style_invalid', "{$group}.{$key}");
+                }
             }
         }
         return $style;
     }
 
-    /** The value as used; null when it is not acceptable. A null in `$value` keeps the default. */
-    private static function check(string $group, string $key, mixed $value, mixed $default): mixed
+    /**
+     * What is worth storing of a style: the values that differ from the defaults, so that a later
+     * change of a default reaches whoever never chose that value.
+     *
+     * @throws LapException as resolve()
+     */
+    public static function custom(array $in): array
     {
-        if ($value === null) {
-            return $default;
+        $defaults = self::defaults();
+        $out = [];
+        foreach (self::resolve($in) as $group => $values) {
+            foreach ($values as $key => $value) {
+                if ($value !== $defaults[$group][$key]) {
+                    $out[$group][$key] = $value;
+                }
+            }
         }
+        return $out;
+    }
+
+    /** The value as used; null when it is not acceptable. */
+    private static function check(string $group, string $key, mixed $value): mixed
+    {
         $number = static fn(float $min, float $max): ?float =>
             is_numeric($value) && $value >= $min && $value <= $max ? (float) $value : null;
         $text = static fn(int $max): ?string =>
@@ -107,6 +133,11 @@ final class Style
             'length'                    => $number(1, 5000),
             'decimals'                  => is_int($value) && $value >= 0 && $value <= 3 ? $value : null,
             'prefix', 'suffix'          => $text(20),
+            'creator', 'rights'         => $text(200),
+            'template'                  => is_string($value) && mb_strlen($value) <= 500
+                && !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F]/', $value) ? str_replace("\r", '', $value) : null,
+            'fields'                    => is_array($value) && array_is_list($value) && count($value) <= 50
+                && count(preg_grep('/^[A-Za-z_]\w*$/', array_filter($value, 'is_string'))) === count($value) ? $value : null,
             'family'                    => preg_match('/^[\p{L}\p{N} ,\'_-]{1,120}$/u', (string) $text(120)) ? $value : null,
             'side'                      => in_array($value, ['left', 'right'], true) ? $value : null,
             'photo'                     => in_array($value, ['front', 'behind'], true) ? $value : null,

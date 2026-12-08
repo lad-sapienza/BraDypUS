@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **LAP drawing style.** Per table, with a live preview: lines, texts, scale bar and layout in millimetres
+  on paper, a caption template filled from the record, and metadata inside the SVG (new
+  `/api/config/table/{tb}/lap/style`, super administrators).
 - **LAP export.** From the list of a table with the plugin, an administrator downloads the drawings of the
   records found, or all of them, as a zip the LAP can read (new `GET /api/lap/{tb}/export`).
 - **LAP drawings.** A record with imported LAP drawings shows them and offers each as SVG at 1:1, 1:2

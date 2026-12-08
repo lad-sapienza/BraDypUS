@@ -11,6 +11,7 @@ namespace Lap;
 
 use Config\Config;
 use DB\DBInterface;
+use Record\Read;
 
 /**
  * The drawings attached to a record. Who may read the record is the caller's business: nothing here
@@ -22,7 +23,7 @@ final class RecordDrawings
 
     public function __construct(
         private readonly DBInterface $db,
-        Config $cfg,
+        private readonly Config $cfg,
         private readonly string $projDir,
         private readonly string $tb,
     ) {
@@ -63,21 +64,98 @@ final class RecordDrawings
     }
 
     /**
-     * @param array $options scale, photo — see Renderer::svg
-     * @return array{svg: string, caption: string}
+     * The style is the one stored for the table, unless `$options` gives another (to try it).
+     *
+     * @param array $options scale, photo, style — see Renderer::svg; app: its name, for the metadata
+     * @return array{svg: string, caption: string} caption: the short one, which names the file
      * @throws LapException
      */
     public function svg(int $recordId, int $drawingId, array $options): array
     {
         foreach ($this->load($recordId) as $row) {
-            if ($row['id'] === $drawingId) {
-                return [
-                    'svg'     => Renderer::svg($row['drawing'], ['caption' => $row['caption']] + $options, $this->image(...)),
-                    'caption' => $row['caption'],
-                ];
+            if ($row['id'] !== $drawingId) {
+                continue;
             }
+            $custom = (array) ($options['style'] ?? $this->settings['style'] ?? []);
+            $style  = Style::resolve($custom);
+            $record = (new Read($recordId, null, $this->tb, $this->db, $this->cfg))->getCore();
+            $scale  = (int) ($options['scale'] ?? 1);
+            $values = $this->values($row, $record, $style, $scale);
+            $value  = static fn(string $name): string => $values($name);
+
+            $template = $style['caption']['template'];
+            $svg = Renderer::svg($row['drawing'], [
+                'style'    => $custom,
+                'caption'  => $template === '' ? $row['caption'] : Caption::fill($template, $value),
+                'metadata' => $this->metadata($row, $recordId, $record, $style, $value, (string) ($options['app'] ?? ''), $scale),
+            ] + $options, $this->image(...));
+
+            return ['svg' => $svg, 'caption' => $row['caption']];
         }
         throw new LapException('lap_drawing_not_found');
+    }
+
+    /**
+     * What the template can name: `caption`, `scale`, `lap.…` and the fields of the record, a linked
+     * value by its label.
+     *
+     * @return callable(string): string
+     */
+    private function values(array $row, array $record, array $style, int $scale): callable
+    {
+        $drawing = $row['drawing'];
+        $number = static fn(mixed $v, float $divide = 1): string => is_numeric($v)
+            ? number_format((float) $v / $divide, $style['diameter']['decimals'], $style['diameter']['comma'] ? ',' : '.', '')
+            : '';
+        $radius = Deposit::get($drawing, 'Radius', 'Profile_Radius');
+        $own = [
+            'caption'         => $row['caption'],
+            'scale'           => (string) $scale,
+            'lap.id'          => $row['lap_id'],
+            'lap.source'      => $row['source'],
+            'lap.date'        => substr((string) Deposit::get($drawing, 'Date_Created'), 0, 10),
+            'lap.diameter_cm' => $number($radius, 5),
+            'lap.diameter_mm' => $number(is_numeric($radius) ? 2 * $radius : null),
+            'lap.eve'         => $number(Deposit::get($drawing, 'EVE', 'Profile_EVE')),
+        ];
+
+        return static fn(string $name): string => $own[$name]
+            ?? trim((string) ($record[$name]['val_label'] ?? $record[$name]['val'] ?? ''));
+    }
+
+    private function metadata(array $row, int $recordId, array $record, array $style, callable $value, string $app, int $scale): array
+    {
+        $set = $style['metadata'];
+        $path = $app === '' ? '' : "/{$app}/record/{$this->tb}/{$recordId}";
+        $labels = array_column($this->cfg->get("tables.{$this->tb}.fields") ?: [], 'label', 'name');
+        $fields = [];
+        foreach ($set['fields'] as $name) {
+            // Only fields the table still has, and only those that were chosen.
+            if (isset($labels[$name]) && $value($name) !== '') {
+                $fields[] = ['name' => $name, 'label' => (string) $labels[$name], 'value' => $value($name)];
+            }
+        }
+
+        return [
+            'dc' => [
+                'title'      => $row['caption'],
+                'identifier' => (string) $row['uid'],
+                'source'     => $path,
+                'date'       => $row['modified'],
+                'creator'    => $set['creator'],
+                'rights'     => $set['rights'],
+                'format'     => 'image/svg+xml',
+            ],
+            'bdus' => [
+                'application' => $app,
+                'table'       => $this->tb,
+                'record'      => (string) $recordId,
+                'lap_id'      => $row['lap_id'],
+                'scale'       => "1:{$scale}",
+                'diameter_mm' => $value('lap.diameter_mm'),
+            ],
+            'fields' => $fields,
+        ];
     }
 
     /**
@@ -116,6 +194,7 @@ final class RecordDrawings
 
             $out[] = [
                 'id'       => (int) $row['id'],
+                'uid'      => (string) $row['uid'],
                 'lap_id'   => $lapId,
                 'caption'  => $caption,
                 'source'   => (string) $row['source'],

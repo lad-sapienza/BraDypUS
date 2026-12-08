@@ -176,6 +176,17 @@ class RendererTest extends TestCase
         $this->assertContains('A', $this->texts($none));
     }
 
+    public function testTheCaptionTemplateReadsOnlyTheTemplateAsSyntax(): void
+    {
+        $values = ['a' => 'A', 'b' => '', 'tricky' => "[{{a}}]\nx"];
+        $fill = static fn(string $t): string => \Lap\Caption::fill($t, static fn(string $n): string => $values[$n] ?? '');
+
+        $this->assertSame('A · A', $fill('{{a}}[ · {{b}}] [· {{a}}]'));
+        $this->assertSame('x', $fill('x[ {{a}} {{b}}]'));
+        $this->assertSame("A\nB", $fill("{{a}}\n{{b}}\n[{{nope}}]\nB"));
+        $this->assertSame('[{{a}}] x [note]', $fill('{{tricky}} [note]'));
+    }
+
     public function testAStyleThatCannotBeUsedIsRefused(): void
     {
         $bad = [
@@ -196,8 +207,11 @@ class RendererTest extends TestCase
                 $this->assertSame('lap_style_invalid', $e->getMessage());
             }
         }
-        // null keeps the default
+        // null keeps the default, also where the default is null: a whole style can be sent back
         $this->assertSame(\Lap\Style::defaults(), \Lap\Style::resolve(['axis' => ['width' => null]]));
+        $this->assertSame(\Lap\Style::defaults(), \Lap\Style::resolve(\Lap\Style::defaults()));
+        // …and as it comes back from JSON, where 2.0 is 2
+        $this->assertSame([], \Lap\Style::custom(json_decode(json_encode(\Lap\Style::defaults()), true)));
     }
 
     public function testNothingFromTheDataBecomesMarkup(): void

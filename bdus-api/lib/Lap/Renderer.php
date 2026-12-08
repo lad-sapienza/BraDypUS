@@ -26,6 +26,9 @@ namespace Lap;
  */
 final class Renderer
 {
+    /** The names of our own metadata. */
+    public const NAMESPACE = 'https://github.com/lad-sapienza/BraDypUS/ns/lap#';
+
     private const TICK        = 1.5;     // half width of the axis break mark
     private const BREAK_GAP   = 3.0;     // object mm, as the LAP, when neither style nor drawing say
     private const BREAK_LEN   = 3.0;
@@ -40,6 +43,7 @@ final class Renderer
     /** -1 when the section goes on the right: x of geometries and label positions are mirrored */
     private float $side = 1.0;
     private int $scale = 1;
+    private string $metadata = '';
 
     private function __construct(private readonly array $drawing)
     {
@@ -47,7 +51,9 @@ final class Renderer
 
     /**
      * @param array         $drawing a stored drawing (Drawing::unpack)
-     * @param array         $options scale: 1, 2, 3… (1:n); caption: string; photo: bool; style: see Style
+     * @param array         $options scale: 1, 2, 3… (1:n); caption: string, may have several lines;
+     *                               photo: bool; style: see Style;
+     *                               metadata: { dc: {name: value}, bdus: {name: value}, fields: [{name, label, value}] }
      * @param callable|null $image   fn(array $file): ?string — the bytes of a stored photo
      * @throws LapException when the drawing has no profile
      */
@@ -126,6 +132,7 @@ final class Renderer
         $photoInFront && $this->emit('photos', $photos);
 
         $this->footer((string) ($options['caption'] ?? ''), self::flag($settings['units_cm'] ?? true));
+        $this->metadata = self::metadata((array) ($options['metadata'] ?? []));
 
         return $this->document();
     }
@@ -351,6 +358,7 @@ final class Renderer
         if ($caption !== '') {
             $y += $capital;
             $this->label('caption', $caption, $x, $y);
+            $y += substr_count($caption, "\n") * 1.2 * $this->font;
             $y += $this->mm($this->style['caption']['distance']) + 0.28 * $this->font;
         }
         if (!$bar['visible']) {
@@ -461,12 +469,10 @@ final class Renderer
             };
             $this->extent[] = [$left, $rowY - $this->font];
             $this->extent[] = [$left + $width, $rowY + $this->font * 0.3];
-            // Control characters are not allowed in XML.
-            $row = (string) preg_replace('/[^\x{9}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $row);
             $this->emit($layer, '<text x="' . self::number($x) . '" y="' . self::number($rowY) . '" font-family="'
                 . htmlspecialchars($style['family'], ENT_XML1 | ENT_QUOTES, 'UTF-8')
                 . '" font-size="' . self::number($this->font) . "\" text-anchor=\"{$anchor}\" fill=\"{$style['colour']}\">"
-                . htmlspecialchars($row, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</text>');
+                . self::escape($row) . '</text>');
         }
     }
 
@@ -488,7 +494,38 @@ final class Renderer
             . ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="'
             . implode(' ', array_map(self::number(...), [$x, $y, $w, $h]))
             . '" width="' . self::number($w / $this->scale) . 'mm" height="' . self::number($h / $this->scale) . 'mm">'
-            . $body . '</svg>';
+            . $this->metadata . $body . '</svg>';
+    }
+
+    /** Invisible on paper: what the drawing is, for programs. Dublin Core, then our own names. */
+    private static function metadata(array $data): string
+    {
+        $out = '';
+        foreach (['dc', 'bdus'] as $prefix) {
+            foreach ((array) ($data[$prefix] ?? []) as $name => $value) {
+                if ((string) $value !== '' && preg_match('/^[a-z_]+$/', (string) $name)) {
+                    $out .= "<{$prefix}:{$name}>" . self::escape((string) $value) . "</{$prefix}:{$name}>";
+                }
+            }
+        }
+        foreach ((array) ($data['fields'] ?? []) as $field) {
+            $out .= '<bdus:field name="' . self::escape($field['name']) . '" label="' . self::escape($field['label']) . '">'
+                . self::escape($field['value']) . '</bdus:field>';
+        }
+        if ($out === '') {
+            return '';
+        }
+        return '<metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"'
+            . ' xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:bdus="' . self::NAMESPACE . '">'
+            . '<rdf:Description rdf:about="">' . $out . '</rdf:Description></rdf:RDF></metadata>';
+    }
+
+    private static function escape(string $text): string
+    {
+        // Control characters are not allowed in XML.
+        $text = (string) preg_replace('/[^\x{9}\x{A}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $text);
+
+        return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private static function colour(mixed $value): string

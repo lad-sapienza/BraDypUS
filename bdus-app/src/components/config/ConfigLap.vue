@@ -18,6 +18,7 @@
       <AButton :loading="busy" :disabled="!matchField" @click="activate">
         {{ t(settings ? 'lap_save_settings' : 'lap_activate') }}
       </AButton>
+      <AButton v-if="settings" @click="router.push(`/${route.params.app}/lap-style/${tb}`)">{{ t('lap_style_title') }}</AButton>
       <AButton v-if="settings" danger :loading="busy" @click="deactivate">{{ t('lap_deactivate') }}</AButton>
     </div>
   </div>
@@ -26,6 +27,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { Button as AButton, Select as ASelect, Switch as ASwitch } from 'ant-design-vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api'
 import { useI18n } from '@/i18n'
 import { useToast } from '@/composables/useNotify'
@@ -39,6 +41,8 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
+const route  = useRoute()
+const router = useRouter()
 const toast = useToast()
 const { loadTables } = useTables()
 

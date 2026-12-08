@@ -4,7 +4,7 @@
 # Routes exercised:
 #   POST   /api/config/table/{tb}/lap
 #   DELETE /api/config/table/{tb}/lap
-#   POST   /api/lap/upload
+#   POST   /api/lap/open        (after POST /api/upload)
 #   POST   /api/lap/{tb}/preview
 #   POST   /api/lap/{tb}/import
 #   GET    /api/lap/{tb}/pending
@@ -72,15 +72,22 @@ jsonpath "$.tb"     == "lap_test_lap"
 
 
 # ── 74c. Upload, preview, import ─────────────────────────────────────
-POST {{base_url}}/{{app_name}}/api/lap/upload
+POST {{base_url}}/{{app_name}}/api/upload
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
 index: 0
-last: 1
 chunk: file,fixtures/lap_test.zip; application/zip
 HTTP 200
 [Captures]
 lap_upload: jsonpath "$.upload_id"
+
+POST {{base_url}}/{{app_name}}/api/lap/open
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}" }
+HTTP 200
+[Captures]
+lap_temp: jsonpath "$.temp_id"
 [Asserts]
 jsonpath "$.status" == "success"
 jsonpath "$.databases[0]" == "db.json"
@@ -88,7 +95,7 @@ jsonpath "$.databases[0]" == "db.json"
 POST {{base_url}}/{{app_name}}/api/lap/lap_test/preview
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+{ "temp_id": "{{lap_temp}}", "database": "db.json" }
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "success"
@@ -99,7 +106,7 @@ jsonpath "$.counts.no_record" == 1
 POST {{base_url}}/{{app_name}}/api/lap/lap_test/import
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "upload_id": "{{lap_upload}}", "database": "db.json", "source": "season one" }
+{ "temp_id": "{{lap_temp}}", "database": "db.json", "source": "season one" }
 HTTP 200
 [Asserts]
 jsonpath "$.code" == "lap_imported"
@@ -109,26 +116,33 @@ jsonpath "$.counts.new" == 2
 POST {{base_url}}/{{app_name}}/api/lap/lap_test/import
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+{ "temp_id": "{{lap_temp}}", "database": "db.json" }
 HTTP 200
 [Asserts]
-jsonpath "$.code" == "lap_upload_not_found"
+jsonpath "$.code" == "upload_not_found"
 
 # Importing the same file again changes nothing
-POST {{base_url}}/{{app_name}}/api/lap/upload
+POST {{base_url}}/{{app_name}}/api/upload
 Authorization: Bearer {{jwt}}
 [MultipartFormData]
 index: 0
-last: 1
 chunk: file,fixtures/lap_test.zip; application/zip
 HTTP 200
 [Captures]
 lap_upload: jsonpath "$.upload_id"
 
+POST {{base_url}}/{{app_name}}/api/lap/open
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "upload_id": "{{lap_upload}}" }
+HTTP 200
+[Captures]
+lap_temp: jsonpath "$.temp_id"
+
 POST {{base_url}}/{{app_name}}/api/lap/lap_test/import
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+{ "temp_id": "{{lap_temp}}", "database": "db.json" }
 HTTP 200
 [Asserts]
 jsonpath "$.counts.identical" == 2
@@ -184,7 +198,7 @@ jsonpath "$.code" == "lap_deactivated"
 POST {{base_url}}/{{app_name}}/api/lap/lap_test/preview
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
-{ "upload_id": "{{lap_upload}}", "database": "db.json" }
+{ "temp_id": "{{lap_temp}}", "database": "db.json" }
 HTTP 200
 [Asserts]
 jsonpath "$.code" == "lap_not_active"

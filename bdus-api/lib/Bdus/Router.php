@@ -290,7 +290,7 @@ class Router
         // ── Pleiades gazetteer integration ──────────────────────────────────────
         'Bdus\\Controllers\\Lap::activate'                          => 'super_admin',
         'Bdus\\Controllers\\Lap::deactivate'                        => 'super_admin',
-        'Bdus\\Controllers\\Lap::upload'                            => 'admin',
+        'Bdus\\Controllers\\Lap::open'                              => 'admin',
         'Bdus\\Controllers\\Lap::preview'                           => 'admin',
         'Bdus\\Controllers\\Lap::run'                               => 'admin',
         'Bdus\\Controllers\\Lap::pending'                           => 'admin',
@@ -622,7 +622,7 @@ class Router
             $r->addRoute('DELETE', '/api/config/table/{tb}/radiocarbon', ['Bdus\\Controllers\\Config', 'deactivateRadiocarbon']);
             $r->addRoute('POST',   '/api/config/table/{tb}/lap',  ['Bdus\\Controllers\\Lap', 'activate']);
             $r->addRoute('DELETE', '/api/config/table/{tb}/lap',  ['Bdus\\Controllers\\Lap', 'deactivate']);
-            $r->addRoute('POST',   '/api/lap/upload',             ['Bdus\\Controllers\\Lap', 'upload']);
+            $r->addRoute('POST',   '/api/lap/open',               ['Bdus\\Controllers\\Lap', 'open']);
             $r->addRoute('POST',   '/api/lap/{tb}/preview',       ['Bdus\\Controllers\\Lap', 'preview']);
             $r->addRoute('POST',   '/api/lap/{tb}/import',        ['Bdus\\Controllers\\Lap', 'run']);
             $r->addRoute('GET',    '/api/lap/{tb}/pending',       ['Bdus\\Controllers\\Lap', 'pending']);

@@ -9,19 +9,16 @@ declare(strict_types=1);
 
 namespace Lap;
 
-use File\Store;
-
 /**
  * An uploaded LAP database: a zip with the Deposit JSON and its numbered resource folders
- * (`0000/`, `0001/`…), or the JSON alone. Sent in chunks, because it is larger than the usual
- * upload limit.
+ * (`0000/`, `0001/`…), or the JSON alone. It is larger than the usual upload limit, so it arrives
+ * through the chunked upload of the imports (`Upload\Temp`).
  *
  * The content is untrusted. Nothing is ever extracted by its path: the caller asks for a JSON entry
  * the archive listed, or for a resource by bare file name, and gets the bytes.
  */
 final class Archive
 {
-    private const MAX_UPLOAD   = 2_147_483_648;   // 2 GB
     private const MAX_JSON     = 629_145_600;     // 600 MB
     private const MAX_RESOURCE = 104_857_600;     // 100 MB
     private const IGNORED      = ['_backup', '_deleted', '_thumbnails', '__MACOSX'];
@@ -34,61 +31,12 @@ final class Archive
     {
     }
 
-    private static function dir(string $projDir): string
-    {
-        return rtrim($projDir, '/') . '/lap/tmp/';
-    }
-
     /**
-     * Appends one chunk. The first one (index 0) starts a new upload and returns its id.
-     *
-     * @return string the upload id
+     * @param string $path the uploaded file
      * @throws LapException
      */
-    public static function addChunk(string $projDir, ?string $id, int $index, string $chunk): string
+    public static function open(string $path): self
     {
-        $dir = self::dir($projDir);
-        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
-            throw new LapException('lap_upload_failed');
-        }
-        if ($index === 0) {
-            self::purgeOld($dir);
-            $id = Store::newUuid();
-            file_put_contents($dir . $id . '.next', '0');
-            file_put_contents($dir . $id . '.part', '');
-        }
-        if (!Store::isUuid($id) || !is_file($dir . $id . '.next')) {
-            throw new LapException('lap_upload_not_found');
-        }
-        // Chunks are appended in order: a repeated or skipped one would corrupt the archive.
-        if ((int) file_get_contents($dir . $id . '.next') !== $index) {
-            throw new LapException('lap_upload_out_of_order');
-        }
-        clearstatcache();
-        if (filesize($dir . $id . '.part') + filesize($chunk) > self::MAX_UPLOAD) {
-            self::delete($projDir, $id);
-            throw new LapException('lap_too_large');
-        }
-        $in  = fopen($chunk, 'rb');
-        $out = fopen($dir . $id . '.part', 'ab');
-        $ok  = $in && $out && stream_copy_to_stream($in, $out) !== false;
-        $in && fclose($in);
-        $out && fclose($out);
-        if (!$ok) {
-            throw new LapException('lap_upload_failed');
-        }
-        file_put_contents($dir . $id . '.next', (string) ($index + 1));
-
-        return $id;
-    }
-
-    /** @throws LapException */
-    public static function open(string $projDir, string $id): self
-    {
-        $path = self::dir($projDir) . $id . '.part';
-        if (!Store::isUuid($id) || !is_file($path)) {
-            throw new LapException('lap_upload_not_found');
-        }
         $archive = new self($path);
         if (file_get_contents($path, false, null, 0, 2) === 'PK') {
             $zip = new \ZipArchive();
@@ -98,26 +46,6 @@ final class Archive
             $archive->zip = $zip;
         }
         return $archive;
-    }
-
-    public static function delete(string $projDir, string $id): void
-    {
-        if (!Store::isUuid($id)) {
-            return;
-        }
-        foreach (['part', 'next'] as $ext) {
-            $file = self::dir($projDir) . $id . '.' . $ext;
-            is_file($file) && @unlink($file);
-        }
-    }
-
-    private static function purgeOld(string $dir): void
-    {
-        foreach (glob($dir . '*') ?: [] as $file) {
-            if (filemtime($file) < time() - 86400) {
-                @unlink($file);
-            }
-        }
     }
 
     /**

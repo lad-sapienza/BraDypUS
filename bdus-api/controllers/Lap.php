@@ -11,13 +11,15 @@ use Lap\Archive;
 use Lap\Importer;
 use Lap\LapException;
 use Lap\Plugin;
+use Upload\Temp;
+use Upload\UploadException;
 
 /**
  * Laser Aided Profiler plugin: activation on a table and import of LAP databases.
  *
  *   POST   /api/config/table/{tb}/lap     activate, or change the settings   (super admin)
  *   DELETE /api/config/table/{tb}/lap     deactivate, data preserved         (super admin)
- *   POST   /api/lap/upload                one chunk of a zip or JSON         (admin)
+ *   POST   /api/lap/open                  take a file sent to /api/upload      (admin)
  *   POST   /api/lap/{tb}/preview          what the import would do           (admin)
  *   POST   /api/lap/{tb}/import           do it                              (admin)
  *   GET    /api/lap/{tb}/pending          drawings waiting for a record      (admin)
@@ -50,31 +52,20 @@ class Lap extends \Bdus\Controller
     }
 
     /**
-     * Multipart: chunk=<binary>, index=<0…>, upload_id (after the first chunk).
-     * Response: { status, code, upload_id, databases? } — `databases` with `last=1`.
+     * Body: { upload_id } — a zip or JSON sent beforehand to `POST /api/upload`.
+     * Response: { status, code, temp_id, databases }
      */
-    public function upload(): void
+    public function open(): void
     {
         $this->guarded('admin', function (): array {
-            $chunk = $_FILES['chunk'] ?? null;
-            if (!$chunk || $chunk['error'] !== UPLOAD_ERR_OK) {
-                throw new LapException('lap_upload_failed');
-            }
-            $id = Archive::addChunk(
-                PROJ_DIR,
-                (string) ($this->post['upload_id'] ?? ''),
-                (int) ($this->post['index'] ?? 0),
-                $chunk['tmp_name']
-            );
-            $out = ['code' => 'lap_chunk_received', 'upload_id' => $id];
-            if (!empty($this->post['last'])) {
-                $out['databases'] = Archive::open(PROJ_DIR, $id)->databases();
-            }
-            return $out;
+            $tempId = Temp::newId();
+            $path   = Temp::forCurrentUser()->claim($this->post['upload_id'] ?? null, $tempId, 'lap');
+
+            return ['code' => 'ok', 'temp_id' => $tempId, 'databases' => Archive::open($path)->databases()];
         });
     }
 
-    /** Body: { upload_id, database, source?, decisions? } */
+    /** Body: { temp_id, database, source?, decisions? } */
     public function preview(): void
     {
         $this->guarded('admin', fn(): array => ['code' => 'ok'] + $this->import(false));
@@ -87,9 +78,9 @@ class Lap extends \Bdus\Controller
             $result = ['code' => 'lap_imported'] + $this->import(true);
 
             // An archive with one database is of no further use, and it is large.
-            $id = (string) ($this->post['upload_id'] ?? '');
-            if (count(Archive::open(PROJ_DIR, $id)->databases()) === 1) {
-                Archive::delete(PROJ_DIR, $id);
+            $path = $this->archivePath();
+            if (count(Archive::open($path)->databases()) === 1) {
+                @unlink($path);
             }
             return $result;
         });
@@ -117,12 +108,19 @@ class Lap extends \Bdus\Controller
         set_time_limit(0);
 
         $importer = $this->importer();   // first: it refuses a table without the plugin
-        $archive  = Archive::open(PROJ_DIR, (string) ($this->post['upload_id'] ?? ''));
+        $archive  = Archive::open($this->archivePath());
         $database = (string) ($this->post['database'] ?? '');
         $source   = trim((string) ($this->post['source'] ?? '')) ?: basename($database, '.json');
         $decisions = $this->post['decisions'] ?? [];
 
         return $importer->run($archive, $database, $source, is_array($decisions) ? $decisions : [], $write);
+    }
+
+    /** The file opened by this user: unknown once imported, or after a day. */
+    private function archivePath(): string
+    {
+        return Temp::forCurrentUser()->path($this->post['temp_id'] ?? null, 'lap')
+            ?? throw new LapException('upload_not_found');
     }
 
     private function importer(): Importer
@@ -158,6 +156,8 @@ class Lap extends \Bdus\Controller
             $this->returnJson(['status' => 'success'] + $action());
         } catch (LapException $e) {
             $this->returnJson(['status' => 'error', 'code' => $e->getMessage(), 'detail' => $e->detail]);
+        } catch (UploadException $e) {
+            $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
         } catch (\Throwable $e) {
             $this->log->error($e);
             $this->returnJson(['status' => 'error', 'code' => 'db_error', 'detail' => $e->getMessage()]);

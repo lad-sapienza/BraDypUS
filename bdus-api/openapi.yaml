@@ -3800,31 +3800,28 @@ paths:
                 $ref: '#/components/schemas/CodedResult'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /api/lap/upload:
+  /api/lap/open:
     post:
-      operationId: postLapUpload
+      operationId: postLapOpen
       tags: [lap]
-      summary: Upload one chunk of a LAP archive
+      summary: Take an uploaded LAP archive and list its databases
       description: |
-        A zip (Deposit JSON plus its numbered folders) or the JSON alone, in order.
-        The first chunk (`index` 0) returns `upload_id`; with `last` the response lists
-        the `databases` found. An upload with one database is removed once
-        imported; any other after a day. Requires `admin`.
+        The file, a zip (Deposit JSON plus its numbered folders) or the JSON alone, is sent first
+        with `POST /api/upload`. Returns `temp_id`, for the preview and the import, and
+        `databases`. A file with one database is removed once imported; any other after a day.
+        Requires `admin`.
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
               type: object
-              required: [chunk, index]
+              required: [upload_id]
               properties:
-                chunk: { type: string, format: binary }
-                index: { type: integer }
-                upload_id: { type: string }
-                last: { type: string, description: non-empty on the final chunk }
+                upload_id: { type: string, description: returned by `POST /api/upload` }
       responses:
         '200':
-          description: "`code: lap_chunk_received` on success, or an error code"
+          description: "`code: ok` on success, or an error code"
           content:
             application/json:
               schema:
@@ -3849,9 +3846,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [upload_id, database]
+              required: [temp_id, database]
               properties:
-                upload_id: { type: string, format: uuid }
+                temp_id: { type: string, description: returned by `POST /api/lap/open` }
                 database: { type: string, description: "one of `databases`; empty when the upload is the JSON itself" }
                 source: { type: string, description: label stored with the drawings }
                 decisions: { type: object, description: "uid => {skip: true} | {record_id: n} | {create: true}" }
@@ -3880,9 +3877,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [upload_id, database]
+              required: [temp_id, database]
               properties:
-                upload_id: { type: string, format: uuid }
+                temp_id: { type: string, description: returned by `POST /api/lap/open` }
                 database: { type: string, description: "one of `databases`; empty when the upload is the JSON itself" }
                 source: { type: string, description: label stored with the drawings }
                 decisions: { type: object, description: "uid => {skip: true} | {record_id: n} | {create: true}" }

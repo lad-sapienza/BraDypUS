@@ -50,7 +50,9 @@ Activation creates the plugin table `{tb}_lap`, one row per drawing attached to 
 
 ## Upload
 
-Archives are larger than the usual upload limit, so they are sent in chunks. The zip is untrusted: only
+Archives are larger than the usual upload limit, so they use the chunked upload of the imports
+(`POST /api/upload`, `Upload\Temp`); `POST /api/lap/open` then takes the file and lists its databases.
+The zip is untrusted: only
 the chosen JSON and the resources it references are read, no entry is extracted by its path, sizes and
 extensions are checked. `_backup/`, `_deleted/` and `_thumbnails/` are ignored. An upload with a single
 database is removed once imported, any other after a day (at the next upload).
@@ -62,7 +64,7 @@ transaction, so locks and validation apply.
 
 ## Code
 
-`lib/Lap/`: `Archive` (chunked upload, safe reading), `Deposit` (reads the graph), `Drawing` (identity,
+`lib/Lap/`: `Archive` (safe reading), `Deposit` (reads the graph), `Drawing` (identity,
 comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings). Controller `Lap`.
 The settings are the `lap` attribute of the parent table and include the name of the plugin table, which
 does not change when the parent is renamed; `bdus_lap_drawings.table_name` follows the rename and is

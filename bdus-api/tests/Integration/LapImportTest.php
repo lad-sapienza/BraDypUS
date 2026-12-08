@@ -50,14 +50,11 @@ class LapImportTest extends BdusTestCase
         return new Importer(static::$db, static::$cfg, \Auth\Access::forCurrentUser(static::$db, static::$cfg), self::$dir, 'items', 1);
     }
 
-    private function upload(string $bytes, int $parts = 3): Archive
+    private function upload(string $bytes): Archive
     {
-        $id = '';
-        foreach (str_split($bytes, max(1, (int) ceil(strlen($bytes) / $parts))) as $i => $chunk) {
-            file_put_contents(self::$dir . '/chunk', $chunk);
-            $id = Archive::addChunk(self::$dir, $id, $i, self::$dir . '/chunk');
-        }
-        return Archive::open(self::$dir, $id);
+        file_put_contents(self::$dir . '/upload', $bytes);
+
+        return Archive::open(self::$dir . '/upload');
     }
 
     private function zip(array $entries): Archive
@@ -269,13 +266,30 @@ class LapImportTest extends BdusTestCase
         }
     }
 
-    public function testChunksMustArriveInOrder(): void
+    /** As the interface does: sent to /api/upload in pieces, opened, imported. */
+    public function testAnUploadedArchiveIsOpenedAndRemovedOnceImported(): void
     {
-        file_put_contents(self::$dir . '/chunk', 'abc');
-        $id = Archive::addChunk(self::$dir, '', 0, self::$dir . '/chunk');
+        $bytes = (string) file_get_contents(F::zip(self::$dir . '/in.zip', [
+            'db.json' => F::json([F::drawing('INV_001', '2029-01-01T12:00:00', '2029-01-01T12:00:00')]),
+        ]));
+        $temp   = \Upload\Temp::forCurrentUser();
+        $upload = null;
+        foreach (str_split($bytes, (int) ceil(strlen($bytes) / 3)) as $i => $chunk) {
+            file_put_contents(self::$dir . '/chunk', $chunk);
+            $upload = $temp->addChunk($upload, $i, self::$dir . '/chunk');
+        }
 
-        $this->expectExceptionMessage('lap_upload_out_of_order');
-        Archive::addChunk(self::$dir, $id, 2, self::$dir . '/chunk');
+        $call = fn(string $method, array $post): array => $this->callController(
+            $this->makeController(Lap::class, ['tb' => 'items'], $post),
+            $method
+        );
+        $opened = $call('open', ['upload_id' => $upload]);
+        $this->assertSame(['db.json'], $opened['databases']);
+
+        $post = ['temp_id' => $opened['temp_id'], 'database' => 'db.json'];
+        $this->assertSame('success', $call('preview', $post)['status']);
+        $this->assertSame('lap_imported', $call('run', $post)['code']);
+        $this->assertSame('upload_not_found', $call('preview', $post)['code']);
     }
 
     public function testRenamingTheTableKeepsPluginAndDrawings(): void
@@ -299,7 +313,7 @@ class LapImportTest extends BdusTestCase
     public function testImportIsForAdministratorsAndActivationForSuperAdministrators(): void
     {
         $calls = [
-            ['upload', 20], ['preview', 20], ['run', 20], ['pending', 20], ['attach', 20],
+            ['open', 20], ['preview', 20], ['run', 20], ['pending', 20], ['attach', 20],
             ['activate', 10], ['deactivate', 10],
         ];
         try {

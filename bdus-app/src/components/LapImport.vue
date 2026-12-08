@@ -12,7 +12,7 @@
       <AProgress v-if="progress !== null && progress < 100" :percent="progress" />
     </div>
 
-    <template v-if="uploadId">
+    <template v-if="tempId">
       <div v-if="databases.length > 1" class="lap-row">
         <label>{{ t('lap_database') }}</label>
         <ASelect v-model:value="database" :options="databases.map(d => ({ value: d, label: d }))" class="lap-input" />
@@ -24,7 +24,7 @@
     </template>
 
     <div class="lap-actions">
-      <AButton :loading="busy" :disabled="!tb || !uploadId || (imported && databases.length < 2)" @click="send('preview')">{{ t('preview') }}</AButton>
+      <AButton :loading="busy" :disabled="!tb || !tempId || (imported && databases.length < 2)" @click="send('preview')">{{ t('preview') }}</AButton>
       <AButton type="primary" :loading="busy" :disabled="!previewed" @click="send('import')">{{ t('import_run') }}</AButton>
     </div>
 
@@ -110,11 +110,8 @@ import { useI18n } from '@/i18n'
 const props = defineProps({ tables: { type: Array, required: true } })
 const { t } = useI18n()
 
-// The server limits one request, not the archive: it is sent in pieces.
-const CHUNK = 8 * 1024 * 1024
-
 const tb        = ref(props.tables.length === 1 ? props.tables[0].name : null)
-const uploadId  = ref(null)
+const tempId  = ref(null)
 const databases = ref([])
 const database  = ref('')
 const source    = ref('')
@@ -153,36 +150,28 @@ async function run(action) {
 
 function onFile(event) {
   const file = event.target.files[0]
-  uploadId.value = null
+  tempId.value = null
   forget()
   if (!file) return
   run(async () => {
-    let id = ''
     progress.value = 0
-    for (let index = 0, from = 0; from < file.size; index++, from += CHUNK) {
-      const last = from + CHUNK >= file.size
-      const res = await api.uploadMulti(
-        '/api/lap/upload',
-        { chunk: file.slice(from, from + CHUNK) },
-        { index, upload_id: id, last: last ? 1 : '' },
-      )
-      if (res.status !== 'success') return fail(res)
-      id = res.upload_id
-      progress.value = Math.min(100, Math.round(((from + CHUNK) / file.size) * 100))
-      if (last) {
-        databases.value = res.databases
-        database.value  = res.databases[0] ?? ''
-        source.value    = (database.value || file.name).replace(/^.*\//, '').replace(/\.(json|zip)$/i, '')
-        uploadId.value  = id
-      }
-    }
+    const up = await api.uploadChunked(file, done => {
+      progress.value = Math.round((done / file.size) * 100)
+    })
+    if (up.status !== 'success') return fail(up)
+    const res = await api.post('/api/lap/open', { upload_id: up.upload_id })
+    if (res.status !== 'success') return fail(res)
+    databases.value = res.databases
+    database.value  = res.databases[0] ?? ''
+    source.value    = (database.value || file.name).replace(/^.*\//, '').replace(/\.(json|zip)$/i, '')
+    tempId.value    = res.temp_id
   })
 }
 
 function send(step) {
   run(async () => {
     const res = await api.post(`/api/lap/${tb.value}/${step}`, {
-      upload_id: uploadId.value,
+      temp_id:   tempId.value,
       database:  database.value,
       source:    source.value,
       decisions: decisions.value,
@@ -211,7 +200,7 @@ function attach(which) {
 }
 
 watch(tb, () => { forget(); run(loadPending) }, { immediate: true })
-watch([database, uploadId], forget)
+watch([database, tempId], forget)
 
 // ── Preview table ────────────────────────────────────────────────────────
 const unattached = (r) => ['no_record', 'no_id', 'ambiguous', 'chosen', 'create'].includes(r.match)

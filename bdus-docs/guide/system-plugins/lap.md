@@ -6,10 +6,11 @@ title: Laser Aided Profiler
 
 The LAP plugin imports the pottery drawings made with the
 [Laser Aided Profiler](https://www.laseraidedprofiler.com) and attaches them to the records of your
-pottery table. Databases of different seasons can be imported one after the other, in any order.
+pottery table. Databases of different seasons can be imported one after the other, in any order, and
+exported back for the LAP.
 
 The plugin is not made or endorsed by the authors of the Laser Aided Profiler. It reads the JSON files
-their software saves. Exporting back to the LAP is not available yet.
+their software saves, and writes files of the same format.
 
 ## Enabling the plugin
 
@@ -78,6 +79,7 @@ not its id, the preview marks it and the CSV includes it.
 - A drawing is recognised by its **creation date and time**, not by its id: renaming ids in the LAP
   does not create duplicates.
 - A newer version never loses a photo that was imported with an older one.
+- The reconstruction of a drawing is replaced by that of a newer version, when the file brings one.
 - Two different drawings with the same id are both kept and marked in the preview.
 
 If a merged LAP database has lost its photos, import the yearly databases too, in any order.
@@ -99,6 +101,25 @@ import; they are not saved in **Files**.
   similarly, not identically.
 - Of a photo the SVG embeds only the part the drawing shows: cropped to the cut, white outside it, as
   JPEG. The imported photo stays as it is.
+
+## Exporting back to the LAP
+
+In the list of a table with the plugin, an administrator opens **Export → LAP drawings (zip)**:
+
+- with a search (text, filters or SQL), the zip holds the drawings of the records found;
+- without a search, it holds every drawing of the table, **the waiting ones too**.
+
+Unzip it and open `lap_data.json` with the LAP software. Keep the numbered folders (`0000`, `0001`…)
+next to it: they hold the photos and the other files.
+
+The zip is a new database made from what BraDypUS keeps, not a copy of the files you imported:
+
+- seasons imported one after the other are one database;
+- the data of each drawing are those of its newest version, with the photos an older one had;
+- empty drawings, which are never imported, are not there;
+- internal ids and file locations are new, and a file may be renamed to keep names unique.
+
+Changes made in BraDypUS to the records or to the `{table}_lap` summary do not go into the zip.
 
 ## Where the data are
 

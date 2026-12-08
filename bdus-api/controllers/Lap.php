@@ -8,15 +8,18 @@
 namespace Bdus\Controllers;
 
 use Lap\Archive;
+use Lap\Exporter;
 use Lap\Importer;
 use Lap\LapException;
 use Lap\Plugin;
 use Lap\RecordDrawings;
+use SQL\ExportSearch;
+use SQL\QueryFromRequest;
 use Upload\Temp;
 use Upload\UploadException;
 
 /**
- * Laser Aided Profiler plugin: activation on a table and import of LAP databases.
+ * Laser Aided Profiler plugin: activation on a table, import and export of LAP databases.
  *
  *   POST   /api/config/table/{tb}/lap     activate, or change the settings   (super admin)
  *   DELETE /api/config/table/{tb}/lap     deactivate, data preserved         (super admin)
@@ -25,6 +28,7 @@ use Upload\UploadException;
  *   POST   /api/lap/{tb}/import           do it                              (admin)
  *   GET    /api/lap/{tb}/pending          drawings waiting for a record      (admin)
  *   POST   /api/lap/{tb}/attach           attach waiting drawings            (admin)
+ *   GET    /api/lap/{tb}/export           the drawings as a LAP database       (admin)
  *   GET    /api/lap/{tb}/record/{id}      the drawings of a record           (read)
  *   GET    /api/lap/{tb}/drawing/{drawing} one drawing as SVG                (read)
  */
@@ -102,6 +106,64 @@ class Lap extends \Bdus\Controller
 
             return ['code' => 'lap_attached', 'attached' => $this->importer()->attachPending(is_array($decisions) ? $decisions : null)];
         });
+    }
+
+    /**
+     * Query: the search parameters of the record export (`filter`, `qt`, `q`). Without them every
+     * drawing of the table is exported, the waiting ones too.
+     * Response: application/zip; errors are the usual JSON.
+     */
+    public function export(): void
+    {
+        if (!\Auth\Authorization::can('admin')) {
+            $this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+            return;
+        }
+        $zip = null;
+        try {
+            set_time_limit(0);
+            $tb = $this->table();
+            if (Plugin::settings($this->cfg, $tb) === null) {
+                throw new LapException('lap_not_active');
+            }
+            $recordIds = $this->searched($tb);
+
+            $zip = (string) tempnam(sys_get_temp_dir(), 'lapzip');
+            $result = (new Exporter($this->db, rtrim(PROJ_DIR, '/'), $tb))->write($zip, $recordIds);
+            if ($result['missing']) {
+                $this->log->warning("LAP export of {$tb}: {$result['missing']} resources are not on disk");
+            }
+
+            header('Content-Type: application/zip');
+            header(sprintf('Content-Disposition: attachment; filename="lap_%s_%s.zip"', $tb, date('Ymd_His')));
+            header('Content-Length: ' . filesize($zip));
+            header('Cache-Control: private, no-store');
+            \File\Send::file($zip);
+        } catch (LapException $e) {
+            $this->returnJson(['status' => 'error', 'code' => $e->getMessage()]);
+        } catch (\InvalidArgumentException $e) {
+            $this->returnJson(['status' => 'error', 'code' => 'invalid_parameters', 'detail' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            $this->log->error($e);
+            $this->returnJson(['status' => 'error', 'code' => 'db_error']);
+        } finally {
+            $zip && is_file($zip) && unlink($zip);
+        }
+    }
+
+    /** @return list<int>|null ids of the records the search finds; null when there is no search */
+    private function searched(string $tb): ?array
+    {
+        $search = ExportSearch::fromParams($this->get['filter'] ?? null, $this->get['qt'] ?? null, $this->get['q'] ?? null);
+        if ($search['type'] === 'all') {
+            return null;
+        }
+        $query = new QueryFromRequest($this->db, $this->cfg, ['tb' => $tb, 'fields' => ['id' => 'id']] + $search, false);
+        $ids = [];
+        foreach ($query->iterateResults() as $row) {
+            $ids[] = (int) $row['id'];
+        }
+        return $ids;
     }
 
     /** Anyone who may read the record may see its drawings. */

@@ -12,6 +12,7 @@
           <AMenuItem key="export-csv">CSV</AMenuItem>
           <AMenuItem key="export-xlsx">XLSX</AMenuItem>
           <AMenuItem key="export-json">JSON</AMenuItem>
+          <AMenuItem v-if="withLap" key="export-lap">{{ t('lap_export') }}</AMenuItem>
         </ASubMenu>
         <AMenuDivider />
         <AMenuItem key="chart"><BarChartOutlined /> {{ t('create_chart_from_search') }}</AMenuItem>
@@ -45,6 +46,7 @@
             <div class="col-toggler-item" @click="exportAs('csv')"><FileOutlined /><span>CSV</span></div>
             <div class="col-toggler-item" @click="exportAs('xlsx')"><FileExcelOutlined /><span>XLSX</span></div>
             <div class="col-toggler-item" @click="exportAs('json')"><FileTextOutlined /><span>JSON</span></div>
+            <div v-if="withLap" class="col-toggler-item" @click="exportAs('lap')"><FileZipOutlined /><span>{{ t('lap_export') }}</span></div>
           </div>
         </div>
       </template>
@@ -99,15 +101,16 @@
 // The record list's result actions: columns, export, saved searches, chart,
 // map, timeline, matrix, new record — as an icon row, or behind one "⋯" menu on
 // small screens. The state it needs arrives as reactive objects from DataView.
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   ApartmentOutlined, BarChartOutlined, CalendarOutlined, CompassOutlined, DownloadOutlined, EllipsisOutlined,
-  FileExcelOutlined, FileOutlined, FileTextOutlined, PlusOutlined, PushpinOutlined, TableOutlined,
+  FileExcelOutlined, FileOutlined, FileTextOutlined, FileZipOutlined, PlusOutlined, PushpinOutlined, TableOutlined,
 } from '@ant-design/icons-vue'
 import {
   Divider as ADivider, Popover as APopover, Modal as AModal, Button as AButton, Dropdown as ADropdown, Menu as AMenu,
 } from 'ant-design-vue'
 import { useI18n } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
 import SavedQueriesPanel from '@/components/SavedQueriesPanel.vue'
 import ColumnList from './ColumnList.vue'
 
@@ -124,6 +127,8 @@ const AMenuItem    = AMenu.Item
 const ASubMenu     = AMenu.SubMenu
 const AMenuDivider = AMenu.Divider
 const { t } = useI18n()
+const auth  = useAuthStore()
+const withLap = computed(() => !!(props.table?.lap && auth.user?.can_admin))
 
 const columnsOpen    = ref(false)   // the popover (icon row)
 const exportOpen     = ref(false)

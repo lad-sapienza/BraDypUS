@@ -2,7 +2,8 @@
 
 Import of [Laser Aided Profiler](https://www.laseraidedprofiler.com) (LAP) pottery drawings, stored by
 the LAP in [Deposit](https://github.com/demjanp/deposit) databases. **Phase 1 (import and merge) is
-implemented** ([user guide](/guide/system-plugins/lap)); SVG drawing (phase 2) is implemented; export back to the LAP and plates are later phases.
+implemented** ([user guide](/guide/system-plugins/lap)), as are the SVG drawing (phase 2) and the
+export back to the LAP (phase 3); plates are a later phase.
 
 ## Principles
 
@@ -40,6 +41,8 @@ Activation creates the plugin table `{tb}_lap`, one row per drawing attached to 
 - An incoming drawing **older** (by `Date_Modified`) than the stored one never overwrites it.
 - A database that lacks an image never removes an image already stored; an older database that has it
   fills it in. The result does not depend on the order of the imports.
+- The sample's own resources (the reconstruction) are replaced by those of a newer version that
+  brings them; the photos already stored are kept.
 - Two different drawings with the same LAP id are both kept and reported in the preview.
 - A drawing with no matching record waits in `bdus_lap_drawings`; it can be attached later, or a record
   can be created for it.
@@ -93,11 +96,28 @@ In the output a photo is cropped to the rectangle around its mask and painted wh
 Later: settings for graphic norms (the LAP's are not optimal for publication), measures derived from the profile (preserved height, maximum and base diameter, wall
 thickness; capacity only for complete profiles).
 
+## Export
+
+`GET /api/lap/{tb}/export` (`Lap\Exporter`, administrators) writes a zip with `lap_data.json` and the
+folders `0000/`, `0001/`… (5000 files each). It takes the search parameters of the record export.
+
+Object ids, class and relation declarations and resource URLs are made anew; everything else is written
+as stored. What a Deposit database needs, found in its published source (GPL-3.0; behaviour only,
+nothing copied):
+
+- every descriptor name is declared as a class too, or its value is dropped;
+- object-valued descriptors carry their `dtype`; object ids are integers; relations go both ways;
+- with `local_folder` null, a stored resource is found by bare file name in the numbered folders next to
+  the JSON. File names are therefore unique across folders, without regard to case.
+
+The JSON is ASCII, and whole decimal numbers keep their `.0`. On the data of the pilot project the
+export imports again with every drawing identical. **Not yet verified: opening it in the LAP.**
+
 ## Code
 
 `lib/Lap/`: `Archive` (safe reading), `Deposit` (reads the graph), `Drawing` (identity,
 comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings), `Geometry` (WKT),
-`Renderer` (SVG; no I/O), `Cutout` (photo), `RecordDrawings`. Controller `Lap`.
+`Renderer` (SVG; no I/O), `Cutout` (photo), `RecordDrawings`, `Exporter`. Controller `Lap`.
 The settings are the `lap` attribute of the parent table and include the name of the plugin table, which
 does not change when the parent is renamed; `bdus_lap_drawings.table_name` follows the rename and is
 cleared when the table is dropped.

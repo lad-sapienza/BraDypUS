@@ -360,12 +360,13 @@ async function getBlob(path) {
  *
  * @param {string} path      REST path, optionally with a query string
  * @param {string} [fallbackName] used when the response has no filename
+ * @param {{ binary?: boolean }} [options] binary: the file is never JSON, so a JSON answer is an error
  */
-async function download(path, fallbackName = 'download') {
+async function download(path, fallbackName = 'download', { binary = false } = {}) {
   await _guardRefresh()
   const res = await fetch(apiUrl(path), { headers: { ..._bearer() }, credentials: CREDENTIALS })
   if (res.status === 401) { _handle401(); throw new Error('Unauthenticated') }
-  if (!res.ok) {
+  if (!res.ok || (binary && res.headers.get('Content-Type')?.includes('application/json'))) {
     let body = null
     try { body = await res.json() } catch { /* non-JSON error body */ }
     throw new Error(body?.code ?? `${path} — HTTP ${res.status}`)

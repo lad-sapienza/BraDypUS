@@ -10,6 +10,7 @@
 #   POST   /api/lap/{tb}/import
 #   GET    /api/lap/{tb}/pending
 #   POST   /api/lap/{tb}/attach
+#   GET    /api/lap/{tb}/export
 #
 # Uses its own table, lap_test. fixtures/lap_test.zip holds two drawings
 # (LAP001-D1 with a photo, LAP999 with no matching record).
@@ -199,7 +200,29 @@ jsonpath "$.code" == "lap_attached"
 jsonpath "$.attached" == 1
 
 
-# ── 74e. Saving the table settings keeps the plugin; deactivate ──────
+# ── 74e. Export back to the LAP: everything, or the records of a search
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/export
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "application/zip"
+header "Content-Disposition" startsWith "attachment"
+bytes startsWith hex,504b0304;
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/export?qt=fast&q=LAP001
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "application/zip"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/export?qt=fast&q=nothing-like-this
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_nothing_to_export"
+
+
+# ── 74f. Saving the table settings keeps the plugin; deactivate ──────
 PUT {{base_url}}/{{app_name}}/api/config/table/lap_test
 Authorization: Bearer {{jwt}}
 Content-Type: application/json

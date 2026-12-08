@@ -45,7 +45,7 @@ final class LapFixture
         ];
     }
 
-    /** @param list<array> $drawings */
+    /** @param list<array> $drawings; a child is [class, descriptors, tags?], a tag [class, descriptors] */
     public static function json(array $drawings, string $sampleClass = 'Sample'): string
     {
         $nodes = $relations = $members = [];
@@ -54,12 +54,20 @@ final class LapFixture
             $sid = ++$n;
             $nodes[] = ['id' => $sid, 'data' => ['descriptors' => $drawing['sample']]];
             $members[] = ['src' => $sampleClass, 'tgt' => $sid];
-            foreach ($drawing['children'] as [$class, $descriptors]) {
+            foreach ($drawing['children'] as $child) {
+                [$class, $descriptors] = $child;
                 $cid = ++$n;
                 $nodes[] = ['id' => $cid, 'data' => ['descriptors' => $descriptors]];
                 $members[] = ['src' => $class, 'tgt' => $cid];
                 $relations[] = ['src' => $sid, 'tgt' => $cid, 'lbl' => 'Drawn'];
                 $relations[] = ['src' => $cid, 'tgt' => $sid, 'lbl' => '~Drawn'];
+                foreach ($child[2] ?? [] as [$tagClass, $tag]) {
+                    $tid = ++$n;
+                    $nodes[] = ['id' => $tid, 'data' => ['descriptors' => $tag]];
+                    $members[] = ['src' => $tagClass, 'tgt' => $tid];
+                    $relations[] = ['src' => $cid, 'tgt' => $tid, 'lbl' => 'Tagged'];
+                    $relations[] = ['src' => $tid, 'tgt' => $cid, 'lbl' => '~Tagged'];
+                }
             }
         }
         $graph = static fn(array $no, array $re): array => ['directed' => true, 'multigraph' => true, 'graph' => [], 'nodes' => $no, 'relations' => $re];
@@ -69,7 +77,7 @@ final class LapFixture
             'class_relation_graph'   => $graph([], []),
             'class_membership_graph' => $graph([], $members),
             'deposit_version'        => '1.0',
-        ]);
+        ], JSON_PRESERVE_ZERO_FRACTION);   // as the LAP writes its numbers
     }
 
     /** @param array<string, string> $entries entry name => content */

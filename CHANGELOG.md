@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **LAP export.** From the list of a table with the plugin, an administrator downloads the drawings of the
+  records found, or all of them, as a zip the LAP can read (new `GET /api/lap/{tb}/export`).
 - **LAP drawings.** A record with imported LAP drawings shows them and offers each as SVG at 1:1, 1:2
   or 1:3, with or without the photo, of which only the cut-out is embedded (new `GET /api/lap/{tb}/record/{id}` and
   `GET /api/lap/{tb}/drawing/{drawing}`, read access to the record).

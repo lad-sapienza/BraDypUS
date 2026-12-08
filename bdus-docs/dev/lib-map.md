@@ -258,7 +258,7 @@ See [Groups & permissions](./groups-permissions#record-layouts-per-group).
 removal after a day); `Upload\JsonStream` reads JSON and GeoJSON item by item. Used by the
 `Upload` and `Import` controllers.
 
-### `Lap\` — Laser Aided Profiler import
+### `Lap\` — Laser Aided Profiler import, drawing and export
 
 See [the LAP plugin plan](/dev/lap-plan#code).
 

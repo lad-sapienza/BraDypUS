@@ -3982,6 +3982,38 @@ paths:
                 $ref: '#/components/schemas/CodedResult'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/lap/{tb}/export:
+    get:
+      operationId: getLapExportByTb
+      tags: [lap]
+      summary: Export drawings as a LAP database
+      description: |
+        A zip with the Deposit JSON (`lap_data.json`) and its resource folders (`0000/`, `0001/`…).
+        Takes the search parameters of the record export (`filter`, or `qt` and `q`): only the
+        drawings of the records found. Without them every drawing of the table, the waiting ones
+        too. Requires `admin`.
+      parameters:
+        - $ref: '#/components/parameters/tb'
+        - name: qt
+          in: query
+          schema: { type: string, enum: [fast, expert, filter, advanced] }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: 'filter[{field}][{op}]'
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: The zip; or JSON with an error code (`lap_nothing_to_export`, `lap_not_active`)
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/config/table/{tb}/radiocarbon:
     post:
       operationId: postConfigTableRadiocarbonByTb

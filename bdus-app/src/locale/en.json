@@ -1886,6 +1886,8 @@
   "invalid_block_config": "The block configuration is not valid",
   "block_not_found": "Block not found",
   "block_confirm_delete": "Delete this block?",
+  "lap_export": "LAP drawings (zip)",
+  "lap_nothing_to_export": "No LAP drawing to export",
   "lap_drawings": "LAP drawings",
   "lap_drawing_scale": "Scale",
   "lap_drawing_with_photo": "With photo",

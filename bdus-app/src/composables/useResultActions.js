@@ -1,6 +1,8 @@
 import { useRoute, useRouter } from 'vue-router'
 import { api, filterToSearchParams } from '@/api'
 import { useListNavigation } from '@/stores/listNavigation'
+import { useToast } from '@/composables/useNotify'
+import { useI18n } from '@/i18n'
 import { SEARCH, geofaceQuery } from '@/utils/recordQuery'
 
 /**
@@ -17,6 +19,8 @@ export function useResultActions({ table, query, list }) {
   const route   = useRoute()
   const router  = useRouter()
   const listNav = useListNavigation()
+  const toast   = useToast()
+  const { t }   = useI18n()
 
   const app = () => route.params.app
   const tb  = () => table.value?.name
@@ -86,7 +90,9 @@ export function useResultActions({ table, query, list }) {
    * answers with Content-Disposition: attachment.
    */
   function exportAs(format) {
-    const qs = new URLSearchParams({ format })
+    // `lap` is not a format of the records: it is the drawings of those found.
+    const lap = format === 'lap'
+    const qs = new URLSearchParams(lap ? {} : { format })
     if (query.activeSearch.value === SEARCH.FILTER && query.activeFilter.value) {
       // Bracket notation, so PHP parses the filter as a nested array.
       filterToSearchParams(query.activeFilter.value).forEach((v, k) => qs.set(k, v))
@@ -95,10 +101,15 @@ export function useResultActions({ table, query, list }) {
       if (route.query.q)  qs.set('q',  route.query.q)
     }
     // fetch + blob: a new tab would not carry the Authorization header.
+    const name = encodeURIComponent(tb() ?? '')
     return api.download(
-      `/api/records/${encodeURIComponent(tb() ?? '')}/export?${qs.toString()}`,
-      `${tb() ?? 'export'}.${format}`,
-    ).catch(e => { console.error('export failed', e) })
+      `${lap ? `/api/lap/${name}` : `/api/records/${name}`}/export?${qs.toString()}`,
+      `${tb() ?? 'export'}.${lap ? 'zip' : format}`,
+      { binary: lap },
+    ).catch(e => {
+      console.error('export failed', e)
+      toast.add({ severity: 'error', summary: t(e.message), life: 5000 })
+    })
   }
 
   return { addRecord, openRecord, openGeoface, createChart, openTimeline, openMatrix, exportAs }

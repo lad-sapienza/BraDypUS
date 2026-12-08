@@ -1886,6 +1886,8 @@
   "invalid_block_config": "La configurazione del blocco non è valida",
   "block_not_found": "Blocco non trovato",
   "block_confirm_delete": "Eliminare questo blocco?",
+  "lap_export": "Disegni LAP (zip)",
+  "lap_nothing_to_export": "Nessun disegno LAP da esportare",
   "lap_drawings": "Disegni LAP",
   "lap_drawing_scale": "Scala",
   "lap_drawing_with_photo": "Con foto",

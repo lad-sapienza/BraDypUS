@@ -217,6 +217,7 @@ function devSidebar() {
         { text: 'Removing the data levels (plan)', link: '/dev/levels-removal-plan' },
         { text: 'One image, one web server (plan)', link: '/dev/single-server-plan' },
         { text: 'Files as a first-class table (plan)', link: '/dev/files-as-table-plan' },
+          { text: 'Database actions (plan)', link: '/dev/db-actions-plan' },
       ],
     },
     {

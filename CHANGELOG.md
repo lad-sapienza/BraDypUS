@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   In the interface: Configuration → Database actions (with function templates to copy) and an
   **Actions** button on a record and on the results of a search.
 
+### Fixed
+
+- **MySQL / MariaDB backups include stored functions and procedures** (`mysqldump --routines`), and
+  use the configured database port.
+- **Restoring a MySQL / MariaDB backup brings back views and triggers.** Views were silently left
+  out and a trigger made the restore fail: the file is now run by the `mysql` client (which must be
+  in `PATH`), and routines, views and triggers are created as the application's database user.
+
 ## [5.34.1] - 2026-12-08
 
 ### Fixed

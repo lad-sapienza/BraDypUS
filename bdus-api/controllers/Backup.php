@@ -14,7 +14,6 @@ namespace Bdus\Controllers;
  *   - restoreBackup()   kept; response format updated to v5 convention
  */
 
-use \Spatie\DbDumper\Databases\MySql;
 use \Spatie\DbDumper\Databases\PostgreSql;
 use \Spatie\DbDumper\Compressors\GzipCompressor;
 
@@ -91,16 +90,9 @@ class Backup extends \Bdus\Controller
 
       switch ($this->db->getEngine()) {
         case 'mysql':
-          $bup = MySql::create()
-            ->setDbName($this->cfg->get('main.db_name'))
-            ->setUserName($this->cfg->get('main.db_username'))
-            ->setPassword($this->cfg->get('main.db_password'));
-
-          $host = $this->cfg->get('main.db_host');
-          if ($host && $host !== '') {
-            $bup->setHost($host);
-          }
-          break;
+          $this->mysqlDump()->dump($file);
+          $this->returnJson(['status' => 'success', 'code' => 'ok_backup']);
+          return;
 
         case 'pgsql':
           // Binary path NOT set: Spatie uses pg_dump from the system PATH.
@@ -114,6 +106,9 @@ class Backup extends \Bdus\Controller
           $host = $this->cfg->get('main.db_host');
           if ($host && $host !== '') {
             $bup->setHost($host);
+          }
+          if ($port = (int) $this->cfg->get('main.db_port')) {
+            $bup->setPort($port);
           }
           break;
 
@@ -250,8 +245,12 @@ class Backup extends \Bdus\Controller
         return;
       }
 
-      $restore = new \DB\BigRestore($this->db, $this->db->getEngine() === 'sqlite');
-      $restore->runImport(PROJ_DIR . 'backups/' . $file);
+      $path = PROJ_DIR . 'backups/' . $file;
+      if ($this->db->getEngine() === 'mysql') {
+        $this->mysqlDump()->restore($path);
+      } else {
+        (new \DB\BigRestore($this->db, true))->runImport($path);
+      }
 
       $this->returnJson(['status' => 'success', 'code' => 'ok_backup_restored']);
 
@@ -262,6 +261,17 @@ class Backup extends \Bdus\Controller
   }
 
   // ── Private helpers ───────────────────────────────────────────────────────
+
+  private function mysqlDump(): \DB\MysqlDump
+  {
+    return new \DB\MysqlDump(
+      (string) $this->cfg->get('main.db_name'),
+      (string) $this->cfg->get('main.db_username'),
+      (string) $this->cfg->get('main.db_password'),
+      $this->cfg->get('main.db_host') ?: null,
+      (int) $this->cfg->get('main.db_port') ?: null,
+    );
+  }
 
   /**
    * Builds the absolute destination path for a new backup file.

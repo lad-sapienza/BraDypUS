@@ -41,6 +41,7 @@ without going through a lib/ abstraction.
 | `DB\DB` | `lib/DB/DB.php` | PDO wrapper (SQLite / MySQL / PostgreSQL) |
 | `DB\DBInterface` | `lib/DB/DBInterface.php` | DB contract |
 | `DB\DBException` | `lib/DB/DBException.php` | DB exceptions |
+| `DB\MysqlDump` | `lib/DB/MysqlDump.php` | MySQL/MariaDB backup (`mysqldump --routines`) and restore (`mysql` client, `DEFINER` removed) |
 | `DB\Inspect` | `lib/DB/Inspect.php` | Engine-dispatch for schema introspection |
 | `DB\Inspect\Mysql` | `lib/DB/Inspect/Mysql.php` | MySQL introspection |
 | `DB\Inspect\Postgres` | `lib/DB/Inspect/Postgres.php` | PostgreSQL introspection |

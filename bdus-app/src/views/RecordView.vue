@@ -58,6 +58,7 @@
             <template #icon><HistoryOutlined /></template>
             {{ t('version_history') }}
           </AButton>
+          <DbActionMenu v-if="!isNew" :actions="dbActions" :record-id="id" @done="fetchRecord" />
           <AButton
             v-if="!isNew && record.metadata?.can_duplicate"
             size="small"
@@ -383,6 +384,8 @@ import PleiadesSection        from '@/components/record/PleiadesSection.vue'
 import OsteologySection       from '@/components/record/osteology/OsteologySection.vue'
 import ChronoDensityPanel     from '@/components/record/ChronoDensityPanel.vue'
 import RecordVersionsDrawer   from '@/components/record/RecordVersionsDrawer.vue'
+import DbActionMenu           from '@/components/dbactions/DbActionMenu.vue'
+import { useDbActions }       from '@/composables/useDbActions'
 import { validateField }      from '@/utils/fieldValidation'
 import { isEditShortcut }     from '@/utils/recordShortcuts'
 import { editableRowFields }  from '@/utils/pluginRows'
@@ -398,6 +401,8 @@ const { responseMessage } = api
 const tb = computed(() => route.params.tb)
 const id = computed(() => route.params.id === 'new' ? null : route.params.id)
 const isNew = computed(() => !id.value)
+
+const { actions: dbActions } = useDbActions(tb, 'record')
 
 /**
  * Where the back-link returns to.

@@ -98,6 +98,7 @@ const ConfigGeoface    = defineAsyncComponent(() => import('@/components/config/
 const ConfigApiKeys    = defineAsyncComponent(() => import('@/components/config/ApiKeysPanel.vue'))
 const ConfigMcp        = defineAsyncComponent(() => import('@/components/config/McpPanel.vue'))
 const ConfigImages     = defineAsyncComponent(() => import('@/components/config/ConfigImages.vue'))
+const ConfigDbActions  = defineAsyncComponent(() => import('@/components/config/DbActionsPanel.vue'))
 const ConfigCharMaps   = defineAsyncComponent(() => import('@/components/config/CharMapsPanel.vue'))
 const ConfigRelations  = defineAsyncComponent(() => import('@/components/config/ConfigRelations.vue'))
 const ConfigTableForm  = defineAsyncComponent(() => import('@/components/config/ConfigTableForm.vue'))
@@ -139,6 +140,7 @@ const PANEL_LABEL_KEY = {
   images:     'images',
   geoface:    'geoface',
   charmaps:   'char_maps_title',
+  dbactions:  'db_actions',
   apikeys:    'api_keys',
   mcp:        'mcp_title',
   relations:  'cfg_relations',
@@ -162,6 +164,7 @@ const activeComponent = computed(() => {
   if (panel.value === 'images')     return ConfigImages
   if (panel.value === 'geoface')    return ConfigGeoface
   if (panel.value === 'charmaps')   return ConfigCharMaps
+  if (panel.value === 'dbactions')  return ConfigDbActions
   if (panel.value === 'apikeys')    return ConfigApiKeys
   if (panel.value === 'mcp')        return ConfigMcp
   if (panel.value === 'relations')  return ConfigRelations

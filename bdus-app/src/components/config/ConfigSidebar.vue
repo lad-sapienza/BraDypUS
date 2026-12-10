@@ -50,6 +50,15 @@
       </button>
       <button
         class="cfg-action-btn"
+        :class="{ active: active === 'dbactions' }"
+        @click="$emit('select', 'dbactions')"
+        :title="t('db_actions')"
+      >
+        <ThunderboltOutlined />
+        <span>{{ t('db_actions') }}</span>
+      </button>
+      <button
+        class="cfg-action-btn"
         :class="{ active: active === 'apikeys' }"
         @click="$emit('select', 'apikeys')"
         :title="t('api_keys')"
@@ -155,7 +164,7 @@
 </template>
 
 <script setup>
-import { ApartmentOutlined, BarsOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined, DatabaseOutlined, ExportOutlined, FontSizeOutlined, KeyOutlined, LoadingOutlined, PictureOutlined, PlusOutlined, RobotOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, BarsOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined, DatabaseOutlined, ExportOutlined, FontSizeOutlined, KeyOutlined, LoadingOutlined, PictureOutlined, PlusOutlined, RobotOutlined, SettingOutlined, UnorderedListOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import Sortable       from 'sortablejs'
 import { useConfigStore } from '@/stores/config'

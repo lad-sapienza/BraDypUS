@@ -389,6 +389,12 @@ placeholder `{{attribution}}`): it is drawn on derived versions only, and the or
 Originals and derived versions are served without authentication and ids are sequential.
 :::
 
+## Database actions <Badge type="tip" text="v5.35.0" />
+
+An administrator can run the [database functions registered as actions](../setup/database-actions):
+`GET /{app}/api/db-actions?tb=`, `POST /{app}/api/db-action/{id}/preview` and `/run`. They need a
+user's token: API keys cannot run actions.
+
 ## Other useful endpoints
 
 | Request | Returns |

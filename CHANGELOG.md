@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   transaction, a time limit and a limit on the number of records, the earlier state of each changed
   record in its history, and a log of who ran what.
   In the interface: Configuration → Database actions (with function templates to copy) and an
-  **Actions** button on a record and on the results of a search.
+  **Actions** button on a record and on the results of a search. See the guide, *Setup → Database
+  actions*.
 
 ### Fixed
 

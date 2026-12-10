@@ -234,6 +234,11 @@ the app, the schema validator (Config → Validation).
   allow, so recommend a dedicated key at level Enter with a group, and SQL views (not layouts) for
   columns that must stay private. Everything it reads goes to the model's provider: say so. Do not
   switch it on, enable writing or deleting, or create API keys unless the user asks.
+- **Database actions**, optional (Config → Database actions, guide: `guide/setup/database-actions.md`):
+  an operation specific to the project, on one record or on the results of a search, written as a
+  database function and offered as a button. **PostgreSQL or MariaDB/MySQL only** (consider this
+  when choosing the engine), run by administrators only (not group users or API keys). Mention it
+  if the user describes such an operation; do not create functions or register actions unless asked.
 - Print templates, map layers (GeoFace), Zotero, Pleiades, backups.
 
 ## If you cannot call the API (plain chat, no shell, no HTTP)

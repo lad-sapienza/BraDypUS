@@ -2,13 +2,17 @@
 title: Database actions (plan)
 ---
 
-# Database actions: plan <Badge type="warning" text="approved 2026-12-10, phase 4" />
+# Database actions: plan <Badge type="tip" text="implemented, v5.35.0" />
 
 An administrator writes functions in the application's database and **registers** them in
 BraDypUS. BraDypUS offers each one as a button (on a record, or on the results of a search)
 and as an API call. The logic stays in the function; BraDypUS only calls it.
 
 Origin: EDR request 38 (2026-12-10). Nothing similar exists in 5.34.1.
+
+This page keeps the design and the measurements. How to use the feature is in the
+[user guide](/guide/setup/database-actions). Phase 0 (`--routines` in the MySQL backup, with a restore
+through the `mysql` client: `DB\MysqlDump`) was done last.
 
 ## 1. Decisions
 
@@ -169,15 +173,16 @@ action's limit.
 | Route | Level | |
 |---|---|---|
 | `GET /api/db-actions?tb=` | admin | actions the user can run now |
-| `POST /api/db-actions/{id}/preview` | admin | `{ id }` or search payload → `{ count }` |
-| `POST /api/db-actions/{id}/run` | admin | adds `params`, `expected_count` |
+| `POST /api/db-action/{id}/preview` | admin | group: `{ search }` → `{ count, max_records }` |
+| `POST /api/db-action/{id}/run` | admin | `{ id }`, or `{ search, expected_count }`; `params` |
 | `GET /api/db-actions/log` | admin | the log, paginated |
 | `GET /api/config/db-actions` | super admin | all registrations, each with `ok` / `function_missing` / `bad_signature` |
 | `GET /api/config/db-actions/functions` | super admin | database functions with a usable signature |
 | `POST /api/config/db-actions`, `PUT` / `DELETE /api/config/db-action/{id}` | super admin | |
 
 Outcome codes: success (with `n_changed` and the function's message), `function_missing`,
-`bad_signature`, `function_error` (message), `timeout`, `too_many_records`, `count_changed`.
+`bad_signature`, `db_action_function_error` (message), `db_action_timeout`, `too_many_records`,
+`count_changed`.
 
 ## 7. Interface
 

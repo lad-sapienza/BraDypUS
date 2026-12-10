@@ -278,6 +278,8 @@ bdus_cfg_tables        — Table configurations
 bdus_cfg_templates     — Print templates (JSON, one row per table + name)
 bdus_assemblage_analyses — Saved assemblage analyses
 bdus_charts            — User-defined charts
+bdus_db_actions        — Database functions registered as actions (fn, tb, scope, min_level, params JSON, max_records, timeout_s)
+bdus_db_action_log     — One row per run of an action, failed ones included
 bdus_dashboard_blocks  — Blocks of the home page, per project / group / user (type, JSON config, position, lock_mode; one `override` row per user holds hidden blocks and own order)
 bdus_file_links        — File ↔ record associations
 bdus_files             — Uploaded file metadata (integer id = internal key; uuid = disk name and URLs; public flag)

@@ -82,6 +82,10 @@ versions of every record, files, maps and print templates on top of them.
   ([SQL views as tables](/guide/setup/views)), at the price of writing that SQL and
   of the limits that page lists (tried on MariaDB and PostgreSQL; no notifications).
   BraDypUS registers such views and knows whether they can be written, but never creates them or writes their SQL: on PostgreSQL and MariaDB a view on one table is writable as it is; on SQLite it is read-only (fine for charts and the API) unless you add `INSTEAD OF` triggers yourself.
+  An operation of your own on one record or on the results of a search ("assign these to a
+  colleague") can be a [database action](/guide/setup/database-actions): a function you write in
+  SQL, offered as a button to administrators only. It needs PostgreSQL or MariaDB/MySQL, and it
+  is not a workflow engine: no scheduling, no notifications.
 - You cannot host and back up a small web application.
 
 ## What your data must look like

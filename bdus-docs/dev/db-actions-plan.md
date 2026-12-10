@@ -8,7 +8,7 @@ An administrator writes functions in the application's database and **registers*
 BraDypUS. BraDypUS offers each one as a button (on a record, or on the results of a search)
 and as an API call. The logic stays in the function; BraDypUS only calls it.
 
-Origin: EDR request 38 (2026-12-10). Nothing similar exists in 5.34.1.
+Designed on 2026-12-10. Nothing similar exists in 5.34.1.
 
 This page keeps the design and the measurements. How to use the feature is in the
 [user guide](/guide/setup/database-actions). Phase 0 (`--routines` in the MySQL backup, with a restore

@@ -235,6 +235,7 @@ class ToDB
             [$newName, $oldName],
             'boolean'
         );
+        \DbAction\Registry::renameTable($db, $oldName, $newName);
     }
 
     /**
@@ -252,6 +253,7 @@ class ToDB
         // exists.
         $db->query('DELETE FROM bdus_cfg_relations WHERE to_tb=?',      [$name], 'boolean');
         $db->query('DELETE FROM bdus_cfg_tables    WHERE name=?',       [$name], 'boolean');
+        \DbAction\Registry::deleteTable($db, $name);
     }
 
     /**

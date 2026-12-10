@@ -178,6 +178,11 @@ class Router
         'Bdus\\Controllers\\Api::editKey'                          => 'admin',
         'Bdus\\Controllers\\Api::disableKey'                       => 'admin',
         'Bdus\\Controllers\\Api::enableKey'                        => 'admin',
+        'Bdus\\Controllers\\DbActions::listRegistrations'          => 'super_admin',
+        'Bdus\\Controllers\\DbActions::listFunctions'              => 'super_admin',
+        'Bdus\\Controllers\\DbActions::createRegistration'         => 'super_admin',
+        'Bdus\\Controllers\\DbActions::updateRegistration'         => 'super_admin',
+        'Bdus\\Controllers\\DbActions::deleteRegistration'         => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::listPrompts'               => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::createPrompt'              => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::updatePrompt'              => 'super_admin',
@@ -757,6 +762,13 @@ class Router
             $r->addRoute('POST',   '/api/vocabularies/sort',    ['Bdus\\Controllers\\Vocabularies', 'sort']);
             $r->addRoute('PATCH',  '/api/vocabulary/{id:\d+}',  ['Bdus\\Controllers\\Vocabularies', 'edit']);
             $r->addRoute('DELETE', '/api/vocabulary/{id:\d+}',  ['Bdus\\Controllers\\Vocabularies', 'erase']);
+
+            // ── Database actions ──────────────────────────────────────────────
+            $r->addRoute('GET',    '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'listRegistrations']);
+            $r->addRoute('GET',    '/api/config/db-actions/functions',  ['Bdus\\Controllers\\DbActions', 'listFunctions']);
+            $r->addRoute('POST',   '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'createRegistration']);
+            $r->addRoute('PUT',    '/api/config/db-action/{id:\d+}',    ['Bdus\\Controllers\\DbActions', 'updateRegistration']);
+            $r->addRoute('DELETE', '/api/config/db-action/{id:\d+}',    ['Bdus\\Controllers\\DbActions', 'deleteRegistration']);
 
             // ── Search & replace ──────────────────────────────────────────────
             $r->addRoute('GET',  '/api/search-replace/tables',          ['Bdus\\Controllers\\SearchReplace', 'getTableList']);

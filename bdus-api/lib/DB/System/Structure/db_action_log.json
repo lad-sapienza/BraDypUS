@@ -1,0 +1,22 @@
+{
+    "columns": [
+        { "name": "id",          "type": "INTEGER", "pk": true, "notnull": false },
+        { "name": "action_id",   "type": "INTEGER",            "notnull": false },
+        { "name": "fn",          "type": "TEXT",               "notnull": true  },
+        { "name": "tb",          "type": "TEXT",               "notnull": true  },
+        { "name": "userid",      "type": "INTEGER",            "notnull": false },
+        { "name": "time",        "type": "INTEGER",            "notnull": true  },
+        { "name": "params",      "type": "TEXT",               "notnull": false },
+        { "name": "ids",         "type": "TEXT",               "notnull": false },
+        { "name": "n_records",   "type": "INTEGER",            "notnull": false },
+        { "name": "n_changed",   "type": "INTEGER",            "notnull": false },
+        { "name": "status",      "type": "TEXT",               "notnull": true  },
+        { "name": "message",     "type": "TEXT",               "notnull": false },
+        { "name": "duration_ms", "type": "INTEGER",            "notnull": false }
+    ],
+    "indexes": [
+        { "name": "db_action_log_action_idx", "columns": ["action_id"] },
+        { "name": "db_action_log_time_idx",   "columns": ["time"] }
+    ],
+    "relations": []
+}

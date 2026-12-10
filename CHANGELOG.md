@@ -5,6 +5,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Database actions, first part: the registry.** A super admin can register functions of the
+  application's database (PostgreSQL, MariaDB/MySQL) as actions on a table, with the parameters to
+  ask for (`/api/config/db-actions`; migration `M066_create_db_actions`). Running them and the
+  interface are not available yet.
+
 ## [5.34.1] - 2026-12-08
 
 ### Fixed

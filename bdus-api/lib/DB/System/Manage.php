@@ -88,6 +88,9 @@ class Manage
         'bdus_mcp_prompts',
         // blocks of the home page (no FK deps: owner_id points at a user or a group by scope)
         'bdus_dashboard_blocks',
+        // database functions registered as actions, and who ran them (no FK deps)
+        'bdus_db_actions',
+        'bdus_db_action_log',
     ];
 
     /**

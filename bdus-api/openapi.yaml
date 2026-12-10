@@ -7391,6 +7391,102 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  # ── Database actions ──────────────────────────────────────────────────────────
+
+  /api/config/db-actions:
+    get:
+      operationId: getDbActions
+      tags: [config]
+      summary: List the database functions registered as actions (super admin)
+      description: |
+        Every registration with its `status`: `ok`, `table_missing`, `function_missing` or
+        `bad_signature`. `supported` is false on SQLite.
+      responses:
+        '200':
+          description: Registration list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: postDbActions
+      tags: [config]
+      summary: Register a database function as an action (super admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbActionInput'
+      responses:
+        '200':
+          description: The saved action (`ok_db_action_saved`), or `engine_not_supported`, `function_missing`, `bad_signature`, `db_action_duplicate`, `parameter_missing`, `invalid_parameters` (`detail` names the field)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/config/db-actions/functions:
+    get:
+      operationId: getDbActionFunctions
+      tags: [config]
+      summary: List the database functions that can be registered (super admin)
+      description: |
+        Functions of the application's schema that take three arguments and answer JSON.
+        PostgreSQL: `(bigint | bigint[], jsonb, jsonb) returns jsonb`. MariaDB/MySQL:
+        `(bigint | json, json, json) returns json`. `scope` says which kind of action each fits.
+      responses:
+        '200':
+          description: Function list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionFunctionList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/config/db-action/{id}:
+    put:
+      operationId: putDbActionById
+      tags: [config]
+      summary: Replace the definition of a database action (super admin)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbActionInput'
+      responses:
+        '200':
+          description: The saved action, `db_action_not_found`, or a refusal code (see POST)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: deleteDbActionById
+      tags: [config]
+      summary: Remove a database action; the function stays in the database (super admin)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Deleted (`ok_db_action_deleted`) or `db_action_not_found`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   # ── Widgets ───────────────────────────────────────────────────────────────────
 
   /api/widgets:
@@ -9322,6 +9418,126 @@ components:
           type: string
           maxLength: 20000
           description: Text with `{{argument}}` placeholders; each must be a declared argument.
+
+    DbActionParam:
+      type: object
+      required: [name, label, type]
+      properties:
+        name:
+          type: string
+          description: Key of the value in the function's `p_params` (lowercase, digits, `_`)
+        label:
+          type: string
+        type:
+          type: string
+          enum: [text, number, boolean, date, select, user, vocabulary]
+        required:
+          type: boolean
+        options:
+          type: array
+          description: Only for `select`
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: [string, number]
+              label:
+                type: string
+        vocabulary:
+          type: string
+          description: Only for `vocabulary`
+
+    DbActionInput:
+      type: object
+      required: [fn, label, tb, scope]
+      properties:
+        fn:
+          type: string
+          description: Name of the function in the application's schema
+        label:
+          type: string
+        description:
+          type: [string, 'null']
+        tb:
+          type: string
+          description: A table of the project (not a system table, plugin or view)
+        scope:
+          type: string
+          enum: [record, group]
+        min_level:
+          type: integer
+          enum: [1, 10]
+          default: 10
+        params:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbActionParam'
+        max_records:
+          type: [integer, 'null']
+          description: Null = the application default (500)
+        timeout_s:
+          type: [integer, 'null']
+          description: Null = the application default (30)
+        enabled:
+          type: boolean
+          default: true
+        position:
+          type: integer
+
+    DbAction:
+      allOf:
+        - $ref: '#/components/schemas/DbActionInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+            status:
+              type: string
+              enum: [ok, table_missing, function_missing, bad_signature]
+
+    DbActionResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [success, error]
+        code:
+          type: string
+        detail:
+          type: string
+        action:
+          $ref: '#/components/schemas/DbAction'
+
+    DbActionList:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            supported:
+              type: boolean
+            actions:
+              type: array
+              items:
+                $ref: '#/components/schemas/DbAction'
+
+    DbActionFunctionList:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            supported:
+              type: boolean
+            functions:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  scope:
+                    type: string
+                    enum: [record, group]
 
     McpPrompt:
       allOf:

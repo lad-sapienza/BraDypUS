@@ -7393,6 +7393,124 @@ paths:
 
   # ── Database actions ──────────────────────────────────────────────────────────
 
+  /api/db-actions:
+    get:
+      operationId: getRunnableDbActions
+      tags: [records]
+      summary: List the database actions the current user can run on a table (admin)
+      description: |
+        Enabled record actions whose function is in place and whose level the user has. Empty on
+        a frozen application. API keys get an empty list.
+      parameters:
+        - name: tb
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Actions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/db-actions/log:
+    get:
+      operationId: getDbActionLog
+      tags: [records]
+      summary: Who ran which database action, newest first (admin)
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 30
+            maximum: 200
+      responses:
+        '200':
+          description: A page of the log
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      total:
+                        type: integer
+                      rows:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DbActionLogRow'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/db-action/{action}/run:
+    post:
+      operationId: postDbActionRun
+      tags: [records]
+      summary: Run a record action on one record (admin, not with an API key)
+      description: |
+        One call, one transaction. The record's earlier state goes to the history if the function
+        changed or deleted it (or its plugin rows). Changes the function makes elsewhere are not
+        versioned.
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: integer
+                  description: The record
+                params:
+                  type: object
+                  description: Values of the action's parameters, by name
+      responses:
+        '200':
+          description: |
+            `ok_db_action_run`, or a refusal: `db_action_not_found`, `db_action_disabled`,
+            `not_enough_privilege`, `engine_not_supported`, `function_missing`, `bad_signature`,
+            `table_missing`, `record_not_found`, `parameter_missing`, `invalid_parameters`,
+            `db_action_function_error` (`detail`: the message the function raised),
+            `db_action_timeout`, `db_action_failed`. Nothing is changed unless it succeeds.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [success, error]
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                  changed:
+                    type: integer
+                    description: Selected records changed or deleted
+                  message:
+                    type: [string, 'null']
+                    description: The `message` of the function's answer
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/config/db-actions:
     get:
       operationId: getDbActions
@@ -9508,6 +9626,41 @@ components:
           type: string
         action:
           $ref: '#/components/schemas/DbAction'
+
+    DbActionLogRow:
+      type: object
+      properties:
+        id:
+          type: integer
+        action_id:
+          type: integer
+        fn:
+          type: string
+        tb:
+          type: string
+        userid:
+          type: integer
+        user_name:
+          type: [string, 'null']
+        time:
+          type: integer
+        params:
+          type: object
+        ids:
+          type: array
+          items:
+            type: integer
+        n_records:
+          type: integer
+        n_changed:
+          type: integer
+        status:
+          type: string
+          description: '`success` or the code of the failure'
+        message:
+          type: [string, 'null']
+        duration_ms:
+          type: integer
 
     DbActionList:
       allOf:

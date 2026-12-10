@@ -7,10 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Database actions, first part: the registry.** A super admin can register functions of the
+- **Database actions, API only for now.** A super admin can register functions of the
   application's database (PostgreSQL, MariaDB/MySQL) as actions on a table, with the parameters to
-  ask for (`/api/config/db-actions`; migration `M066_create_db_actions`). Running them and the
-  interface are not available yet.
+  ask for (`/api/config/db-actions`; migration `M066_create_db_actions`). Admins can run a record
+  action (`POST /api/db-action/{id}/run`): one transaction, a time limit, the earlier state of the
+  record in its history, and a log of who ran what. Group actions and the interface are not
+  available yet.
 
 ## [5.34.1] - 2026-12-08
 

@@ -2,7 +2,7 @@
 title: Database actions (plan)
 ---
 
-# Database actions: plan <Badge type="warning" text="approved 2026-12-10, phase 1" />
+# Database actions: plan <Badge type="warning" text="approved 2026-12-10, phase 2" />
 
 An administrator writes functions in the application's database and **registers** them in
 BraDypUS. BraDypUS offers each one as a button (on a record, or on the results of a search)

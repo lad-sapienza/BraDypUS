@@ -178,6 +178,9 @@ class Router
         'Bdus\\Controllers\\Api::editKey'                          => 'admin',
         'Bdus\\Controllers\\Api::disableKey'                       => 'admin',
         'Bdus\\Controllers\\Api::enableKey'                        => 'admin',
+        'Bdus\\Controllers\\DbActions::listAvailable'              => 'admin',
+        'Bdus\\Controllers\\DbActions::runAction'                  => 'admin',
+        'Bdus\\Controllers\\DbActions::listLog'                    => 'admin',
         'Bdus\\Controllers\\DbActions::listRegistrations'          => 'super_admin',
         'Bdus\\Controllers\\DbActions::listFunctions'              => 'super_admin',
         'Bdus\\Controllers\\DbActions::createRegistration'         => 'super_admin',
@@ -764,6 +767,9 @@ class Router
             $r->addRoute('DELETE', '/api/vocabulary/{id:\d+}',  ['Bdus\\Controllers\\Vocabularies', 'erase']);
 
             // ── Database actions ──────────────────────────────────────────────
+            $r->addRoute('GET',    '/api/db-actions',                   ['Bdus\\Controllers\\DbActions', 'listAvailable']);
+            $r->addRoute('GET',    '/api/db-actions/log',               ['Bdus\\Controllers\\DbActions', 'listLog']);
+            $r->addRoute('POST',   '/api/db-action/{action:\d+}/run',    ['Bdus\\Controllers\\DbActions', 'runAction']);
             $r->addRoute('GET',    '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'listRegistrations']);
             $r->addRoute('GET',    '/api/config/db-actions/functions',  ['Bdus\\Controllers\\DbActions', 'listFunctions']);
             $r->addRoute('POST',   '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'createRegistration']);

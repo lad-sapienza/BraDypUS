@@ -181,12 +181,14 @@ class DB implements DBInterface
    * @param int    $id        Primary key of the record being modified.
    * @param array  $content   Full snapshot: {core: {...}, plugins: {tb: [rows]}}.
    * @param string $operation One of 'update' | 'delete' | 'restore' | 'create'.
+   * @param bool   $strict    Throw when the version cannot be saved, instead of only logging it.
    */
   public function saveSnapshot(
     string $tb,
     int $id,
     array $content,
-    string $operation = 'update'
+    string $operation = 'update',
+    bool $strict = false
   ): void {
     try {
       // editsql and editvalues are legacy columns that may carry NOT NULL on
@@ -216,9 +218,15 @@ class DB implements DBInterface
       );
     } catch (DBException $e) {
       // Already logged by DB::run().
+      if ($strict) {
+        throw $e;
+      }
     } catch (\Throwable $th) {
       if ($this->log) {
         $this->log->error($th);
+      }
+      if ($strict) {
+        throw $th;
       }
     }
   }

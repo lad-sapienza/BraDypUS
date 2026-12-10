@@ -9,10 +9,11 @@ namespace Bdus\Controllers;
 
 use DbAction\ActionError;
 use DbAction\Registry;
+use DbAction\Runner;
 
 /**
- * Registration of database functions as actions (bdus_db_actions, M066). Super-admin only:
- * registering a function decides what the application may run in its database.
+ * Database functions as actions (bdus_db_actions, M066). Registering is for the super admin: it
+ * decides what the application may run in its database. Running is for admins (DbAction\Runner).
  */
 class DbActions extends \Bdus\Controller
 {
@@ -79,6 +80,49 @@ class DbActions extends \Bdus\Controller
             : ['status' => 'error', 'code' => 'db_action_not_found']);
     }
 
+    /** GET ?tb= — { status, actions: [ … ] } the current user can run on that table */
+    public function listAvailable(): void
+    {
+        $tb = $this->get['tb'] ?? null;
+        if (!is_string($tb) || $tb === '') {
+            $this->returnJson(['status' => 'error', 'code' => 'parameter_missing', 'detail' => 'tb']);
+            return;
+        }
+        $this->guarded(fn(): array => ['status' => 'success', 'actions' => $this->runner()->available($tb)]);
+    }
+
+    /** POST { id, params? } — runs record action {id} on record `id` of the body */
+    public function runAction(): void
+    {
+        $actionId = (int) ($this->request['action'] ?? 0);
+        $id       = filter_var($this->post['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            $this->returnJson(['status' => 'error', 'code' => 'parameter_missing', 'detail' => 'id']);
+            return;
+        }
+        $this->guarded(function () use ($actionId, $id): array {
+            $result = $this->runner()->runOnRecord($actionId, $id, $this->post['params'] ?? null);
+            return ['status' => 'success', 'code' => 'ok_db_action_run'] + $result;
+        }, 'db_action_failed');
+    }
+
+    /** GET ?page=&per_page= — { status, total, rows: [ … ] } who ran what */
+    public function listLog(): void
+    {
+        if (!\Auth\Authorization::can('admin')) {
+            $this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+            return;
+        }
+        $page    = max(1, (int) ($this->get['page'] ?? 1));
+        $perPage = min(200, max(1, (int) ($this->get['per_page'] ?? 30)));
+        $this->guarded(fn(): array => ['status' => 'success'] + $this->runner()->history($page, $perPage));
+    }
+
+    private function runner(): Runner
+    {
+        return new Runner($this->db, $this->cfg, $this->registry(), $this->log);
+    }
+
     protected function registry(): Registry
     {
         return new Registry($this->db, $this->cfg);
@@ -94,7 +138,7 @@ class DbActions extends \Bdus\Controller
     }
 
     /** Runs $fn and answers with its result; a refusal or a database failure becomes an error code. */
-    private function guarded(callable $fn): void
+    private function guarded(callable $fn, string $failure = 'error_saved'): void
     {
         try {
             $this->returnJson($fn());
@@ -106,7 +150,7 @@ class DbActions extends \Bdus\Controller
         } catch (\Throwable $e) {
             // typically: M066 has not been applied yet
             $this->log?->error($e);
-            $this->returnJson(['status' => 'error', 'code' => 'error_saved']);
+            $this->returnJson(['status' => 'error', 'code' => $failure]);
         }
     }
 }

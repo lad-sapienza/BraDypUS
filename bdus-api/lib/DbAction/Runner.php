@@ -24,6 +24,9 @@ use Monolog\Logger;
  */
 class Runner
 {
+    /** Ids bound per statement. */
+    private const CHUNK = 5000;
+
     public function __construct(
         private readonly DBInterface $db,
         private readonly Config $cfg,
@@ -36,8 +39,7 @@ class Runner
     {
         return array_values(array_filter(
             $this->registry->all(),
-            fn(array $a) => $a['tb'] === $tb && $a['scope'] === 'record' && $a['enabled']
-                && $a['status'] === 'ok' && $this->allowed($a)
+            fn(array $a) => $a['tb'] === $tb && $a['enabled'] && $a['status'] === 'ok' && $this->allowed($a)
         ));
     }
 
@@ -47,6 +49,63 @@ class Runner
      * @return array{changed: int, message: ?string}
      */
     public function runOnRecord(int $actionId, int $id, mixed $params): array
+    {
+        $action = $this->runnable($actionId, 'record');
+        $params = (new Params($this->db))->resolve($action['params'], $params);
+
+        return $this->execute($action, [$id], $params);
+    }
+
+    /**
+     * Runs a group action on every record of $search. $expected is the number the user was shown
+     * and confirmed: if the search now gives another one, nothing is run.
+     *
+     * @return array{changed: int, message: ?string}
+     */
+    public function runOnSelection(int $actionId, mixed $search, mixed $expected, mixed $params): array
+    {
+        $action = $this->runnable($actionId, 'group');
+        $params = (new Params($this->db))->resolve($action['params'], $params);
+
+        $expected = filter_var($expected, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($expected === false) {
+            throw new ActionError('parameter_missing', 'expected_count');
+        }
+        $max = $this->maxRecords($action);
+        $selection = (new Selection($this->db, $this->cfg))->resolve($action['tb'], $search, $max);
+        if ($selection['count'] > $max) {
+            throw new ActionError('too_many_records', (string) $selection['count']);
+        }
+        if ($selection['count'] !== $expected) {
+            throw new ActionError('count_changed', (string) $selection['count']);
+        }
+
+        return $this->execute($action, $selection['ids'], $params);
+    }
+
+    /**
+     * How many records a group action would run on, to be shown before it is confirmed.
+     *
+     * @return array{count: int, max_records: int}
+     */
+    public function preview(int $actionId, mixed $search): array
+    {
+        $action = $this->runnable($actionId, 'group');
+        $max    = $this->maxRecords($action);
+
+        return [
+            'count'       => (new Selection($this->db, $this->cfg))->resolve($action['tb'], $search, $max)['count'],
+            'max_records' => $max,
+        ];
+    }
+
+    private function maxRecords(array $action): int
+    {
+        return $action['max_records'] ?? Registry::DEFAULT_MAX_RECORDS;
+    }
+
+    /** The registration $actionId, if the current user can run it now as a $scope action. */
+    private function runnable(int $actionId, string $scope): array
     {
         if (!$this->registry->supported()) {
             throw new ActionError('engine_not_supported');
@@ -65,12 +124,10 @@ class Runner
         if ($action['status'] !== 'ok') {
             throw new ActionError($action['status'], $action['fn']);
         }
-        if ($action['scope'] !== 'record') {
+        if ($action['scope'] !== $scope) {
             throw new ActionError('invalid_parameters', 'scope');
         }
-        $params = (new Params($this->db))->resolve($action['params'], $params);
-
-        return $this->execute($action, [$id], $params);
+        return $action;
     }
 
     /**
@@ -96,7 +153,7 @@ class Runner
 
         $this->db->beginTransaction();
         try {
-            $before = $this->read($tb, $ids, true);
+            $before = $this->read($tb, $ids);
             if (count($before) !== count($ids)) {
                 throw new ActionError('record_not_found');
             }
@@ -123,38 +180,41 @@ class Runner
     }
 
     /**
-     * The selected records as they are now, core row and plugin rows, keyed by id. With $lock
-     * the core rows stay locked until the end of the transaction.
+     * The selected records as they are now, core row and plugin rows, keyed by id. The core rows
+     * stay locked until the end of the transaction, and are read as they are in the database, not
+     * as the transaction first saw them (MariaDB's repeatable read).
      *
      * @return array<int, array{core: array, plugins: array<string, array>}>
      */
-    private function read(string $tb, array $ids, bool $lock): array
+    private function read(string $tb, array $ids): array
     {
-        $in   = implode(', ', array_fill(0, count($ids), '?'));
-        $rows = $this->db->query(
-            "SELECT * FROM {$tb} WHERE id IN ({$in})" . ($lock ? ' FOR UPDATE' : ''),
-            $ids,
-            'read'
-        ) ?: [];
-
         $plugins = $this->cfg->get("tables.{$tb}.plugin") ?: [];
         $out = [];
-        foreach ($rows as $row) {
-            $out[(int) $row['id']] = ['core' => $row, 'plugins' => array_fill_keys($plugins, [])];
-        }
-        foreach ($plugins as $plugin) {
-            $children = $this->db->query(
-                "SELECT * FROM {$plugin} WHERE id_link IN ({$in}) ORDER BY id",
-                $ids,
-                'read'
-            ) ?: [];
-            foreach ($children as $child) {
-                if (isset($out[(int) $child['id_link']])) {
-                    $out[(int) $child['id_link']]['plugins'][$plugin][] = $child;
+        foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+            $in   = $this->placeholders($chunk);
+            $rows = $this->db->query("SELECT * FROM {$tb} WHERE id IN ({$in}) FOR UPDATE", $chunk, 'read') ?: [];
+            foreach ($rows as $row) {
+                $out[(int) $row['id']] = ['core' => $row, 'plugins' => array_fill_keys($plugins, [])];
+            }
+            foreach ($plugins as $plugin) {
+                $children = $this->db->query(
+                    "SELECT * FROM {$plugin} WHERE id_link IN ({$in}) ORDER BY id",
+                    $chunk,
+                    'read'
+                ) ?: [];
+                foreach ($children as $child) {
+                    if (isset($out[(int) $child['id_link']])) {
+                        $out[(int) $child['id_link']]['plugins'][$plugin][] = $child;
+                    }
                 }
             }
         }
         return $out;
+    }
+
+    private function placeholders(array $values): string
+    {
+        return implode(', ', array_fill(0, count($values), '?'));
     }
 
     /** Calls the function; returns the message of its answer. */
@@ -204,7 +264,7 @@ class Runner
     private function keepHistorySafely(string $tb, array $before): int
     {
         try {
-            return $this->keepHistory($tb, $before, $this->read($tb, array_keys($before), false));
+            return $this->keepHistory($tb, $before, $this->read($tb, array_keys($before)));
         } catch (\Throwable $e) {
             $this->log?->error($e);
             throw new ActionError('db_action_failed');
@@ -219,8 +279,8 @@ class Runner
      */
     private function keepHistory(string $tb, array $before, array $after): int
     {
-        $stamp   = AutoFields::stamp($this->cfg, $tb, false);
         $changed = 0;
+        $updated = [];
         foreach ($before as $id => $state) {
             $now = $after[$id] ?? null;
             if ($now === $state) {
@@ -228,10 +288,16 @@ class Runner
             }
             $changed++;
             $this->db->saveSnapshot($tb, $id, $state, $now === null ? 'delete' : 'update', true);
-            if ($now !== null && $stamp) {
+            if ($now !== null) {
+                $updated[] = $id;
+            }
+        }
+        if ($stamp = AutoFields::stamp($this->cfg, $tb, false)) {
+            $set = implode(', ', array_map(fn($f) => "{$f} = ?", array_keys($stamp)));
+            foreach (array_chunk($updated, self::CHUNK) as $chunk) {
                 $this->db->query(
-                    "UPDATE {$tb} SET " . implode(', ', array_map(fn($f) => "{$f} = ?", array_keys($stamp))) . ' WHERE id = ?',
-                    [...array_values($stamp), $id],
+                    "UPDATE {$tb} SET {$set} WHERE id IN ({$this->placeholders($chunk)})",
+                    [...array_values($stamp), ...$chunk],
                     'boolean'
                 );
             }

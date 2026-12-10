@@ -25,6 +25,11 @@ class Registry
     /** Limits of an action that states none. */
     public const DEFAULT_MAX_RECORDS = 500;
     public const DEFAULT_TIMEOUT_S   = 30;
+    /**
+     * The most records an action may declare: their states are held in memory to be compared,
+     * about 140 MB at this size.
+     */
+    public const MAX_RECORDS = 20000;
 
     private const TB = 'bdus_db_actions';
 
@@ -199,7 +204,7 @@ class Registry
             'scope'       => $scope,
             'min_level'   => (int) $level,
             'params'      => $params ? json_encode($params, JSON_UNESCAPED_UNICODE) : null,
-            'max_records' => $this->limit($input, 'max_records', 100000),
+            'max_records' => $this->limit($input, 'max_records', self::MAX_RECORDS),
             'timeout_s'   => $this->limit($input, 'timeout_s', 600),
             'enabled'     => filter_var($input['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN) ? 1 : 0,
             'position'    => (int) ($input['position'] ?? 0),

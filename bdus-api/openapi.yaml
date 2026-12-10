@@ -7399,7 +7399,8 @@ paths:
       tags: [records]
       summary: List the database actions the current user can run on a table (admin)
       description: |
-        Enabled record actions whose function is in place and whose level the user has. Empty on
+        Enabled actions whose function is in place and whose level the user has (`scope` says whether
+        they take one record or the results of a search). Empty on
         a frozen application. API keys get an empty list.
       parameters:
         - name: tb
@@ -7453,14 +7454,59 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/db-action/{action}/preview:
+    post:
+      operationId: postDbActionPreview
+      tags: [records]
+      summary: Count the records a group action would run on (admin, not with an API key)
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [search]
+              properties:
+                search:
+                  $ref: '#/components/schemas/DbActionSearch'
+      responses:
+        '200':
+          description: The count and the action's limit, or a refusal code (see run)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [success, error]
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                  count:
+                    type: integer
+                  max_records:
+                    type: integer
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/db-action/{action}/run:
     post:
       operationId: postDbActionRun
       tags: [records]
-      summary: Run a record action on one record (admin, not with an API key)
+      summary: Run an action on a record or on the results of a search (admin, not with an API key)
       description: |
-        One call, one transaction. The record's earlier state goes to the history if the function
-        changed or deleted it (or its plugin rows). Changes the function makes elsewhere are not
+        One call, one transaction. Record actions take `id`; group actions take `search` and
+        `expected_count` (the number shown by the preview: nothing runs if it differs). The
+        earlier state of every selected record goes to the history if the function changed or
+        deleted it (or its plugin rows). Changes the function makes elsewhere are not
         versioned.
       parameters:
         - name: action
@@ -7474,11 +7520,15 @@ paths:
           application/json:
             schema:
               type: object
-              required: [id]
               properties:
                 id:
                   type: integer
-                  description: The record
+                  description: The record (record actions)
+                search:
+                  $ref: '#/components/schemas/DbActionSearch'
+                expected_count:
+                  type: integer
+                  description: The confirmed number of records (group actions)
                 params:
                   type: object
                   description: Values of the action's parameters, by name
@@ -7488,6 +7538,7 @@ paths:
             `ok_db_action_run`, or a refusal: `db_action_not_found`, `db_action_disabled`,
             `not_enough_privilege`, `engine_not_supported`, `function_missing`, `bad_signature`,
             `table_missing`, `record_not_found`, `parameter_missing`, `invalid_parameters`,
+            `too_many_records`, `count_changed` (`detail`: the current count),
             `db_action_function_error` (`detail`: the message the function raised),
             `db_action_timeout`, `db_action_failed`. Nothing is changed unless it succeeds.
           content:
@@ -9593,6 +9644,7 @@ components:
             $ref: '#/components/schemas/DbActionParam'
         max_records:
           type: [integer, 'null']
+          maximum: 20000
           description: Null = the application default (500)
         timeout_s:
           type: [integer, 'null']
@@ -9626,6 +9678,25 @@ components:
           type: string
         action:
           $ref: '#/components/schemas/DbAction'
+
+    DbActionSearch:
+      type: object
+      description: |
+        The search the record list takes, one of `{search_type: all}`,
+        `{search_type: fast, search}`, `{search_type: sqlExpert, querytext, join?}`, `{filter}`.
+        Every match counts, not one page. Anything else is refused.
+      properties:
+        search_type:
+          type: string
+          enum: [all, fast, sqlExpert]
+        search:
+          type: string
+        querytext:
+          type: string
+        join:
+          type: string
+        filter:
+          type: object
 
     DbActionLogRow:
       type: object

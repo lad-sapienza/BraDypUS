@@ -18,6 +18,9 @@ class DbActionRunMariadbTest extends DbActionRunCase
             . $body . " return '{}'; end";
 
         return [
+            'bda_all'     => '(p_ids json, p_params json, p_caller json) returns json modifies sql data begin
+                update items set status = json_value(p_params, \'$.value\') where json_contains(p_ids, cast(id as char));
+                return json_object(\'message\', \'all\'); end',
             'bda_mark'    => $fn("update items set status = json_value(p_params, '$.value') where id = p_id;
                 return json_object('message', concat('marked by ', json_value(p_caller, '$.name')));"),
             'bda_nothing' => $fn(''),

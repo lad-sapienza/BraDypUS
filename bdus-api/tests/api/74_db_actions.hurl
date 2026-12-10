@@ -3,7 +3,7 @@
 #
 # GET /api/config/db-actions, GET /api/config/db-actions/functions,
 # POST /api/config/db-actions, PUT|DELETE /api/config/db-action/{id},
-# GET /api/db-actions, POST /api/db-action/{id}/run, GET /api/db-actions/log.
+# GET /api/db-actions, POST /api/db-action/{id}/preview|run, GET /api/db-actions/log.
 # SQLite has no functions and the test databases have none that fit, so a
 # registration is always refused here: the round trip with real functions is
 # in PHPUnit (DbActionCatalogTest, DbActionRegistryTest).
@@ -51,6 +51,22 @@ POST {{base_url}}/{{app_name}}/api/db-action/999/run
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
 { "id": 1 }
+HTTP 200
+[Asserts]
+jsonpath "$.code" matches "^(engine_not_supported|db_action_not_found)$"
+
+POST {{base_url}}/{{app_name}}/api/db-action/999/preview
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "search": { "search_type": "all" } }
+HTTP 200
+[Asserts]
+jsonpath "$.code" matches "^(engine_not_supported|db_action_not_found)$"
+
+POST {{base_url}}/{{app_name}}/api/db-action/999/run
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "search": { "search_type": "all" }, "expected_count": 1 }
 HTTP 200
 [Asserts]
 jsonpath "$.code" matches "^(engine_not_supported|db_action_not_found)$"

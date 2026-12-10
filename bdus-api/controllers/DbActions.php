@@ -91,17 +91,34 @@ class DbActions extends \Bdus\Controller
         $this->guarded(fn(): array => ['status' => 'success', 'actions' => $this->runner()->available($tb)]);
     }
 
-    /** POST { id, params? } — runs record action {id} on record `id` of the body */
+    /** POST { search } — { status, count, max_records } of group action {action} */
+    public function previewAction(): void
+    {
+        $actionId = (int) ($this->request['action'] ?? 0);
+        $this->guarded(
+            fn(): array => ['status' => 'success'] + $this->runner()->preview($actionId, $this->post['search'] ?? null),
+            'db_action_failed'
+        );
+    }
+
+    /**
+     * POST — runs action {action}: `{ id, params? }` for a record action,
+     * `{ search, expected_count, params? }` for a group one.
+     */
     public function runAction(): void
     {
         $actionId = (int) ($this->request['action'] ?? 0);
+        $params   = $this->post['params'] ?? null;
+        $search   = $this->post['search'] ?? null;
         $id       = filter_var($this->post['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) {
+        if ($search === null && $id === false) {
             $this->returnJson(['status' => 'error', 'code' => 'parameter_missing', 'detail' => 'id']);
             return;
         }
-        $this->guarded(function () use ($actionId, $id): array {
-            $result = $this->runner()->runOnRecord($actionId, $id, $this->post['params'] ?? null);
+        $this->guarded(function () use ($actionId, $id, $search, $params): array {
+            $result = $search === null
+                ? $this->runner()->runOnRecord($actionId, $id, $params)
+                : $this->runner()->runOnSelection($actionId, $search, $this->post['expected_count'] ?? null, $params);
             return ['status' => 'success', 'code' => 'ok_db_action_run'] + $result;
         }, 'db_action_failed');
     }

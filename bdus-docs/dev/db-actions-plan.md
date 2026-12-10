@@ -2,7 +2,7 @@
 title: Database actions (plan)
 ---
 
-# Database actions: plan <Badge type="warning" text="approved 2026-12-10, phase 2" />
+# Database actions: plan <Badge type="warning" text="approved 2026-12-10, phase 3" />
 
 An administrator writes functions in the application's database and **registers** them in
 BraDypUS. BraDypUS offers each one as a button (on a record, or on the results of a search)
@@ -90,11 +90,15 @@ end $$;
 create function assign_to(p_ids json, p_params json, p_caller json)
 returns json modifies sql data
 begin
-  update inscriptions set owner = json_value(p_params, '$.user')
-   where json_contains(p_ids, cast(id as char));
+  update inscriptions i
+    join json_table(p_ids, '$[*]' columns (id bigint path '$')) as picked on picked.id = i.id
+     set i.owner = json_value(p_params, '$.user');
   return json_object('message', 'Assigned');
 end
 ```
+
+Join the ids with `JSON_TABLE`, never `JSON_CONTAINS(p_ids, …)` per row: that grows with the
+square of the number of records (18 s against 0.04 s on 20 000).
 
 ## 4. Registry and log
 
@@ -112,8 +116,19 @@ Parameter definition: `{ name, label, type, required, options? }`, with types `t
 `number`, `boolean`, `date`, `select` (fixed options), `user` (chosen by name, passed as id),
 `vocabulary`.
 
-Limits: application defaults of **500 records** and **30 s**, each action may override them.
-Both numbers are proposals, to be measured (phase 3).
+Limits: application defaults of **500 records** and **30 s**, each action may override them, up
+to 20 000 records and 600 s.
+
+Measured on 2026-12-10 (local containers; one short text field and one plugin row per record;
+every record changed):
+
+| Records | PostgreSQL 16 | MariaDB 11 | PHP peak memory |
+|---|---|---|---|
+| 500 | 0.09 s | 0.08 s | 44 MB |
+| 5 000 | 1.0 s | 1.8 s | 66 MB |
+| 20 000 | 4.5 s | 21 s (about 18 s of it the slow function above) | 140 MB |
+
+Memory is why the ceiling is 20 000: the image's PHP stops at 256 MB.
 
 **Alternative:** keep registrations inside the table configuration. Rejected: they would
 travel with DBML, which cannot carry the functions, and the log needs a table anyway.
@@ -123,8 +138,9 @@ travel with DBML, which cannot carry the functions, and the log needs a table an
 1. Check: engine, not an API key, level, app status, action enabled, signature still right.
 2. Validate parameters.
 3. Resolve the ids. For a group, the server receives **the same search payload as the record
-   list** and returns every match, not only the visible page. This needs the request-building
-   part of `Record::getRecords` moved into a shared class.
+   list** and returns every match, not only the visible page. It is read by its own strict class
+   (`DbAction\Selection`), not by the list's code: the list answers the whole table to what it
+   does not understand, an action has to refuse it.
 4. Refuse if there are none, more than the limit, or a number different from
    `expected_count` (what the user confirmed).
 5. Set the time limit and open a transaction. `SELECT … FOR UPDATE` on the target rows.

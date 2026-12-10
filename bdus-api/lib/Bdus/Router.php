@@ -179,6 +179,7 @@ class Router
         'Bdus\\Controllers\\Api::disableKey'                       => 'admin',
         'Bdus\\Controllers\\Api::enableKey'                        => 'admin',
         'Bdus\\Controllers\\DbActions::listAvailable'              => 'admin',
+        'Bdus\\Controllers\\DbActions::previewAction'              => 'admin',
         'Bdus\\Controllers\\DbActions::runAction'                  => 'admin',
         'Bdus\\Controllers\\DbActions::listLog'                    => 'admin',
         'Bdus\\Controllers\\DbActions::listRegistrations'          => 'super_admin',
@@ -769,6 +770,7 @@ class Router
             // ── Database actions ──────────────────────────────────────────────
             $r->addRoute('GET',    '/api/db-actions',                   ['Bdus\\Controllers\\DbActions', 'listAvailable']);
             $r->addRoute('GET',    '/api/db-actions/log',               ['Bdus\\Controllers\\DbActions', 'listLog']);
+            $r->addRoute('POST',   '/api/db-action/{action:\d+}/preview', ['Bdus\\Controllers\\DbActions', 'previewAction']);
             $r->addRoute('POST',   '/api/db-action/{action:\d+}/run',    ['Bdus\\Controllers\\DbActions', 'runAction']);
             $r->addRoute('GET',    '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'listRegistrations']);
             $r->addRoute('GET',    '/api/config/db-actions/functions',  ['Bdus\\Controllers\\DbActions', 'listFunctions']);

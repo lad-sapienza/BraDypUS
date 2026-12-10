@@ -94,6 +94,7 @@ class DbActionRegistryTest extends BdusTestCase
             $this->assertRefused('invalid_parameters', 'min_level', $this->input(['min_level' => $level]));
         }
         $this->assertRefused('invalid_parameters', 'max_records', $this->input(['max_records' => 0]));
+        $this->assertRefused('invalid_parameters', 'max_records', $this->input(['max_records' => 20001]));
         $this->assertRefused('invalid_parameters', 'timeout_s', $this->input(['timeout_s' => 601]));
     }
 

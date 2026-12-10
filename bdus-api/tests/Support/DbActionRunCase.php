@@ -61,7 +61,7 @@ abstract class DbActionRunCase extends BdusTestCase
         $serial = $engine === 'pgsql' ? 'SERIAL PRIMARY KEY' : 'INTEGER AUTO_INCREMENT PRIMARY KEY';
         $db->exec('DROP TABLE IF EXISTS items');
         $db->exec('DROP TABLE IF EXISTS tags');
-        $db->exec("CREATE TABLE items (id {$serial}, creator INTEGER, name TEXT, status TEXT, updated_at TIMESTAMP NULL, updated_by INTEGER)");
+        $db->exec("CREATE TABLE items (id {$serial}, creator INTEGER, name TEXT, status TEXT, description TEXT, score TEXT, email_addr TEXT, geo_data TEXT, ref_code TEXT, birth_date TEXT, lang_code TEXT, category TEXT, cat_ref INTEGER, updated_at TIMESTAMP NULL, updated_by INTEGER)");
         $db->exec("CREATE TABLE tags (id {$serial}, label TEXT, id_link INTEGER)");
         array_push(self::$created, 'items', 'tags');
 
@@ -204,6 +204,80 @@ abstract class DbActionRunCase extends BdusTestCase
         $this->assertSame(['status' => 'success', 'code' => 'ok_db_action_run', 'changed' => 1, 'message' => 'marked by Ada'], $res);
         $this->assertSame('done', $this->statusOf(1));
         $this->assertSame(1, $call('listLog', [])['total']);
+    }
+
+    private function registerGroup(array $over = []): int
+    {
+        return $this->register('bda_all', $over + [
+            'scope'  => 'group',
+            'params' => [['name' => 'value', 'label' => 'V', 'type' => 'text', 'required' => true]],
+        ]);
+    }
+
+    public function testAGroupActionRunsOnEveryMatchOfTheSearch(): void
+    {
+        self::$live->exec("INSERT INTO items (id, creator, name, status) VALUES (3, 1, 'three', 'done')");
+        $id     = $this->registerGroup();
+        $search = ['filter' => ['status' => ['_eq' => 'new']]];
+
+        $this->assertSame(['count' => 2, 'max_records' => 500], $this->runner()->preview($id, $search));
+        $result = $this->runner()->runOnSelection($id, $search, 2, ['value' => 'moved']);
+
+        $this->assertSame(['changed' => 2, 'message' => 'all'], $result);
+        $this->assertSame(['moved', 'moved', 'done'], array_column($this->rows('SELECT status FROM items ORDER BY id'), 'status'));
+        $this->assertSame([1, 2], array_map(fn($v) => (int) $v['rowid'], $this->rows('SELECT rowid FROM bdus_versions ORDER BY rowid')));
+        $this->assertSame([1, 1, null], array_map(
+            fn($r) => $r['updated_by'] === null ? null : (int) $r['updated_by'],
+            $this->rows('SELECT updated_by FROM items ORDER BY id')
+        ));
+        $log = $this->runner()->history(1, 1)['rows'][0];
+        $this->assertSame([1, 2], $log['ids']);
+        $this->assertSame(2, (int) $log['n_records']);
+    }
+
+    public function testOnlyTheRecordsThatChangeAreVersioned(): void
+    {
+        $this->runner()->runOnSelection($this->registerGroup(), ['search_type' => 'all'], 2, ['value' => 'new']);
+        $this->assertSame([], $this->rows('SELECT id FROM bdus_versions'));
+    }
+
+    public function testAGroupRunIsRefusedWhenTheNumberIsNotTheConfirmedOne(): void
+    {
+        $id  = $this->registerGroup();
+        $run = fn(mixed $expected) => fn() => $this->runner()->runOnSelection($id, ['search_type' => 'all'], $expected, ['value' => 'x']);
+
+        $this->assertSame('2', $this->assertRefused('count_changed', $run(3))->detail);
+        $this->assertRefused('parameter_missing', $run(null));
+        $this->assertRefused('count_changed', fn() => $this->runner()->runOnSelection($id, ['filter' => ['status' => ['_eq' => 'none']]], 1, ['value' => 'x']));
+
+        self::$live->exec('UPDATE bdus_db_actions SET max_records = 1');
+        $this->assertRefused('too_many_records', $run(2));
+        $this->assertSame(['count' => 2, 'max_records' => 1], $this->runner()->preview($id, ['search_type' => 'all']));
+        $this->assertSame('new', $this->statusOf(1));
+    }
+
+    public function testTheScopeOfAnActionIsKept(): void
+    {
+        $group  = $this->registerGroup();
+        $record = $this->register('bda_nothing');
+        $this->assertRefused('invalid_parameters', fn() => $this->runner()->runOnRecord($group, 1, ['value' => 'x']));
+        $this->assertRefused('invalid_parameters', fn() => $this->runner()->runOnSelection($record, ['search_type' => 'all'], 2, null));
+        $this->assertRefused('invalid_parameters', fn() => $this->runner()->preview($record, ['search_type' => 'all']));
+    }
+
+    public function testTheGroupEndpoints(): void
+    {
+        $id     = $this->registerGroup();
+        $call   = fn(string $method, array $post) => $this->callController(
+            $this->makeController('Bdus\\Controllers\\DbActions', ['action' => $id], $post),
+            $method
+        );
+        $search = ['search_type' => 'fast', 'search' => 'two'];
+
+        $this->assertSame(['status' => 'success', 'count' => 1, 'max_records' => 500], $call('previewAction', ['search' => $search]));
+        $res = $call('runAction', ['search' => $search, 'expected_count' => 1, 'params' => ['value' => 'x']]);
+        $this->assertSame('ok_db_action_run', $res['code'], json_encode($res));
+        $this->assertSame(['new', 'x'], array_column($this->rows('SELECT status FROM items ORDER BY id'), 'status'));
     }
 
     public function testNothingChangedMeansNoVersion(): void

@@ -18,6 +18,8 @@ class DbActionRunPgsqlTest extends DbActionRunCase
             . $body . " return '{}'::jsonb; end \$\$";
 
         return [
+            'bda_all'     => '(p_ids bigint[], p_params jsonb, p_caller jsonb) returns jsonb language plpgsql as $$ begin
+                update items set status = p_params->>\'value\' where id = any(p_ids); return \'{"message": "all"}\'::jsonb; end $$',
             'bda_mark'    => $fn("update items set status = p_params->>'value' where id = p_id;
                 return jsonb_build_object('message', 'marked by ' || (p_caller->>'name'));"),
             'bda_nothing' => $fn(''),

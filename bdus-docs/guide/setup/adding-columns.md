@@ -143,7 +143,14 @@ A user that no longer exists is shown as `#id`. Everyone who can read the field 
 administrators get the email, through the API. `creator` and `updated_by` system fields behave like this
 without any configuration.
 
-While editing, the value is still typed as a number.
+While editing, the field is a menu with a search box: it asks the server, so it works with hundreds of users.
+Two people with the same name are shown as `Name (#id)`. A **dormant** user (level 40) can be chosen like
+any other, so work can be assigned before the account is activated. Only people who may add or edit records
+of the table get the list, and it holds just ids and names.
+
+To limit the menu to one group, set **Group** in the field's settings. The server enforces it on save, only
+when the value changes: a user who later leaves the group stays on the records already assigned. A value
+that is not the id of an existing user is refused (`user_not_found`, `user_not_in_group`).
 
 ## Value sources for select fields
 

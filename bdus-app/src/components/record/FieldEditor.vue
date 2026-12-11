@@ -96,7 +96,7 @@
     </div>
 
     <!-- select / combo_select / multi_select with options_source -->
-    <template v-else-if="['select','combo_select','multi_select'].includes(schema.type) && schema.options_source">
+    <template v-else-if="['select','combo_select','multi_select','user'].includes(schema.type) && schema.options_source">
 
       <!-- static options (dic) — no async needed -->
       <ASelect
@@ -123,7 +123,7 @@
       <!-- async options (db / id_from_tb / vocabulary) -->
       <template v-else>
         <ASelect
-          v-if="schema.type === 'select'"
+          v-if="schema.type === 'select' || schema.type === 'user'"
           :value="asyncModelValue"
           @update:value="onInput"
           :options="asyncOptions"
@@ -559,7 +559,7 @@ const multiSelectArray = computed(() => {
 // open the dropdown). The @before-show guard (optionsLoaded flag) prevents a second
 // fetch when the user actually opens the panel.
 onMounted(() => {
-  if (!restricted.value && ['select', 'combo_select', 'multi_select'].includes(props.schema.type)) {
+  if (!restricted.value && ['select', 'combo_select', 'multi_select', 'user'].includes(props.schema.type)) {
     loadOptions()
   }
 })

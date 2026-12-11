@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`user` field type**, for integer columns that hold the id of a user: the record, the lists and
   the sorting show the name (read-only fields included); exports add a `{field} (name)` column next
-  to the id. `creator` and `updated_by` system fields behave the same. Editing still takes the id.
+  to the id. `creator` and `updated_by` system fields behave the same.
+- In editing, a `user` field is a menu with server-side search (id and name only, dormant users
+  included, `Name (#id)` for homonyms), optionally limited to the members of a group (`user_group`
+  in the field's settings). Save refuses ids of users that do not exist or are outside that group
+  (`user_not_found`, `user_not_in_group`), unless the value is unchanged.
 
 ### Changed
 

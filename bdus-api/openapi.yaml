@@ -9219,6 +9219,8 @@ components:
             values; errors `user_field_db_type`, `field_source_conflict`). A record carries
             `val_label` and `val_user` for it, lists add `@{field}` with the name, exports add a
             `{field} (name)` column. `creator` and `updated_by` system fields behave the same.
+            `user_group` (a group id) limits the field-options menu and what a save accepts to the
+            members of that group; save errors `user_not_found`, `user_not_in_group`.
         db_type:
           type: string
           enum: [TEXT, INTEGER, REAL]

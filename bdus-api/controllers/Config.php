@@ -630,14 +630,22 @@ class Config extends \Bdus\Controller
    * A `user` field holds the id of a user: the column is an integer and takes no other source of
    * values. True when refused.
    */
-  private function rejectUserField(array $post): bool
+  private function rejectUserField(array &$post): bool
   {
     if (($post['type'] ?? null) !== \Config\UserFields::TYPE) {
+      unset($post['user_group']);
       return false;
     }
     if (strtoupper((string) ($post['db_type'] ?? '')) !== 'INTEGER') {
       $this->returnJson(['status' => 'error', 'code' => 'user_field_db_type']);
       return true;
+    }
+    if (!empty($post['user_group'])) {
+      $exists = !empty($this->db->query('SELECT 1 FROM bdus_groups WHERE id = ?', [(int) $post['user_group']], 'read'));
+      if (!$exists) {
+        $this->returnJson(['status' => 'error', 'code' => 'group_not_found']);
+        return true;
+      }
     }
     if (\Config\FieldSources::set($post)) {
       $this->returnJson(['status' => 'error', 'code' => 'field_source_conflict', 'detail' => implode(', ', \Config\FieldSources::set($post))]);
@@ -2430,7 +2438,20 @@ class Config extends \Bdus\Controller
       $raw
     );
 
-    return json_decode($raw, true) ?? [];
+    $structure = json_decode($raw, true) ?? [];
+
+    // The groups a `user` field can be limited to: {value: id, label: name}.
+    try {
+      $groups = $this->db->query('SELECT id, name FROM bdus_groups ORDER BY name', [], 'read') ?: [];
+    } catch (\Throwable $e) {
+      $groups = [];   // before the groups migration
+    }
+    $structure['user_group']['values'] = array_map(
+      fn($g) => ['value' => (string) $g['id'], 'label' => $g['name']],
+      $groups
+    );
+
+    return $structure;
   }
 
   /**

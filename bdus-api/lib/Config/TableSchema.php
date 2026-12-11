@@ -82,7 +82,9 @@ class TableSchema
         'options_source' => null,
       ];
 
-      if (!empty($fld['get_values_from_tb'])) {
+      if (($fld['type'] ?? null) === UserFields::TYPE) {
+        $schema['options_source'] = ['type' => 'user'];
+      } elseif (!empty($fld['get_values_from_tb'])) {
         $schema['options_source'] = ['type' => 'db',         'ref' => $fld['get_values_from_tb']];
       } elseif (!empty($fld['id_from_tb'])) {
         $schema['options_source'] = ['type' => 'id_from_tb', 'ref' => $fld['id_from_tb']];

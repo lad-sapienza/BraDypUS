@@ -16,6 +16,13 @@ final class UserFields
 {
     public const TYPE = 'user';
 
+    /** The group a `user` field is limited to (its id), or null for any user. */
+    public static function group(array $fld): ?int
+    {
+        $g = $fld['user_group'] ?? null;
+        return is_numeric($g) && (int) $g > 0 ? (int) $g : null;
+    }
+
     /** @return string[] names of the user fields of $tb */
     public static function forTable(Config $cfg, string $tb): array
     {

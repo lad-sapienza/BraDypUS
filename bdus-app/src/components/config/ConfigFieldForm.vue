@@ -232,6 +232,9 @@ function shouldShow(key) {
   if (SELECT_ONLY_KEYS.includes(key)) {
     return SELECT_TYPES.includes(form.value.type)
   }
+  if (key === 'user_group') {
+    return form.value.type === 'user'
+  }
   if (TEXT_ONLY_KEYS.includes(key)) {
     return TEXT_TYPES.includes(form.value.type)
   }
@@ -343,6 +346,8 @@ function onPaletteChange(v) {
 // ── Helpers ───────────────────────────────────────────────────────────────
 function selectOptions(meta) {
   return (meta.values ?? []).map(v => {
+    // A value can come with its own label: { value, label } (the groups of a user field)
+    if (v && typeof v === 'object') return { value: String(v.value), label: v.label }
     const val = (v === true || v === false) ? String(v) : v
     return { value: val, label: val }
   })

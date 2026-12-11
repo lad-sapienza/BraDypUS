@@ -62,6 +62,12 @@
         ],
         "required": false
     },
+    "user_group": {
+        "type": "select",
+        "values": [],
+        "help": "Only for `user` fields: offer only the members of this group (a dormant user is a member like any other). Leave empty for any user.",
+        "required": false
+    },
     "readonly": {
         "type": "boolean",
         "help": "If enabled the field is visible and its value is sent to the server, but users cannot edit it.",

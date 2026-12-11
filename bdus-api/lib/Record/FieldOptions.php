@@ -69,6 +69,10 @@ class FieldOptions
     $cfg = $allFields[$fld] ?? [];
     $q = $q === null ? '' : trim($q);
 
+    if (($cfg['type'] ?? null) === \Config\UserFields::TYPE) {
+      return $this->userOptions($tb, $cfg, $q, $limit, $include);
+    }
+
     if (!empty($cfg['get_values_from_tb'])) {
       [$refTb, $refFld] = array_pad(explode(':', $cfg['get_values_from_tb'], 2), 2, null);
       if (!\Auth\Authorization::can('read', table: $refTb)) {
@@ -198,6 +202,83 @@ class FieldOptions
   }
 
   /**
+   * The users a `user` field offers: id and name only, by name, whoever they are (dormant users
+   * included), limited to the members of the field's group when it has one. Whoever may add or
+   * edit records of the table may choose; nobody else gets the list.
+   *
+   * @return array{options: array<int, array{value: mixed, label: mixed}>, truncated: bool}
+   */
+  private function userOptions(string $tb, array $cfg, string $q, ?int $limit, ?string $include): array
+  {
+    if (!\Auth\Authorization::can('add_new', table: $tb) && !\Auth\Authorization::can('edit', table: $tb)) {
+      return ['options' => [], 'truncated' => false];
+    }
+
+    $where  = '1=1';
+    $params = [];
+    if ($group = \Config\UserFields::group($cfg)) {
+      $where   .= ' AND id IN (SELECT user_id FROM bdus_user_groups WHERE group_id = ?)';
+      $params[] = $group;
+    }
+    $order = '';
+    $orderParams = [];
+    if ($q !== '') {
+      $text = $this->textOf('name');
+      [$like, $esc] = [$this->like(), $this->escapeLike($q)];
+      $where   .= " AND {$text} {$like} ? ESCAPE '!'";
+      $params[] = '%' . $esc . '%';
+      $order    = "CASE WHEN {$text} {$like} ? ESCAPE '!' THEN 0 ELSE 1 END, ";
+      $orderParams[] = $esc . '%';
+    }
+    $cap  = $limit === null ? '' : ' LIMIT ' . ($limit + 1);
+    $rows = $this->db->query(
+      "SELECT id, name FROM bdus_users WHERE {$where} ORDER BY {$order}name, id{$cap}",
+      array_merge($params, $orderParams),
+      'read'
+    ) ?: [];
+
+    $truncated = $limit !== null && count($rows) > $limit;
+    if ($truncated) {
+      $rows = array_slice($rows, 0, $limit);
+    }
+
+    // Users already chosen stay in the list (and show their name) even outside the page or the group.
+    $have   = array_flip(array_map(fn($r) => (string) $r['id'], $rows));
+    $wanted = array_values(array_filter(
+      array_map('trim', explode(';', (string) $include)),
+      fn($i) => $i !== '' && ctype_digit($i) && !isset($have[$i])
+    ));
+    if ($wanted) {
+      $marks = implode(',', array_fill(0, count($wanted), '?'));
+      $rows  = array_merge($rows, $this->db->query(
+        "SELECT id, name FROM bdus_users WHERE id IN ({$marks}) ORDER BY name, id",
+        array_map('intval', $wanted),
+        'read'
+      ) ?: []);
+    }
+
+    // Two people with the same name: the id tells them apart.
+    $names = array_values(array_unique(array_column($rows, 'name')));
+    $twins = [];
+    if ($names) {
+      $marks = implode(',', array_fill(0, count($names), '?'));
+      $twins = array_flip(array_column($this->db->query(
+        "SELECT name FROM bdus_users WHERE name IN ({$marks}) GROUP BY name HAVING COUNT(*) > 1",
+        $names,
+        'read'
+      ) ?: [], 'name'));
+    }
+
+    return [
+      'options'   => array_map(fn($r) => [
+        'value' => $r['id'],
+        'label' => isset($twins[$r['name']]) ? "{$r['name']} (#{$r['id']})" : $r['name'],
+      ], $rows),
+      'truncated' => $truncated,
+    ];
+  }
+
+  /**
    * Adds to the field schemas of $tb what the group rules accept (`enforce`):
    * `allowed_values` ([{value, label}], the only options a client may offer) and
    * `auto_value` (the server fills the field in). Other fields are untouched.
@@ -236,7 +317,7 @@ class FieldOptions
     $cfg = ($this->cfg->get("tables.{$tb}.fields.*") ?? [])[$fld] ?? [];
 
     $source = [];
-    if (!empty($cfg['id_from_tb'])) {
+    if (!empty($cfg['id_from_tb']) || ($cfg['type'] ?? null) === \Config\UserFields::TYPE) {
       // Only the allowed ids are read: the lookup table may be long.
       $ids    = array_values(array_filter($values, 'ctype_digit'));
       $source = $ids ? $this->resolvePage($tb, $fld, null, 0, implode(';', $ids))['options'] : [];

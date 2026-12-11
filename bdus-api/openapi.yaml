@@ -9213,6 +9213,12 @@ components:
             - link_to
             - link_out
             - long_text
+            - user
+          description: >
+            `user`: the column holds the id of a user (`db_type` `INTEGER`, no other source of
+            values; errors `user_field_db_type`, `field_source_conflict`). A record carries
+            `val_label` and `val_user` for it, lists add `@{field}` with the name, exports add a
+            `{field} (name)` column. `creator` and `updated_by` system fields behave the same.
         db_type:
           type: string
           enum: [TEXT, INTEGER, REAL]

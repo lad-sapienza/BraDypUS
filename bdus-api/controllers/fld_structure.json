@@ -22,9 +22,10 @@
             "combo_select",
             "multi_select",
             "boolean",
-            "slider"
+            "slider",
+            "user"
         ],
-        "help": "Field type. For `select`, `combo_select` and `multi_select` a source for the available values must be supplied: fill one of `vocabulary_set`, `get_values_from_tb` or `id_from_tb`.",
+        "help": "Field type. For `select`, `combo_select` and `multi_select` a source for the available values must be supplied: fill one of `vocabulary_set`, `get_values_from_tb` or `id_from_tb`. `user` holds the id of a user and shows the name (database type INTEGER).",
         "required": true
     },
     "db_type": {

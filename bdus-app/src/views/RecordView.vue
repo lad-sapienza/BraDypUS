@@ -158,6 +158,7 @@
                   :schema="fld"
                   :tb="record.metadata.tb_id"
                   :modelValue="editData.core[fld.name]"
+                  :value-label="record.core[fld.name]?.val_label"
                   @update:modelValue="v => editData.core[fld.name] = v"
                 />
               </div>

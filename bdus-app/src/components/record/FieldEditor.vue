@@ -8,7 +8,7 @@
 
     <!-- readonly: show as display -->
     <div v-if="schema.readonly" class="field-value-readonly">
-      {{ modelValue ?? '—' }}
+      {{ valueLabel ?? (schema.type === 'user' && modelValue ? `#${modelValue}` : modelValue) ?? '—' }}
     </div>
 
     <!-- restricted by group rules: only the values the server accepts, whatever the type -->
@@ -266,6 +266,8 @@ const toast = useToast()
 const props = defineProps({
   schema:     { type: Object, required: true },
   modelValue: { type: [String, Number, null], default: null },
+  /** What a read-only field shows in place of the stored value (a user's name, a lookup label) */
+  valueLabel: { type: String, default: null },
   /** Full table id (needed for getFieldOptions and check-unique calls) */
   tb:         { type: String, required: true },
   /** Current record id — null for new records; needed to exclude self from no_dupl check */

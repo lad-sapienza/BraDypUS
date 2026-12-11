@@ -275,7 +275,8 @@ const antdColumns = computed(() =>
     // FK (id_from_tb) fields carry the resolved target label under "@name"
     // alongside the raw id (see Record.php::getRecords) — prefer it, as the
     // single-record view and the guided search already do.
-    customRender: ({ record, text }) => record['@' + col.name] ?? text,
+    customRender: ({ record, text }) =>
+      record['@' + col.name] ?? (col.type === 'user' && text ? `#${text}` : text),
   }))
 )
 

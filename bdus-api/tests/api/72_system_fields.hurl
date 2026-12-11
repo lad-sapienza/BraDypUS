@@ -88,6 +88,37 @@ jsonpath "$.data[0].updated_by"    isInteger
 jsonpath "$.data[0]['@updated_by']" isString
 
 
+# ── 72d-ter. A field of type `user`: integer only, name next to the id ─
+POST {{base_url}}/{{app_name}}/api/config/table/crud_test/field
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "name": "reviewer_id", "label": "Reviewer", "type": "user", "db_type": "TEXT" }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "user_field_db_type"
+
+POST {{base_url}}/{{app_name}}/api/config/table/crud_test/field
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "name": "reviewer_id", "label": "Reviewer", "type": "user", "db_type": "INTEGER", "readonly": true }
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+GET {{base_url}}/{{app_name}}/api/records/crud_test/export?format=csv&filter[sigla][_eq]=T972
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+body contains "updated_by (name)"
+body contains "reviewer_id (name)"
+
+DELETE {{base_url}}/{{app_name}}/api/config/table/crud_test/field/reviewer_id
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+
+
 # ── 72e. A second field of the same kind is refused ─────────────
 POST {{base_url}}/{{app_name}}/api/config/table/crud_test/field
 Authorization: Bearer {{jwt}}

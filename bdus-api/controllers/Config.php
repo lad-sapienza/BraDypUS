@@ -589,6 +589,7 @@ class Config extends \Bdus\Controller
       }
       if ($this->rejectSourceConflict($post)) return;
       if ($this->rejectAutoField($tb, $post)) return;
+      if ($this->rejectUserField($post)) return;
 
       // A system field of the files table keeps its name, type and database type (labels,
       // hints and checks may change): the code relies on them.
@@ -623,6 +624,26 @@ class Config extends \Bdus\Controller
     }
     $this->returnJson(['status' => 'error', 'code' => 'field_source_conflict', 'detail' => implode(', ', $sources)]);
     return true;
+  }
+
+  /**
+   * A `user` field holds the id of a user: the column is an integer and takes no other source of
+   * values. True when refused.
+   */
+  private function rejectUserField(array $post): bool
+  {
+    if (($post['type'] ?? null) !== \Config\UserFields::TYPE) {
+      return false;
+    }
+    if (strtoupper((string) ($post['db_type'] ?? '')) !== 'INTEGER') {
+      $this->returnJson(['status' => 'error', 'code' => 'user_field_db_type']);
+      return true;
+    }
+    if (\Config\FieldSources::set($post)) {
+      $this->returnJson(['status' => 'error', 'code' => 'field_source_conflict', 'detail' => implode(', ', \Config\FieldSources::set($post))]);
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -722,6 +743,7 @@ class Config extends \Bdus\Controller
       }
       if ($this->rejectSourceConflict($post)) return;
       if ($this->rejectAutoField($tb, $post)) return;
+      if ($this->rejectUserField($post)) return;
       $available_flds = array_values($this->cfg->get("tables.$tb.fields.*.name"));
       if (in_array($fld, $available_flds)) {
         $this->returnJson(['status' => 'error', 'code' => 'fld_already_available']);

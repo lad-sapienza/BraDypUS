@@ -280,8 +280,8 @@ class DbmlImporter
             $idFromTb = $col['ref']['table'];
         }
 
-        // boolean forces INTEGER
-        if ($bdusType === 'boolean') {
+        // boolean and user (the id of a user) force INTEGER
+        if ($bdusType === 'boolean' || $bdusType === 'user') {
             $dbType = 'INTEGER';
         }
 

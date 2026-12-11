@@ -1279,6 +1279,7 @@
   "add_system_fields_hint": "Adds created at, updated at and updated by: written by the server, always read-only.",
   "invalid_auto_field": "Unknown system field kind",
   "auto_field_db_type": "The database type does not fit this system field (dates need TIMESTAMP or DATE, users INTEGER)",
+  "user_field_db_type": "A user field holds the id of a user: its database type must be INTEGER",
   "auto_field_duplicate": "Another field of this table already holds this system field",
   "system_fields_not_available": "System fields are not available for this kind of table",
   "fld_widget": "Widget",

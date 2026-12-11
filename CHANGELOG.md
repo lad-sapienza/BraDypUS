@@ -5,9 +5,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`user` field type**, for integer columns that hold the id of a user: the record, the lists and
+  the sorting show the name (read-only fields included); exports add a `{field} (name)` column next
+  to the id. `creator` and `updated_by` system fields behave the same. Editing still takes the id.
+
 ### Changed
 
 - The user list shows each user's id, in a sortable column.
+- Read-only fields linked to another table show the label while editing, not the id.
 
 ## [5.35.1] - 2026-12-11
 

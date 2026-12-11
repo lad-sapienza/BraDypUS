@@ -75,6 +75,7 @@ Min / Max value and Regex pattern need no check: they apply as soon as they are 
 | `multi_select` | Multiple values from a controlled vocabulary |
 | `combo_select` | Free text + vocabulary suggestions |
 | `slider` | Integer within a min/max range |
+| `user` | A user of the application: the column holds the user's id, people see the name (see below) |
 
 ### Special characters strip <Badge type="tip" text="v5.25.0" />
 
@@ -129,6 +130,20 @@ per kind and table; dates need `TIMESTAMP` or `DATE`, users `INTEGER`).
 A save that changes nothing does not touch `updated_at`/`updated_by`. A duplicated record gets new values;
 records imported or migrated keep the dates they have. For `creator` and `updated_by` the record and the
 lists show the name of the user instead of the id (and sort on it); administrators also get the email in the API (`val_user`).
+
+## User fields
+
+A field of type `user` is for columns that point at a user of the application: a reviewer, a person in
+charge, a cataloguer. The column must be `INTEGER` and holds the user's id; no view or table of users is
+needed, and no other source of values.
+
+The record, the lists and the sorting show the **name** instead of the id, also when the field is read-only.
+Exports keep the id and add a `{field} (name)` column next to it, so the file can still be imported again.
+A user that no longer exists is shown as `#id`. Everyone who can read the field sees the name; only
+administrators get the email, through the API. `creator` and `updated_by` system fields behave like this
+without any configuration.
+
+While editing, the value is still typed as a number.
 
 ## Value sources for select fields
 

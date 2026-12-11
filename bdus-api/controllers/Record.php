@@ -227,8 +227,14 @@ class Record extends \Bdus\Controller
       // Build field list for column headers
       $rawFields = $qObj->getFields();
       $fields = [];
+      $userFields = \Config\UserFields::forTable($this->cfg, $tb);
       foreach ($rawFields as $fldName => $fldLabel) {
-        $fields[] = ['name' => $fldName, 'label' => $fldLabel ?: $fldName];
+        $column = ['name' => $fldName, 'label' => $fldLabel ?: $fldName];
+        // The client shows `#id` for a user that no longer exists.
+        if (in_array($fldName, $userFields, true)) {
+          $column['type'] = \Config\UserFields::TYPE;
+        }
+        $fields[] = $column;
       }
 
       // Ignore unknown sort columns (e.g. a stale client-side preference from
@@ -420,7 +426,12 @@ class Record extends \Bdus\Controller
                 . '_' . date('Ymd_His');
 
       // Rows are read and written one at a time: no full result set in memory.
-      $exp = \DB\Export\Export::fromIterable($qObj->iterateResults(), $metadata);
+      $rows = $qObj->iterateResults();
+      $userFields = \Config\UserFields::forTable($this->cfg, $tb);
+      if ($userFields) {
+        $rows = $this->withUserNames($rows, $userFields);
+      }
+      $exp = \DB\Export\Export::fromIterable($rows, $metadata);
       $exp->streamToResponse($format, $filename);
 
     } catch (\Throwable $e) {
@@ -783,17 +794,61 @@ class Record extends \Bdus\Controller
   }
 
   /**
+   * Names of the users with these ids (all users when $ids is null). Only id and name ever leave.
+   *
+   * @return array<int,string> id => name
+   */
+  private function userNames(?array $ids = null): array
+  {
+    if ($ids === []) {
+      return [];
+    }
+    $where = $ids === null ? '' : ' WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+    try {
+      $rows = $this->db->query('SELECT id, name FROM bdus_users' . $where, $ids ?? [], 'read') ?: [];
+    } catch (\Throwable) {
+      return [];
+    }
+    return array_column($rows, 'name', 'id');
+  }
+
+  /**
+   * Export rows with the name of the user next to each user field: the id column stays (the file
+   * can be imported again) and `{field} (name)` follows it.
+   */
+  private function withUserNames(iterable $rows, array $userFields): \Generator
+  {
+    $names = $this->userNames();
+    foreach ($rows as $row) {
+      $out = [];
+      foreach ($row as $col => $val) {
+        $out[$col] = $val;
+        if (in_array($col, $userFields, true)) {
+          $out["{$col} (name)"] = is_numeric($val) ? ($names[(int) $val] ?? null) : null;
+        }
+      }
+      yield $out;
+    }
+  }
+
+  /**
    * Builds an empty record skeleton for add_new mode, applying def_value defaults.
    */
   private function buildEmptyRecord(string $tb, array $schema): array
   {
     $core = [];
+    $userFields = \Config\UserFields::forTable($this->cfg, $tb);
     foreach ($schema['fields'] as $fld) {
       $def = $fld['def_value'];
       if ($def === '%today%')        { $def = date('Y-m-d'); }
       elseif ($def === '%current_user%') { $def = \Auth\CurrentUser::id(); }
 
-      $core[$fld['name']] = ['name' => $fld['name'], 'label' => $fld['label'], 'val' => $def, 'val_label' => null];
+      $defLabel = null;
+      if ($def !== null && in_array($fld['name'], $userFields, true)) {
+        $defLabel = $this->userNames([(int) $def])[(int) $def] ?? null;
+      }
+
+      $core[$fld['name']] = ['name' => $fld['name'], 'label' => $fld['label'], 'val' => $def, 'val_label' => $defLabel];
     }
 
     $plugins = [];

@@ -46,6 +46,7 @@
                   :schema="fieldSchema(item.field, item)"
                   :tb="tb"
                   :modelValue="editData.core[item.field]"
+                  :value-label="record.core[item.field]?.val_label"
                   @update:modelValue="v => editData.core[item.field] = v"
                 />
               </div>

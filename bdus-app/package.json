@@ -1,6 +1,6 @@
 {
   "name": "bdus-app",
-  "version": "5.35.1",
+  "version": "5.36.0",
   "description": "BraDypUS web frontend",
   "scripts": {
     "dev": "vite",

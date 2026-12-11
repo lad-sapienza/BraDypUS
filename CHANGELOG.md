@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.0] - 2026-12-11
+
 ### Added
 
 - **`user` field type**, for integer columns that hold the id of a user: the record, the lists and

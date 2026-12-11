@@ -5,6 +5,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.0] - 2026-12-11
+
+### Added
+
+- **`user` field type**, for integer columns that hold the id of a user: the record, the lists and
+  the sorting show the name (read-only fields included); exports add a `{field} (name)` column next
+  to the id. `creator` and `updated_by` system fields behave the same.
+- In editing, a `user` field is a menu with server-side search (id and name only, dormant users
+  included, `Name (#id)` for homonyms), optionally limited to the members of a group (`user_group`
+  in the field's settings). Save refuses ids of users that do not exist or are outside that group
+  (`user_not_found`, `user_not_in_group`), unless the value is unchanged.
+- Filters on a `user` field: Is / Is not / Is empty / Is not empty, with a menu of the users that appear
+  in the column (`GET /api/search/{tb}/values` answers with `options` for such a field). The record's
+  history shows the user's name next to the id (`user_fields`, `user_names` in `GET /api/version/{id}`).
+
+### Changed
+
+- **Migration `M067_creator_fields_as_user`**: the `creator` field of every table becomes a `user`
+  field (the name is shown). Only its `type` changes; system tables, non-integer fields and data are
+  untouched; idempotent. Apps show *update available* until the minor upgrade is run.
+- The user list shows each user's id, in a sortable column.
+- Read-only fields linked to another table show the label while editing, not the id.
+
 ## [5.35.1] - 2026-12-11
 
 ### Fixed

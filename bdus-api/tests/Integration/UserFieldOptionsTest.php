@@ -143,4 +143,69 @@ class UserFieldOptionsTest extends BdusTestCase
         $this->assertSame([], $v->validateFieldValue(self::FLD, 803, $cfg, self::TB, $id));
         $this->assertNotSame([], $v->validateFieldValue(self::FLD, 803, $cfg, self::TB, null));
     }
+
+    // ── Filters and versions ──────────────────────────────────────
+
+    private function saveRecord(?int $id, array $core): int
+    {
+        $res = (new \Record\Save(static::$db, static::$cfg, \Auth\Access::forCurrentUser(static::$db, static::$cfg)))
+            ->save(self::TB, $id, $core, []);
+        $this->assertSame('success', $res['status'], json_encode($res));
+        return (int) $res['id'];
+    }
+
+    public function testSearchConfigOffersUserOperatorsOnly(): void
+    {
+        $ctrl = $this->makeController('Bdus\\Controllers\\Search', ['tb' => self::TB]);
+        $res  = $this->callController($ctrl, 'getAdvancedConfig');
+        $entry = null;
+        foreach ($res['fields'] as $f) {
+            if ($f['value'] === self::TB . ':' . self::FLD) {
+                $entry = $f;
+            }
+        }
+        $this->assertNotNull($entry);
+        $this->assertTrue($entry['user']);
+        $this->assertSame(['_eq', '_neq', '_empty', '_nempty'], array_column($entry['operators'], 'value'));
+        $this->assertArrayNotHasKey('ref_tb', $entry, 'compared by id: no traversal into the users table');
+    }
+
+    public function testFilterMenuHoldsOnlyTheUsersOfTheColumn(): void
+    {
+        $this->saveRecord(null, ['name' => 'uf-' . uniqid(), self::FLD => 804]);
+        $ctrl = $this->makeController('Bdus\\Controllers\\Search', ['tb' => self::TB, 'fld' => self::FLD]);
+        $res  = $this->callController($ctrl, 'getUsedValues');
+
+        $this->assertSame('success', $res['status']);
+        $labels = array_column($res['options'], 'label', 'value');
+        $this->assertSame('Ada Member', $labels['804'] ?? null);
+        $this->assertArrayNotHasKey('801', $labels, 'users nobody was assigned to are not offered');
+        foreach ($res['options'] as $o) {
+            $this->assertSame(['value', 'label'], array_keys($o));
+        }
+    }
+
+    public function testFilteringByUserId(): void
+    {
+        $id = $this->saveRecord(null, ['name' => 'uf-' . uniqid(), self::FLD => 803]);
+        $q  = new \SQL\QueryFromRequest(static::$db, static::$cfg, [
+            'tb' => self::TB, 'type' => 'filter', 'filter' => [self::FLD => ['_eq' => '803']],
+        ]);
+        $ids = array_column($q->getResults(), 'id');
+        $this->assertContains($id, array_map('intval', $ids));
+    }
+
+    public function testVersionDiffNamesTheUsers(): void
+    {
+        $id = $this->saveRecord(null, ['name' => 'uf-' . uniqid(), self::FLD => 803]);
+        $this->saveRecord($id, ['name' => 'uf2-' . uniqid(), self::FLD => 804]);
+        $rows = static::$db->query('SELECT id FROM bdus_versions WHERE tb = ? AND rowid = ? ORDER BY id DESC', [self::TB, $id], 'read');
+        $this->assertNotEmpty($rows, 'a save of a changed record leaves a version');
+
+        $ctrl = $this->makeController('Bdus\\Controllers\\Record', ['id' => $rows[0]['id']]);
+        $res  = $this->callController($ctrl, 'getVersionDiff');
+        $this->assertContains(self::FLD, $res['user_fields']);
+        $this->assertSame('Dormant Dan', $res['user_names'][803] ?? null);
+        $this->assertSame('Ada Member', $res['user_names'][804] ?? null);
+    }
 }

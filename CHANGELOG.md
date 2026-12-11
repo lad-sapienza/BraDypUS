@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   included, `Name (#id)` for homonyms), optionally limited to the members of a group (`user_group`
   in the field's settings). Save refuses ids of users that do not exist or are outside that group
   (`user_not_found`, `user_not_in_group`), unless the value is unchanged.
+- Filters on a `user` field: Is / Is not / Is empty / Is not empty, with a menu of the users that appear
+  in the column (`GET /api/search/{tb}/values` answers with `options` for such a field). The record's
+  history shows the user's name next to the id (`user_fields`, `user_names` in `GET /api/version/{id}`).
 
 ### Changed
 

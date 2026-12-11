@@ -1280,6 +1280,8 @@
   "invalid_auto_field": "Unknown system field kind",
   "auto_field_db_type": "The database type does not fit this system field (dates need TIMESTAMP or DATE, users INTEGER)",
   "user_field_db_type": "A user field holds the id of a user: its database type must be INTEGER",
+  "qb_user_is": "Is",
+  "qb_user_is_not": "Is not",
   "user_not_found": "This user does not exist",
   "user_not_in_group": "This user is not a member of the group this field is limited to",
   "fld_user_group": "Group (only for user fields)",

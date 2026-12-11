@@ -2253,6 +2253,17 @@ class Record extends \Bdus\Controller
         ) ?: [];
       }
 
+      $userFields = \Config\UserFields::forTable($this->cfg, $tb);
+      $userIds    = [];
+      foreach ($userFields as $uf) {
+        foreach ([$content['core'][$uf] ?? null, $currentCore[$uf] ?? null] as $v) {
+          if ($v !== null && $v !== '' && is_numeric($v)) {
+            $userIds[(int) $v] = true;
+          }
+        }
+      }
+      $userNames = $this->userNames(array_keys($userIds));
+
       $this->returnJson([
         'version' => [
           'id'        => (int)$ver['id'],
@@ -2265,6 +2276,9 @@ class Record extends \Bdus\Controller
           'core'    => $currentCore,
           'plugins' => $currentPlugins,
         ],
+        // Fields that hold a user, and who the ids in the snapshot and in the record are (id and name).
+        'user_fields' => $userFields,
+        'user_names'  => $userNames,
       ]);
 
     } catch (\Throwable $e) {

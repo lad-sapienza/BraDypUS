@@ -148,6 +148,11 @@ Two people with the same name are shown as `Name (#id)`. A **dormant** user (lev
 any other, so work can be assigned before the account is activated. Only people who may add or edit records
 of the table get the list, and it holds just ids and names.
 
+In the query builder a `user` field offers **Is**, **Is not**, **Is empty** and **Is not empty**, with a
+menu of the users that appear in that column (never the full list). The filter works on the id, so it is
+not a text search and it never reaches the users' email. In a record's history the snapshot and the current
+value show the name with the id (`Name (#12)`), or `#12` when the user no longer exists.
+
 To limit the menu to one group, set **Group** in the field's settings. The server enforces it on save, only
 when the value changes: a user who later leaves the group stays on the records already assigned. A value
 that is not the id of an existing user is refused (`user_not_found`, `user_not_in_group`).

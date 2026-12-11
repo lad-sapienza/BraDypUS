@@ -100,11 +100,11 @@
               </label>
               <div class="vd-val vd-val-snap">
                 <span class="vd-val-label">{{ t('version_snapshot') }}</span>
-                <code>{{ formatVal(field.snapVal) }}</code>
+                <code>{{ formatVal(field.snapVal, field.name) }}</code>
               </div>
               <div class="vd-val vd-val-cur">
                 <span class="vd-val-label">{{ t('version_current') }}</span>
-                <code>{{ formatVal(field.curVal) }}</code>
+                <code>{{ formatVal(field.curVal, field.name) }}</code>
               </div>
             </div>
           </div>
@@ -337,8 +337,13 @@ function curPluginCount(name) {
   return (diff.value?.current?.plugins?.[name] ?? []).length
 }
 
-function formatVal(val) {
+function formatVal(val, name) {
   if (val === null || val === undefined) return '—'
+  // A user field shows the name (and the id), or `#id` when the user no longer exists.
+  if (name && diff.value?.user_fields?.includes(name) && val !== '') {
+    const user = diff.value.user_names?.[val]
+    return user ? `${user} (#${val})` : `#${val}`
+  }
   if (typeof val === 'object') return JSON.stringify(val)
   return String(val)
 }

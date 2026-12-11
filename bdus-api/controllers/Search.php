@@ -120,6 +120,16 @@ class Search extends \Bdus\Controller
       'value' => "{$tb}:{$f['name']}",
       'label' => $labelPrefix . (($f['label'] ?? '') ?: $f['name']),
     ];
+    if (($f['type'] ?? null) === \Config\UserFields::TYPE) {
+      // A user is chosen from a menu and compared by id: no text operators, no traversal.
+      $entry['user']      = true;
+      $entry['operators'] = [
+        ['value' => '_eq',     'key' => 'qb_user_is'],
+        ['value' => '_neq',    'key' => 'qb_user_is_not'],
+        ['value' => '_empty',  'key' => 'is_empty'],
+        ['value' => '_nempty', 'key' => 'is_not_empty'],
+      ];
+    }
     if (!empty($f['id_from_tb'])) {
       $refTb = $f['id_from_tb'];
       $entry['ref_tb']    = $refTb;
@@ -185,6 +195,12 @@ class Search extends \Bdus\Controller
       }
       [$andReadable, $readableValues] = $this->andReadable($srcTb);
 
+      // A user field: the users that appear in the column (id and name only), not the whole list.
+      if (!$second_table && $this->cfg->get("tables.{$tb}.fields.{$fld}.type") === \Config\UserFields::TYPE) {
+        $this->returnJson($this->usedUsers($srcTb, $srcFld, $andReadable, $readableValues));
+        return;
+      }
+
       $search = isset($this->get['q']) && is_string($this->get['q']) ? $this->get['q'] : '';
       $hasLimit = isset($this->get['limit']) && $this->get['limit'] !== '';
 
@@ -230,6 +246,33 @@ class Search extends \Bdus\Controller
       $this->returnJson(['status' => 'error', 'code' => 'db_error', 'detail' => $e->getMessage()]);
     }
   }
+  /**
+   * The users a `user` column holds, as `values` (ids) and `options` ({value, label}), by name;
+   * two people with the same name get their id in the label.
+   */
+  private function usedUsers(string $tb, string $fld, string $andReadable, array $readableValues): array
+  {
+    $search = isset($this->get['q']) && is_string($this->get['q']) ? trim($this->get['q']) : '';
+    $where  = "id IN (SELECT DISTINCT {$fld} FROM {$tb} WHERE {$fld} IS NOT NULL{$andReadable})";
+    $params = $readableValues;
+    if ($search !== '') {
+      $engine = $this->db->getEngine();
+      $like   = \SQL\Like::operator($engine);
+      $where .= ' AND CAST(name AS ' . ($engine === 'mysql' ? 'CHAR' : 'TEXT') . ") {$like} ? ESCAPE '!'";
+      $params[] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
+    }
+    $rows  = $this->db->query("SELECT id, name FROM bdus_users WHERE {$where} ORDER BY name, id LIMIT 500", $params, 'read') ?: [];
+    $count = array_count_values(array_column($rows, 'name'));
+    return [
+      'status'  => 'success',
+      'values'  => array_column($rows, 'id'),
+      'options' => array_map(fn($r) => [
+        'value' => (string) $r['id'],
+        'label' => $count[$r['name']] > 1 ? "{$r['name']} (#{$r['id']})" : $r['name'],
+      ], $rows),
+    ];
+  }
+
 	/**
 	 * @param $this->request
 	 */

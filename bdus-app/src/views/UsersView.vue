@@ -178,6 +178,8 @@ const OAUTH_ICON  = { google: GoogleOutlined, orcid: IdcardOutlined }
 const OAUTH_LABEL = { google: 'Google', orcid: 'ORCID' }
 
 const columns = computed(() => [
+  { title: 'ID',        dataIndex: 'id',    key: 'id',
+    sorter: (a, b) => a.id - b.id, width: 80 },
   { title: t('name'),  dataIndex: 'name',  key: 'name',
     sorter: (a, b) => (a.name ?? '').localeCompare(b.name ?? ''), width: 160 },
   { title: t('email'), dataIndex: 'email', key: 'email',

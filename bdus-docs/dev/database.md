@@ -110,6 +110,10 @@ $db->saveSnapshot(
 This inserts a row into `bdus_versions` with the full record state as JSON,
 enabling unlimited undo / diff history.
 
+Writes that change many records outside `Record\Persist` (find and replace, database actions)
+read them with `Record\Snapshot::read()` and save each version in strict mode, inside the same
+transaction as the write.
+
 `tb` is the name of the table **as the request addressed it**, and `content` holds
 the columns that table has: for a record edited through a registered
 [view](/guide/setup/views), `bdus_versions.tb` is the view name and the snapshot

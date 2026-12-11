@@ -212,7 +212,7 @@ Every parameter of an action has its field in the interface, in both places:
 ## 9. Overlaps
 
 * **Search and replace** changes one field with a fixed rule over a whole table. Little
-  overlap. (It also saves no versions: separate fix.)
+  overlap. (It now saves a version of every record it changes.)
 * **Bulk update** (request 37) would cover "assign to a user" without any SQL, on SQLite too.
   Actions are for project logic that a field-and-value form cannot express.
 

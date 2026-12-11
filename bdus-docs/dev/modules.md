@@ -64,6 +64,10 @@ values for a given field (used for autocomplete / filter dropdowns).
 ### `search_replace` — Bulk find & replace
 `GET /api/search-replace/tables` · `GET /api/search-replace/{tb}/fields` · `POST /api/search-replace`
 
+`POST` runs in one transaction: it selects the rows `REPLACE()` really changes (compared byte by
+byte), saves a version of each record (`saveSnapshot(..., strict: true)`; for a plugin table, of
+the parent record), updates those ids and stamps the `auto` fields.
+
 Super-admin-only bulk replace across a table column.
 
 ### `vocabularies` — Controlled vocabularies

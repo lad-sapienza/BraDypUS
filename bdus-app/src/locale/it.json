@@ -129,6 +129,7 @@
   "error_free_sql_run_msg": "La query SQL non è stata eseguita. Messaggio d'errore: %s",
   "ip": "IP",
   "fast_search": "Ricerca veloce",
+  "field_not_replaceable": "Questo campo collega i record fra loro e non può essere sostituito",
   "not_enough_privilege": "Siamo spiacenti, ma non disponi dei privilegi sufficienti per accedere a questa funzione",
   "not_authorized_title": "Accesso negato",
   "back_to_dashboard": "Torna alla dashboard",

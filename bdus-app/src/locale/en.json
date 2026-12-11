@@ -129,6 +129,7 @@
   "error_free_sql_run_msg": "SQL query returned error and was not executed. Error message %s",
   "ip": "IP",
   "fast_search": "Fast search",
+  "field_not_replaceable": "This field links records together and cannot be replaced",
   "not_enough_privilege": "Sorry, you do not have sufficient privileges to access this function",
   "not_authorized_title": "Access denied",
   "back_to_dashboard": "Back to dashboard",

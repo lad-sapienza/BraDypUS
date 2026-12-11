@@ -5,6 +5,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Find and replace keeps history.** Every record it changes gets a version with its earlier
+  state, saved in the same transaction as the replacement (all or nothing), and can be restored
+  from the record's history. A replacement in a plugin table is versioned on the parent record.
+  System fields (`updated_at`, `updated_by`) are written, as on a save.
+- Find and replace: `affected` is the number of rows actually changed (SQLite and PostgreSQL
+  returned every row of the table).
+
+### Changed
+
+- Find and replace refuses the columns that link records together (`id`, and `id_link` of a plugin
+  table): new error code `field_not_replaceable`.
+
 ## [5.35.0] - 2026-12-10
 
 ### Added

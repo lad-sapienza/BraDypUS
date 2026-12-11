@@ -14,6 +14,7 @@ use Config\Config;
 use DB\DBException;
 use DB\DBInterface;
 use Monolog\Logger;
+use Record\Snapshot;
 
 /**
  * Runs a registered action: one function call in one transaction, with a version of every record
@@ -24,9 +25,6 @@ use Monolog\Logger;
  */
 class Runner
 {
-    /** Ids bound per statement. */
-    private const CHUNK = 5000;
-
     public function __construct(
         private readonly DBInterface $db,
         private readonly Config $cfg,
@@ -153,7 +151,7 @@ class Runner
 
         $this->db->beginTransaction();
         try {
-            $before = $this->read($tb, $ids);
+            $before = Snapshot::read($this->db, $this->cfg, $tb, $ids, true);
             if (count($before) !== count($ids)) {
                 throw new ActionError('record_not_found');
             }
@@ -177,39 +175,6 @@ class Runner
 
         $this->write($action, $ids, $params, 'success', $message, $changed, $started);
         return ['changed' => $changed, 'message' => $message];
-    }
-
-    /**
-     * The selected records as they are now, core row and plugin rows, keyed by id. The core rows
-     * stay locked until the end of the transaction, and are read as they are in the database, not
-     * as the transaction first saw them (MariaDB's repeatable read).
-     *
-     * @return array<int, array{core: array, plugins: array<string, array>}>
-     */
-    private function read(string $tb, array $ids): array
-    {
-        $plugins = $this->cfg->get("tables.{$tb}.plugin") ?: [];
-        $out = [];
-        foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            $in   = $this->placeholders($chunk);
-            $rows = $this->db->query("SELECT * FROM {$tb} WHERE id IN ({$in}) FOR UPDATE", $chunk, 'read') ?: [];
-            foreach ($rows as $row) {
-                $out[(int) $row['id']] = ['core' => $row, 'plugins' => array_fill_keys($plugins, [])];
-            }
-            foreach ($plugins as $plugin) {
-                $children = $this->db->query(
-                    "SELECT * FROM {$plugin} WHERE id_link IN ({$in}) ORDER BY id",
-                    $chunk,
-                    'read'
-                ) ?: [];
-                foreach ($children as $child) {
-                    if (isset($out[(int) $child['id_link']])) {
-                        $out[(int) $child['id_link']]['plugins'][$plugin][] = $child;
-                    }
-                }
-            }
-        }
-        return $out;
     }
 
     private function placeholders(array $values): string
@@ -264,7 +229,7 @@ class Runner
     private function keepHistorySafely(string $tb, array $before): int
     {
         try {
-            return $this->keepHistory($tb, $before, $this->read($tb, array_keys($before)));
+            return $this->keepHistory($tb, $before, Snapshot::read($this->db, $this->cfg, $tb, array_keys($before), true));
         } catch (\Throwable $e) {
             $this->log?->error($e);
             throw new ActionError('db_action_failed');
@@ -294,7 +259,7 @@ class Runner
         }
         if ($stamp = AutoFields::stamp($this->cfg, $tb, false)) {
             $set = implode(', ', array_map(fn($f) => "{$f} = ?", array_keys($stamp)));
-            foreach (array_chunk($updated, self::CHUNK) as $chunk) {
+            foreach (array_chunk($updated, Snapshot::CHUNK) as $chunk) {
                 $this->db->query(
                     "UPDATE {$tb} SET {$set} WHERE id IN ({$this->placeholders($chunk)})",
                     [...array_values($stamp), ...$chunk],

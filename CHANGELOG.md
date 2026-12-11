@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Migration `M067_creator_fields_as_user`**: the `creator` field of every table becomes a `user`
+  field (the name is shown). Only its `type` changes; system tables, non-integer fields and data are
+  untouched; idempotent. Apps show *update available* until the minor upgrade is run.
 - The user list shows each user's id, in a sortable column.
 - Read-only fields linked to another table show the label while editing, not the id.
 

@@ -183,7 +183,7 @@ class GeofaceColorFieldTest extends BdusTestCase
         $res  = $this->callController($ctrl, 'saveColorField');
 
         $this->assertSame('error', $res['status']);
-        $this->assertSame('unknown_table', $res['code']);
+        $this->assertSame('not_enough_privilege', $res['code']);
     }
 
     public function testSaveColorFieldRequiresEditPrivilege(): void

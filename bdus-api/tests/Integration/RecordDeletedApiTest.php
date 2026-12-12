@@ -74,7 +74,7 @@ class RecordDeletedApiTest extends BdusTestCase
     {
         $res = $this->callGetDeleted('nonexistent_table');
         $this->assertSame('error', $res['status']);
-        $this->assertSame('unknown_table', $res['code']);
+        $this->assertSame('not_enough_privilege', $res['code']);
     }
 
     // ── success paths ─────────────────────────────────────────────────────────

@@ -62,7 +62,7 @@ class RecordVersionApiTest extends BdusTestCase
         $ctrl = $this->makeController('Bdus\\Controllers\\Record', ['tb' => 'nonexistent', 'id' => 1]);
         $res  = $this->callController($ctrl, 'getVersions');
         $this->assertSame('error', $res['status']);
-        $this->assertSame('unknown_table', $res['code']);
+        $this->assertSame('not_enough_privilege', $res['code']);
     }
 
     public function testGetVersionsReturnsVersionsKey(): void

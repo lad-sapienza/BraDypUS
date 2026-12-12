@@ -241,7 +241,7 @@ Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
 jsonpath "$.status" == "error"
-jsonpath "$.code"   == "unknown_table"
+jsonpath "$.code"   == "not_enough_privilege"
 
 
 # ── 11q. Cleanup: delete the re-created record ────────────────────────

@@ -93,7 +93,8 @@ class Authorization
     /**
      * Checks whether the current user has at least the given privilege level.
      *
-     * With a $table the answer is "may the user do this on at least some rows of
+     * With a $table that is not configured in the application the answer is always no.
+     * With a configured $table the answer is "may the user do this on at least some rows of
      * that table": the global tier decides first, and group rules (see Access) can
      * grant more. Row-level restrictions are applied where the queries are built.
      *
@@ -105,6 +106,12 @@ class Authorization
     {
         if ($table !== null && isset(self::$readOnlyTables[$table])
             && in_array(self::ACCESS_ACTION[$privilege] ?? null, ['create', 'update', 'delete'], true)) {
+            return false;
+        }
+
+        // An unconfigured table is refused to every level, before the tier is even looked at.
+        if ($table !== null && $table !== '' && self::$accessProvider !== null
+            && !(self::$accessProvider)()->isConfigured($table)) {
             return false;
         }
 

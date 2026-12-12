@@ -5,6 +5,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- In the sections of a record layout (templates and group layouts), the edit form showed the id instead
+  of the name in read-only `user` fields (`#98`), and instead of the label in read-only fields linked to
+  another table.
+
 ## [5.36.0] - 2026-12-11
 
 ### Added

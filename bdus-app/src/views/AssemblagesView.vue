@@ -489,6 +489,7 @@ import { useRoute }   from 'vue-router'
 import { useToast, useConfirm } from '@/composables/useNotify'
 import { useI18n }    from '@/i18n'
 import { api }        from '@/api'
+import { useTables }  from '@/composables/useTables'
 import AppLayout      from '@/components/AppLayout.vue'
 import {
   Button as AButton,
@@ -523,6 +524,7 @@ const route   = useRoute()
 const toast   = useToast()
 const confirm = useConfirm()
 const { t }   = useI18n()
+const { isHidden, loadTables } = useTables()
 
 const TOTAL_STEPS = 7
 const PALETTE = [
@@ -763,7 +765,11 @@ async function loadSources() {
   sourcesLoading.value = true
   try {
     const res = await api.get('/api/assemblage/sources')
-    allSources.value = { tables: res.tables ?? [], plugins: res.plugins ?? [] }
+    await loadTables()
+    allSources.value = {
+      tables:  (res.tables ?? []).filter(x => !isHidden(x.name)),
+      plugins: (res.plugins ?? []).filter(x => !isHidden(x.parent_tb)),
+    }
   } catch { /* silent */ } finally {
     sourcesLoading.value = false
   }

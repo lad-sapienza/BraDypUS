@@ -88,6 +88,13 @@
             <small class="cfg-hint">{{ t('help_table_is_plugin') }}</small>
           </div>
 
+          <!-- Kept out of menus and pickers (e.g. a view meant for API clients); not a permission -->
+          <div v-if="!isPlugin && !isSystem" class="cfg-form-field">
+            <label>{{ t('table_hidden') }}</label>
+            <ASwitch class="cfg-switch" v-model:checked="form.hidden" />
+            <small class="cfg-hint">{{ t('help_table_hidden') }}</small>
+          </div>
+
           <!-- Parent table: only meaningful when creating a new plugin table.
                An existing plugin table's attachment is changed elsewhere
                (relations panel / system-plugin activate-deactivate), not here. -->
@@ -321,6 +328,7 @@ import ConfigIndexes from '@/components/config/ConfigIndexes.vue'
 import ConfigChronoDensityPath from '@/components/config/ConfigChronoDensityPath.vue'
 import { useToast, useConfirm } from '@/composables/useNotify'
 import { useI18n }    from '@/i18n'
+import { useTables } from '@/composables/useTables'
 import { api }        from '@/api'
 import { cannotDeactivate as cannotDeactivateTable, viewWriteState } from '@/utils/dbObjects'
 
@@ -348,6 +356,8 @@ const pleiadesBusy    = ref(false)
 const osteoActive     = ref(false)
 const osteoBusy       = ref(false)
 const radiocarbonBusy = ref(false)
+
+const { loadTables: loadNavTables } = useTables()
 
 const table            = ref(null)
 const form             = ref(null)
@@ -475,6 +485,7 @@ async function load() {
       geodata:              !!td.geodata,
       zotero:               !!td.zotero,
       allow_duplicate:      !td.no_duplicate,
+      hidden:               !!td.hidden,
       preview:              Array.isArray(td.preview)              ? [...td.preview]              : [],
       plugin:               Array.isArray(td.plugin)               ? [...td.plugin]               : [],
       backlinks:            Array.isArray(td.backlinks)            ? [...td.backlinks]            : [],
@@ -516,6 +527,7 @@ async function save() {
       life: 4000
     })
     if (res.status === 'success') {
+      loadNavTables(true)   // menus follow the label and the `hidden` flag
       emit('saved', form.value.name)
     }
   } catch (e) {
@@ -538,6 +550,7 @@ function buildPayload() {
     geodata:              f.geodata ? 1 : 0,
     zotero:               f.zotero  ? 1 : 0,
     no_duplicate:         f.allow_duplicate ? 0 : 1,
+    hidden:               f.hidden ? 1 : 0,
     preview:              f.preview.filter(v => v),
     backlinks:            f.backlinks.filter(v => v),
     chrono_density_path:  f.chrono_density_path.filter(v => v),

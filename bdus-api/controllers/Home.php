@@ -45,6 +45,8 @@ class Home extends \Bdus\Controller
                 'can'        => \Auth\Authorization::tableAbilities($name),
                 'rs'         => (bool) $this->cfg->get("tables.{$name}.rs"),
                 'fuzzy_date' => (bool) $this->cfg->get("tables.{$name}.fuzzy_date"),
+                // Still listed: the interface leaves it out of its menus, API clients see it.
+                'hidden'     => (bool) $this->cfg->get("tables.{$name}.hidden"),
             ];
         }
 

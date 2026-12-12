@@ -92,9 +92,11 @@ import { useToast, useConfirm } from '@/composables/useNotify'
 import AppLayout      from '@/components/AppLayout.vue'
 import { useI18n }    from '@/i18n'
 import { api }        from '@/api'
+import { useTables } from '@/composables/useTables'
 import { Select as ASelect, Input as AInput, Button as AButton, Modal as AModal } from 'ant-design-vue'
 
 const { t }   = useI18n()
+const { isHidden, loadTables: loadHidden } = useTables()
 const confirm = useConfirm()
 const toast   = useToast()
 
@@ -123,7 +125,8 @@ onMounted(async () => {
   loadingTables.value = true
   try {
     const res = await api.get('/api/search-replace/tables')
-    tables.value = res.tables ?? []
+    await loadHidden()
+    tables.value = (res.tables ?? []).filter(x => !isHidden(x.name))
   } finally {
     loadingTables.value = false
   }

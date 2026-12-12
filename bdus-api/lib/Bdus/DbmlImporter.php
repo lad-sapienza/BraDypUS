@@ -491,6 +491,9 @@ class DbmlImporter
                 'is_view'       => true,
                 'view_writable' => $cfg->get("tables.$name.view_writable"),
             ];
+            if ($cfg->get("tables.$name.hidden")) {
+                $tbData['hidden'] = true;
+            }
             $cfg->setTable($set + $tbData);
         }
     }

@@ -193,7 +193,8 @@ const route  = useRoute()
 const compact = useMediaQuery('(max-width: 640px)')
 
 // ── Tables (shared singleton) and the selected one, from the URL ────────
-const { tables, loadTables } = useTables()
+// A hidden table is not offered in menus, but its address still opens it.
+const { allTables: tables, loadTables } = useTables()
 const selectedTable = computed(() =>
   tables.value.find(tbl => tbl.name === route.query.tb) ?? null
 )

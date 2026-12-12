@@ -211,11 +211,13 @@ import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import { useI18n } from '@/i18n'
 import { api } from '@/api'
+import { useTables } from '@/composables/useTables'
 import { Button as AButton, InputNumber as AInputNumber, Select as ASelect } from 'ant-design-vue'
 
 const route  = useRoute()
 const router = useRouter()
 const { t }  = useI18n()
+const { isHidden, loadTables } = useTables()
 
 // ── Back-navigation (when launched from DataView) ──────────────────────
 const backUrl        = computed(() => route.query.back ?? null)
@@ -257,7 +259,10 @@ async function loadData() {
       return
     }
 
-    rawTables.value     = res.tables ?? []
+    // Hidden tables show up only when asked for by name.
+    await loadTables()
+    rawTables.value     = (res.tables ?? [])
+      .filter(x => selectedTables.value.includes(x.tb_id) || !isHidden(x.tb_id))
     noFuzzyTables.value = rawTables.value.length === 0 && selectedTables.value.length === 0
   } catch (e) {
     error.value = String(e)

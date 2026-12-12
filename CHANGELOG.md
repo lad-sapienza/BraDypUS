@@ -5,6 +5,260 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Hide in the interface**, a switch in the settings of a table or view (e.g. a view meant only for API
+  clients): it is left out of menus, search and pickers, stays in the configuration and in group
+  permissions, and the API and MCP serve it as usual. `GET /api/tables` and `GET /api/config/tables`
+  report it as `hidden`. It is not a permission.
+
+## [5.36.1] - 2026-12-12
+
+### Fixed
+
+- In the sections of a record layout (templates and group layouts), the edit form showed the id instead
+  of the name in read-only `user` fields (`#98`), and instead of the label in read-only fields linked to
+  another table.
+
+## [5.36.0] - 2026-12-11
+
+### Added
+
+- **`user` field type**, for integer columns that hold the id of a user: the record, the lists and
+  the sorting show the name (read-only fields included); exports add a `{field} (name)` column next
+  to the id. `creator` and `updated_by` system fields behave the same.
+- In editing, a `user` field is a menu with server-side search (id and name only, dormant users
+  included, `Name (#id)` for homonyms), optionally limited to the members of a group (`user_group`
+  in the field's settings). Save refuses ids of users that do not exist or are outside that group
+  (`user_not_found`, `user_not_in_group`), unless the value is unchanged.
+- Filters on a `user` field: Is / Is not / Is empty / Is not empty, with a menu of the users that appear
+  in the column (`GET /api/search/{tb}/values` answers with `options` for such a field). The record's
+  history shows the user's name next to the id (`user_fields`, `user_names` in `GET /api/version/{id}`).
+
+### Changed
+
+- **Migration `M067_creator_fields_as_user`**: the `creator` field of every table becomes a `user`
+  field (the name is shown). Only its `type` changes; system tables, non-integer fields and data are
+  untouched; idempotent. Apps show *update available* until the minor upgrade is run.
+- The user list shows each user's id, in a sortable column.
+- Read-only fields linked to another table show the label while editing, not the id.
+
+## [5.35.1] - 2026-12-11
+
+### Fixed
+
+- **Find and replace keeps history.** Every record it changes gets a version with its earlier
+  state, saved in the same transaction as the replacement (all or nothing), and can be restored
+  from the record's history. A replacement in a plugin table is versioned on the parent record.
+  System fields (`updated_at`, `updated_by`) are written, as on a save.
+- Find and replace: `affected` is the number of rows actually changed (SQLite and PostgreSQL
+  returned every row of the table).
+
+### Changed
+
+- Find and replace refuses the columns that link records together (`id`, and `id_link` of a plugin
+  table): new error code `field_not_replaceable`.
+
+## [5.35.0] - 2026-12-10
+
+### Added
+
+- **Database actions.** A super admin can register functions of the
+  application's database (PostgreSQL, MariaDB/MySQL) as actions on a table, with the parameters to
+  ask for (`/api/config/db-actions`; migration `M066_create_db_actions`). Admins can run an action
+  on a record or on every result of a search (`POST /api/db-action/{id}/preview` and `/run`): one
+  transaction, a time limit and a limit on the number of records, the earlier state of each changed
+  record in its history, and a log of who ran what.
+  In the interface: Configuration → Database actions (with function templates to copy) and an
+  **Actions** button on a record and on the results of a search. See the guide, *Setup → Database
+  actions*.
+
+### Fixed
+
+- **MySQL / MariaDB backups include stored functions and procedures** (`mysqldump --routines`), and
+  use the configured database port.
+- **Restoring a MySQL / MariaDB backup brings back views and triggers.** Views were silently left
+  out and a trigger made the restore fail: the file is now run by the `mysql` client (which must be
+  in `PATH`), and routines, views and triggers are created as the application's database user.
+
+## [5.34.1] - 2026-12-08
+
+### Fixed
+
+- **GeoJSON import works again in the interface**: it stopped at "This table has no geodata field
+  configured" for every table, because the preview did not say whether the table has geodata.
+- **Imports work with large files.** CSV, JSON, GeoJSON and photo archives were limited to one request
+  (64 MB). The interface now sends them in pieces (new `POST /api/upload`, up to 2 GB); the preview
+  endpoints take the resulting `upload_id`, and still accept the file itself.
+- JSON and GeoJSON imports and the CSV preview no longer load the whole file in memory (new dependency
+  `halaxa/json-machine`). A JSON file found to be damaged half way imports nothing.
+- Imports have no PHP time limit, and the web servers of the images wait up to 15 minutes. **A proxy of
+  your own needs the same** (nginx: `proxy_read_timeout 900s`).
+- Photo import reads the archive index once and no longer holds each photo in memory.
+- Temporary import files belong to the user or API key that sent them and are removed after a day.
+
+## [5.34.0] - 2026-12-07
+
+### Added
+
+- **One-container image `ghcr.io/lad-sapienza/bradypus`** (Nginx + PHP-FPM) with API and interface, and its
+  Compose file `bradypus-single.yml`; `BRADYPUS_SERVE_APP=0` serves the API only. The two images and
+  `bradypus.yml` are unchanged. Behind a reverse proxy set `BRADYPUS_TRUSTED_PROXIES` to its address.
+
+### Changed
+
+- **The `bdus-api` image serves only `public/`.** Code, `projects/`, `logs/` and `cache/` are outside the
+  document root; the map layers in `geodata/` keep their address. Files of the application that could be
+  fetched directly from the API container (for example `composer.json`) no longer can. Manual
+  installations are not affected.
+
+### Fixed
+
+- Creating an application and the file fallback of record templates no longer depend on the working
+  directory of the PHP process.
+
+## [5.33.3] - 2026-12-07
+
+### Changed
+
+- **The API sends the baseline security headers itself** (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`), so they are present also without the bundled Nginx in front. File downloads carry no
+  `X-Frame-Options` of their own. Behind the bundled frontend nothing changes for the browser.
+
+### Fixed
+
+- **The web server no longer serves `logs/` by address** (`bdus-api/.htaccess`), as already for `projects/`
+  and `cache/`. The manual installation guide now describes a layout that keeps those folders closed.
+- **Large downloads no longer go through PHP's memory.** Original files, image versions and backups were
+  collected whole in the output buffer before being sent: memory grew with the size of the file (200 MB file:
+  about 430 MB of peak memory in Apache) and a file larger than `memory_limit` (256 MB in the image) could not
+  be downloaded at all. They are now sent in chunks (`File\Send`), with memory independent of the size.
+
+## [5.33.2] - 2026-12-02
+
+### Fixed
+
+- **Dashboard:** a chart block no longer grows to the full page width in height; the labels of the edit bar are
+  no longer cut on narrow cards; project and group blocks are edited and deleted only from their own tab, not
+  from *My dashboard*; deleting a block asks about the block, not about records. The demo seed's saved query has
+  the format the application reads.
+
+## [5.33.1] - 2026-12-02
+
+### Fixed
+
+- **Forms offer only the values group rules accept.** With pinned values (`enforce`), lists still showed every
+  value and the save then refused it. Restricted fields of the record form and of the file details are now a
+  list of the allowed values only (preselected when there is one on a new record; fields filled in by the
+  server are not editable). `GET /api/record/{tb}/new` and `/{id}` mark them with `allowed_values` and
+  `auto_value`; `GET /api/files?ids=` (one id) with `field_limits`.
+
+## [5.33.0] - 2026-12-01
+
+### Changed
+
+- **Image settings have their own panel: Config → Images.** Max image size, format conversion and the
+  derived-image presets (with watermark and cache clearing) moved out of *App settings* and are saved on their
+  own. `PUT /api/config/app` now writes only the settings present in the request: before, the ones left out
+  (status, language, image conversion…) were reset to their defaults, so a partial save is now safe.
+
+### Added
+
+- **Customisable dashboard.** The home page is a list of **blocks** set per project, per group and per user:
+  text (Markdown), shortcuts (a module, or "new record in table X"), a **counter** or a **list** from a saved
+  query, a saved **chart** and **recent activity**. Administrators edit the project and group blocks (a block can
+  be *locked*: users cannot hide or move it); every user adds their own, hides what they do not need and orders
+  the rest (*Customise*). Each block is evaluated with the **viewer's** permissions (row rules included), one request
+  per block, so a slow block never holds the others (a *Slow* badge appears above 1 s); a block whose saved query or
+  chart was deleted shows "no longer available". Until someone edits it, the dashboard is the old one (welcome text +
+  the module cards) and `GET/PUT /api/welcome` keeps working. Limits: 20 blocks per scope, 30 shown. New table
+  `bdus_dashboard_blocks` (M064); API under `/api/dashboard` (not exposed through MCP).
+- **System fields: `created_at`, `updated_at`, `updated_by` (and `creator`).** A field with `auto` set is
+  written by the server and ignores whatever a client sends (always read-only); `updated_*` change only when a
+  save changes something, a duplicate gets new values, migrations and imports leave them alone. *Config → (table)
+  → Fields → Add system fields* (`POST /api/config/table/{tb}/system-fields`) creates them; the **System field**
+  setting turns an existing column into one. For `creator` and `updated_by` the record carries `val_label` (the
+  user's name) and `val_user` (`{ id, name }`, plus `email` for administrators); the lists show the name too
+  (`"@updated_by"` next to the id, like any lookup) and sort on it.
+- **Per-table switch for "Duplicate record".** *Configuration → Tables → (table) → Allow duplicating records*
+  (stored as `no_duplicate` in the table config, on by default). When off, the Duplicate button is hidden
+  (`metadata.can_duplicate` in the record response) and `POST /api/record/{tb}/{id}/duplicate` answers
+  `duplicate_not_allowed`.
+
+## [5.32.2] - 2026-12-01
+
+### Fixed
+
+- **A dropdown field can be emptied again.** Single-choice dropdowns (`select`, `combo_select`) had no way to go
+  back to empty once a value was saved. They now show a clear (✕) button, and clearing stores an explicit `null`.
+
+## [5.32.1] - 2026-11-30
+
+### Fixed
+
+- **Chronological Timeline row labels use the table's ID field.** Records were labelled with the first `preview`
+  field; they now show `id_field` (the human primary key, e.g. `US012`), falling back to `id`.
+- **A thumbnail that cannot be produced no longer shows a broken-image glyph.** When the server answers 404 for
+  a thumbnail (an image it cannot decode), the Files cards and table, the record gallery, the file details and
+  the delete-files list try the original file and, if that cannot be shown either, a neutral picture icon.
+
+## [5.32.0] - 2026-11-29
+
+### Changed
+
+- **The Files page is the Files table of the data view (#91).** Files are listed under *Data management → Files*
+  with the same query bar as every other table: live text search, the **Filters** builder with nested AND/OR
+  groups, expert SQL, saved searches and export. A new builder field **Linked records** finds orphans, files
+  linked to a table and files not linked to it (`{"links": {"_empty": true}}`, `_nempty`, `_eq`/`_in`,
+  `_neq`/`_nin` on `POST /api/records/bdus_files`; compiled to `EXISTS` on `bdus_file_links`, tested on SQLite,
+  PostgreSQL and MySQL). Table and cards views are both there (the choice is remembered), with a thumbnail
+  column, selection with *Make public* / *Delete*, the details drawer (click a row) and the preview with
+  Previous/Next over the files the current query matches. `/files` redirects to the table, which keeps its own **Files** entry in the sidebar
+  (outside *Data management*, and in the command palette). The rows of the files table carry `uuid`, `ext`,
+  `public`, `is_image`, `links` and the per-file `can_update` / `can_delete`, and the response `file_fields`
+  describes the fields; the generic record endpoints still refuse to create or delete a file
+  (`files_are_uploaded`, `files_are_deleted_as_files`).
+- **The demo seed uses real images.** Seven light CC0 photographs (Met Open Access, 460 KB, credited in
+  `tests/api/fixtures/demo/CREDITS.md`) replace a 1×1 PNG, with correct attributions, so thumbnails, preview and
+  derived images can be seen working.
+
+### Removed
+
+- **BREAKING for integrators: `GET /api/files` is only a lookup.** `orphans_only`, `public`, `sort_field`,
+  `sort_dir` and `ids_only` are gone; it keeps `search`, `page`, `per_page` and `ids` (the "attach an existing
+  file" picker, the details drawer and the preview use them). Use `POST /api/records/bdus_files` for lists,
+  filters, sorting, `ids_only` and export: orphans are `{"links": {"_empty": true}}`, public files
+  `{"public": {"_eq": 1}}`.
+- `FilesView.vue` and the translation keys only it used.
+
+## [5.31.0] - 2026-11-28
+
+### Fixed
+
+- **File details drawer (#90).** It now offers **Replace file** (for the files you may change), and the *Public* switch keeps its natural size next to its label instead of filling the width.
+
+- **Edit a file from the record (#89).** In a record's edit mode each file has an **Edit** button that opens the same details drawer as the Files page (all fields, *public*, replace the binary) without leaving the record or losing its unsaved edits. `GET /api/files` accepts `ids` (comma-separated) to fetch exactly those files.
+- **Custom fields of files in the details drawer.** The drawer edited every custom field as plain text: a `combo_select`, `select`, vocabulary, lookup or date field showed a bare input. It now uses the same editor as the record form (`GET /api/files` describes each field with its options source, checks and help).
+
+### Removed
+
+- **`printable` field of the files table.** It was a fossil of `public` and nothing ever read it. Migration M063 drops the column and its field configuration; it disappears from `GET /api/files`, `fields=files` on records and `PATCH /api/file/{id}` (a request that still sends it simply has it ignored). Use `public` instead. Run `bdus update` (or `bin/upgrade-app.php`) to apply it.
+
+## [5.30.1] - 2026-11-27
+
+### Fixed
+
+- **Group rules on the files table.** `PUT /api/group/{id}/rules` answered `unknown_table` for `bdus_files`, although the guide and `Auth\FileAccess` provide a rule on the files table (e.g. `public = 1` for a public site). The rule is now accepted and its filter validated against the configured fields of the files table; locks on it are still refused.
+
+## [5.30.0] - 2026-11-27
+
+**Files become a first-class table** (plan in `bdus-docs/dev/files-as-table-plan.md`). Read this before upgrading:
+
+- **Back up first.** Migration M060 gives every file a random `uuid` and **renames the binaries on disk** from `{id}.{ext}` to `{uuid}.{ext}` (repeatable and safe); the derived-image cache is emptied and rebuilt on demand. Then `bdus update` (or `bin/upgrade-app.php --app <slug>`) and check with `bin/verify-migration.php`.
+- **Breaking, addresses:** files are addressed by `uuid` (the integer id is no longer an address) and **`projects/{app}/files/` is no longer served by the web server**. A website or frontend that builds file URLs must use the `uuid` returned with each file and the derived-image route; an original is never sent to anonymous visitors, so a public site needs a **public preset** (e.g. a large WebP) and files marked **public**. Existing files and presets are marked public by M062 so nothing already published disappears; presets of new applications default to `inherit`.
+- **Your own proxy** (outer Nginx/Caddy) that forwards `/projects/` must stop forwarding `files/` as well, or it keeps serving files without a login.
+- Links of the old kind typed into your data stop working: `bin/files-backfill-uuid.php --app <slug> --scan-urls` lists them.
+
 ### Security
 
 - **BREAKING: `projects/{app}/files/` is no longer served by the web server** (Apache `.htaccess`, bundled Nginx template; only `geodata/` is still passed through). Uploaded files are read only through `GET /{app}/api/file/{uuid}` (checked access) and the derived-image address (public only for files marked public with a public preset): an original is never anonymous. Links to `projects/{app}/files/…` placed on other sites stop working; an outer proxy of your own must stop forwarding `files/` as well. Hurl phase 70 asserts the 404.

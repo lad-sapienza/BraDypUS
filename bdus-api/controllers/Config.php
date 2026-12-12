@@ -116,6 +116,17 @@ class Config extends \Bdus\Controller
         }
       }
 
+      // `hidden` keeps a table or view out of the interface's lists; it is served as usual.
+      // Carried over when not posted, stored only when on. Never for system tables.
+      // Read from the raw body: filterPost() drops 0/false, i.e. "show it again".
+      $hidden = array_key_exists('hidden', $this->post)
+        ? !empty($this->post['hidden'])
+        : (bool) $this->cfg->get("tables.{$post['name']}.hidden");
+      unset($post['hidden']);
+      if ($hidden && !str_starts_with((string) $post['name'], 'bdus_')) {
+        $post['hidden'] = true;
+      }
+
       $this->cfg->setTable($post);
 
       // Keep bdus_cfg_relations in sync with plugin_of: this is the generic
@@ -520,6 +531,10 @@ class Config extends \Bdus\Controller
           || array_key_exists($new_tb_name, \Config\LoadFromDB::inactiveTables($this->db))) {
         $this->returnJson(['status' => 'error', 'code' => 'tb_already_available']);
         return;
+      }
+
+      if (isset($post['hidden'])) {
+        $post['hidden'] = true;
       }
 
       // Write table data file
@@ -1668,6 +1683,7 @@ class Config extends \Bdus\Controller
         // regardless of whether the config came from JSON ('0'/'1') or DB (bool).
         'is_plugin' => (bool)$this->cfg->get("tables.$name.is_plugin") ? '1' : '0',
         'is_view'   => (bool)$this->cfg->get("tables.$name.is_view"),
+        'hidden'    => (bool)$this->cfg->get("tables.$name.hidden"),
       ];
     }
 

@@ -1078,7 +1078,8 @@ paths:
           description: >
             On success `{ status: "success", code: "success_duplicated",
             id: <new record id> }`. Error codes: `parameter_missing`,
-            `unknown_table`, `record_not_found`, `not_enough_privilege`,
+            `record_not_found`, `not_enough_privilege` (also for a table that is
+            not configured),
             `duplicate_not_allowed` (switched off for the table in its config).
           content:
             application/json:
@@ -9132,6 +9133,12 @@ components:
         is_view:
           type: boolean
           description: Only in `GET /api/config/tables`. True for a registered SQL view.
+        hidden:
+          type: boolean
+          description: >
+            The table is left out of the interface's menus and pickers
+            (`hidden` in its configuration). A presentation setting, not a permission:
+            the API serves the table as usual.
         can:
           $ref: '#/components/schemas/Abilities'
           description: >

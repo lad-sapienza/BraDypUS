@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   permissions, and the API and MCP serve it as usual. `GET /api/tables` and `GET /api/config/tables`
   report it as `hidden`. It is not a permission.
 
+### Security
+
+- A table or view of the database with no configuration could be read through the API by any user
+  whose global level grants reading (reader and above), `bdus_users` included: `GET /api/record/{tb}/{id}`
+  returned the whole row, password hash and reset token hash among its columns. Only configured tables
+  are now served, to every level; any other name is answered with `not_enough_privilege`
+  (formerly `unknown_table` on some endpoints). **Update as soon as possible.**
+
 ## [5.36.1] - 2026-12-12
 
 ### Fixed

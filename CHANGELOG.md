@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.2] - 2026-12-12
+
 ### Added
 
 - **Hide in the interface**, a switch in the settings of a table or view (e.g. a view meant only for API

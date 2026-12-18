@@ -3,7 +3,7 @@
 
     <!-- ── Edit mode: unified sortable list ──────────────────────── -->
     <template v-if="editMode">
-      <AImagePreviewGroup>
+      <AImagePreviewGroup :preview="{ onVisibleChange: onViewerVisible }">
       <div ref="sortableEl" class="sortable-list">
         <div
           v-for="f in localFiles"
@@ -24,7 +24,7 @@
             :fallback="IMAGE_PLACEHOLDER"
             @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
-            :preview="{ src: busted(f, fileUrl(f)), rootClassName: 'bdus-preview-readonly' }"
+            :preview="{ src: previewSrc(f) }"
             :width="60"
             :height="45"
             class="sort-thumb"
@@ -176,7 +176,7 @@
     <!-- ── View mode: split images / docs ────────────────────────── -->
     <template v-else>
       <!-- Image thumbnails -->
-      <AImagePreviewGroup v-if="images.length">
+      <AImagePreviewGroup v-if="images.length" :preview="{ onVisibleChange: onViewerVisible }">
       <div class="images-grid">
         <div v-for="f in images" :key="f.id" class="img-thumb">
           <AImage
@@ -185,7 +185,7 @@
             @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
             :title="[f.description, f.attribution].filter(Boolean).join(' — ')"
-            :preview="{ src: busted(f, fileUrl(f)), rootClassName: 'bdus-preview-readonly' }"
+            :preview="{ src: previewSrc(f) }"
             :width="120"
             :height="90"
             class="thumb-img"
@@ -342,6 +342,49 @@ function canTransform(f) {
   return !!f.is_image && TRANSFORMABLE.includes(String(f.ext ?? '').toLowerCase())
 }
 
+// The viewer's own rotate/flip buttons (4th to 7th of its toolbar) only turn the browser's copy.
+// In edit mode a click on them is taken over here and applied to the file itself; the viewer then
+// reloads the image from the new address. Every transform bumps one epoch for all the viewer
+// addresses (not just the file's own): the viewer re-registers a changed address at the end of its
+// list, and changing them all keeps the previous/next order.
+// (toolbar order: close, zoom in, zoom out, rotate right, rotate left, flip x, flip y). The viewer is
+// teleported to <body> and its root class is overridden by the library, so the mode it was opened
+// in is published as `body[data-bdus-preview]`, which the stylesheet (read mode) and the handler
+// (edit mode) key on.
+const PREVIEW_OPS = { 3: 'rotate_right', 4: 'rotate_left', 5: 'flip_h', 6: 'flip_v' }
+
+function onViewerVisible(visible) {
+  if (visible) document.body.dataset.bdusPreview = props.editMode ? 'edit' : 'readonly'
+  else delete document.body.dataset.bdusPreview
+}
+const previewEpoch = ref(0)
+
+function previewSrc(f) {
+  const url = fileUrl(f)
+  return previewEpoch.value && url ? `${url}?v=${previewEpoch.value}` : url
+}
+
+function onViewerToolbarClick(e) {
+  if (document.body.dataset.bdusPreview !== 'edit') return
+  const li = e.target?.closest?.('.ant-image-preview-operations-operation')
+  const op = li && PREVIEW_OPS[[...li.parentElement.children].indexOf(li)]
+  if (!op) return
+  e.stopPropagation()
+  e.preventDefault()
+  const src = document.querySelector('.ant-image-preview-img')?.getAttribute('src') ?? ''
+  const f = (props.files ?? []).find(x => x.uuid && src.includes(x.uuid))
+  if (f) transformFile(f, op)
+}
+
+watch(() => props.editMode, on => {
+  document.removeEventListener('click', onViewerToolbarClick, true)
+  if (on) document.addEventListener('click', onViewerToolbarClick, true)
+}, { immediate: true })
+onUnmounted(() => {
+  document.removeEventListener('click', onViewerToolbarClick, true)
+  delete document.body.dataset.bdusPreview
+})
+
 function busted(f, url) {
   const v = bustCounter[f.id]
   return v && url ? `${url}${url.includes('?') ? '&' : '?'}v=${v}` : url
@@ -357,6 +400,7 @@ async function transformFile(f, op) {
       return
     }
     bustCounter[f.id] = Date.now()
+    previewEpoch.value = Date.now()
   } catch (e) {
     toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
   } finally {

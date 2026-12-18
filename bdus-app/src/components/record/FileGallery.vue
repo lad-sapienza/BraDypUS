@@ -167,7 +167,7 @@
             @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
             :title="[f.description, f.attribution].filter(Boolean).join(' — ')"
-            :preview="{ src: fileUrl(f) }"
+            :preview="{ src: fileUrl(f), rootClassName: 'bdus-preview-readonly' }"
             :width="120"
             :height="90"
             class="thumb-img"

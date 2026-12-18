@@ -2587,6 +2587,44 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/file/{fileId}/transform:
+    post:
+      operationId: postFileTransformByFileId
+      tags: [files]
+      summary: Rotate or flip a stored image
+      description: >
+        Rewrites the original binary in place (rotated 90° or flipped) and drops its cached derived
+        versions. The uuid and the metadata are kept. Only JPEG, PNG and WebP images are handled
+        (`img_not_transformable` otherwise). Needs the right to change the file, like `replace`.
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op:
+                  type: string
+                  enum: [rotate_left, rotate_right, flip_h, flip_v]
+      responses:
+        '200':
+          description: Transform result (`ok_file_transformed`, or an error code)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CodedSuccess'
+                  - $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/files/sort:
     post:
       operationId: postFilesSort

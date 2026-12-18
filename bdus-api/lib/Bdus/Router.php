@@ -112,6 +112,7 @@ class Router
         'Bdus\\Controllers\\File::download'                        => 'read',
         'Bdus\\Controllers\\File::updateFile'                      => 'edit',
         'Bdus\\Controllers\\File::replaceFile'                     => 'edit',
+        'Bdus\\Controllers\\File::transformFile'                   => 'edit',
         'Bdus\\Controllers\\File::sortFiles'                       => 'edit',
         // Derived (resized) images: public like the originals served from files/.
         'Bdus\\Controllers\\File::serveDerived'                    => 'none',
@@ -566,6 +567,7 @@ class Router
             $r->addRoute('GET',    '/api/file/{uuid:[0-9a-f-]+}',          ['Bdus\\Controllers\\File',   'download']);
             $r->addRoute('PATCH',  '/api/file/{fileId:\d+}',              ['Bdus\\Controllers\\File',   'updateFile']);
             $r->addRoute('POST',   '/api/file/{fileId:\d+}/replace',      ['Bdus\\Controllers\\File',   'replaceFile']);
+            $r->addRoute('POST',   '/api/file/{fileId:\d+}/transform',    ['Bdus\\Controllers\\File',   'transformFile']);
             $r->addRoute('POST',   '/api/files/sort',                     ['Bdus\\Controllers\\File',   'sortFiles']);
             $r->addRoute('GET',    '/api/file/{preset:[a-z0-9][a-z0-9_-]*}/{uuid:[0-9a-f-]+}.{ext:[a-z0-9]+}', ['Bdus\\Controllers\\File', 'serveDerived']);
 

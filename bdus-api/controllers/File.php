@@ -12,16 +12,78 @@ use \Intervention\Image\Drivers\Gd\Driver;
 
 class File extends \Bdus\Controller
 {
-	public function rotate(): void
+	/**
+	 * Rotates or flips the stored image itself (the original binary, saved in place).
+	 *
+	 * POST /api/file/{fileId}/transform
+	 * Body: { op: rotate_left | rotate_right | flip_h | flip_v }
+	 *
+	 * The uuid and the metadata are kept; the derived versions die with the old pixels.
+	 * Only JPEG, PNG and WebP are handled (an animated GIF or a vector file would be damaged).
+	 *
+	 * Response: { status, code: ok_file_transformed }
+	 */
+	public function transformFile(): void
 	{
+		// Cheap pre-gate: nothing at all to change anywhere. The per-file rules follow.
+		if (!\Auth\Authorization::canOnSomeTable('edit')) {
+			$this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+			return;
+		}
+
+		$fileId = (int)($this->get['fileId'] ?? 0);
+		$op     = (string)($this->post['op'] ?? '');
+		if (!$fileId || !in_array($op, ['rotate_left', 'rotate_right', 'flip_h', 'flip_v'], true)) {
+			$this->returnJson(['status' => 'error', 'code' => 'parameter_missing']);
+			return;
+		}
+		if (!$this->fileAccess()->mayChange('update', $fileId)) {
+			$this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+			return;
+		}
+
+		$rows = $this->db->query("SELECT uuid, ext FROM bdus_files WHERE id = ?", [$fileId], 'read');
+		if (empty($rows)) {
+			$this->returnJson(['status' => 'error', 'code' => 'record_not_found']);
+			return;
+		}
+		$uuid = (string) $rows[0]['uuid'];
+		$ext  = strtolower((string) $rows[0]['ext']);
+		$path = \File\Store::path(PROJ_DIR, $uuid, $ext);
+
+		if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) || !is_file($path)) {
+			$this->returnJson(['status' => 'error', 'code' => 'img_not_transformable']);
+			return;
+		}
+
 		try {
-			$image = $this->get['image'];
-			$im = new ImageManager(new Driver());
-			$im->decode($image)->rotate(90)->save($image);
-			$this->returnJson(['status' => 'success', 'code' => 'img_rotated']);
+			$im  = (new ImageManager(new Driver()))->decode($path);
+			match ($op) {
+				'rotate_left'  => $im->rotate(-90),  // Intervention's positive angle is clockwise here (checked by the test)
+				'rotate_right' => $im->rotate(90),
+				'flip_h'       => $im->flip(\Intervention\Image\Direction::HORIZONTAL),
+				'flip_v'       => $im->flip(\Intervention\Image\Direction::VERTICAL),
+			};
+			// Written aside and moved in, so a failure never leaves a half-written original.
+			$tmp = $path . '.tmp' . getmypid();
+			$encoder = match ($ext) {
+				'png'   => new \Intervention\Image\Encoders\PngEncoder(),
+				'webp'  => new \Intervention\Image\Encoders\WebpEncoder(95),
+				default => new \Intervention\Image\Encoders\JpegEncoder(95),
+			};
+			$im->encode($encoder)->save($tmp);
+			if (!rename($tmp, $path)) {
+				@unlink($tmp);
+				throw new \RuntimeException('rename failed');
+			}
+			clearstatcache(true, $path);
+
+			\Image\Derivative::purgeFile(PROJ_DIR, $uuid);
+
+			$this->returnJson(['status' => 'success', 'code' => 'ok_file_transformed']);
 		} catch (\Throwable $th) {
 			$this->log->error($th);
-			$this->returnJson(['status' => 'error', 'code' => 'img_not_rotated']);
+			$this->returnJson(['status' => 'error', 'code' => 'img_not_transformed']);
 		}
 	}
 

@@ -217,6 +217,7 @@ per-record file operations:
 |---|---|
 | **Upload** | Upload a new file and attach it to this record |
 | **Link existing** | Pick a file already in the library and attach it without re-uploading |
+| **Rotate / flip** <Badge type="tip" text="v5.37.0" /> | On JPEG, PNG and WebP images: rotate left or right, flip horizontally or vertically. The change is saved to the file itself (the original is rewritten, derived versions are regenerated); it is not a view setting |
 | **Edit** (pencil icon) | Open the file's details in a side panel, the same as in the Files table |
 | **Unlink** (chain icon) | Remove the file from this record only — the file remains in the library |
 | **Delete** (trash icon) | Permanently delete the file from the whole application |

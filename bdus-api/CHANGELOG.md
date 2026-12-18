@@ -5,6 +5,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.3] - 2026-12-18
+
+### Added
+
+- **Rotate and flip images in the record's file list (edit mode).** Four buttons next to each JPEG, PNG
+  or WebP image rotate it left/right or flip it horizontally/vertically, and the change is saved to the
+  file itself (`POST /api/file/{id}/transform`); cached thumbnails are regenerated.
+
+### Fixed
+
+- The rotate/flip buttons of the image preview only turned the browser's copy and were never saved,
+  so they are gone (in read mode and in the preview in edit mode).
+
 ## [5.36.2] - 2026-12-12
 
 ### Added

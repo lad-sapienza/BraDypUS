@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.3] - 2026-12-18
+
 ### Added
 
 - **Rotate and flip images in the record's file list (edit mode).** Four buttons next to each JPEG, PNG

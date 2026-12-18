@@ -5,6 +5,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.4] - 2026-12-18
+
+### Fixed
+
+- The image viewer's rotate/flip buttons were still shown in read mode (5.36.3 hid them with a class the
+  viewer library overrides). Now they are hidden in read mode, and **in edit mode they work on the
+  file itself**, like the buttons next to the thumbnail: the viewer reloads the rotated image.
+
 ## [5.36.3] - 2026-12-18
 
 ### Added

@@ -5,6 +5,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.0] - 2026-12-19
+
+### Added
+
+- **LAP drawing style.** Per table, with a live preview: lines, texts, scale bar and layout in millimetres
+  on paper, a caption template filled from the record, and metadata inside the SVG (new
+  `/api/config/table/{tb}/lap/style`, super administrators).
+- **LAP export.** From the list of a table with the plugin, an administrator downloads the drawings of the
+  records found, or all of them, as a zip the LAP can read (new `GET /api/lap/{tb}/export`).
+- **Exports show that they are working.** A message stays on screen while the server prepares the file
+  of an export from a record list; the download of a LAP drawing on the record shows it too.
+- **LAP drawings for plates.** From the list of a table with the plugin, the drawings of the records
+  found as a zip: large SVG sheets with one group per drawing, one SVG per drawing and a CSV index
+  (new `GET /api/lap/{tb}/sheets`, read access).
+- **LAP drawings.** A record with imported LAP drawings shows them in one **LAP** section (a click opens a drawing full screen), each with its
+  data (diameter, rim / bottom / lid, EVE, dates, source, version), and offers each as SVG at 1:1, 1:2
+  or 1:3 (line width and text size the same on paper at any scale, one layer per kind of element), with or without the photo, of which only the cut-out is embedded (new `GET /api/lap/{tb}/record/{id}` and
+  `GET /api/lap/{tb}/drawing/{drawing}`, read access to the record).
+- **Laser Aided Profiler (LAP) plugin, first part: import.** Activate it on a pottery table, upload the
+  zip of a LAP database (JSON only), preview and import: drawings are matched to records by a field you
+  choose (with your own suffix rule for several drawings of one object), several seasons can be merged in any order, unmatched drawings wait. The photos of a drawing are
+  working material: kept as they are in `projects/{app}/lap/`, not in Files. Excluded drawings can be downloaded as CSV with
+  suggestions for misspelt ids; a corrected id is matched, or moves the drawing, at the next import. New endpoints `/api/lap/…` and `/api/config/table/{tb}/lap`, system
+  table `bdus_lap_drawings` (migration M065), `lap` flag in `GET /api/tables`. Tried on databases saved by the
+  LAP 4.3 and 4.4 (Deposit 1.6.54); not made or endorsed by the authors of the LAP. Include
+  `projects/{app}/lap/` in the backups of the server.
+
 ## [5.36.4] - 2026-12-18
 
 ### Fixed

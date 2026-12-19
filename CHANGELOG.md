@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.0] - 2026-12-19
+
 ### Added
 
 - **LAP drawing style.** Per table, with a live preview: lines, texts, scale bar and layout in millimetres

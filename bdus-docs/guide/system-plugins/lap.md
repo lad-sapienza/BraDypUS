@@ -94,9 +94,31 @@ not its id, the preview marks it and the CSV includes it.
   does not create duplicates.
 - A newer version never loses a photo that was imported with an older one.
 - The reconstruction of a drawing is replaced by that of a newer version, when the file brings one.
-- Two different drawings with the same id are both kept and marked in the preview.
+- Two different drawings with the same id are both kept and marked in the preview, unless you switch on
+  [redraws](#drawing-a-piece-again).
 
 If a merged LAP database has lost its photos, import the yearly databases too, in any order.
+
+## Drawing a piece again <Badge type="tip" text="v5.38.0" />
+
+A piece is sometimes drawn more than once to improve the drawing. By default BraDypUS keeps every
+drawing, since two drawings with one id might be two objects. In the table settings, switch on **A drawing
+made again replaces the earlier one** to change this:
+
+- Drawings with **exactly the same LAP id** (suffix included, letter case and separators count) are
+  versions of one piece: the one with the **latest creation date** is the current one.
+- The others are **kept**, with their data and photos, but they are no longer counted: the record, the
+  sheets for plates and the "records with drawings" search show the current drawing only, and captions
+  are numbered on current drawings. On the record they are listed under **Previous versions**, each
+  with its SVG.
+- Different ids (`X-D1`, `X-D2`) are different drawings, never versions.
+- Nothing depends on the order of the imports, and it is computed again each time: correct an id in the
+  LAP and import again, and the drawing is current again; switch the option off and every drawing is back.
+- The [export back to the LAP](#exporting-back-to-the-lap) holds every version.
+
+The preview marks redraws and replaced drawings, with a filter and a count. If a piece was redrawn
+without the suffix of the first drawings (`X-D1`, `X-D2`, then `X`), the new drawing is a third one: give
+it its suffix in the LAP.
 
 ## The drawings
 
@@ -207,6 +229,7 @@ next to it: they hold the photos and the other files.
 The zip is a new database made from what BraDypUS keeps, not a copy of the files you imported:
 
 - seasons imported one after the other are one database;
+- every version of a [redrawn](#drawing-a-piece-again) piece is there, the replaced ones too;
 - the data of each drawing are those of its newest version, with the photos an older one had;
 - empty drawings, which are never imported, are not there;
 - internal ids and file locations are new, and a file may be renamed to keep names unique.

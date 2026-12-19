@@ -43,12 +43,29 @@ Activation creates the plugin table `{tb}_lap`, one row per drawing attached to 
   fills it in. The result does not depend on the order of the imports.
 - The sample's own resources (the reconstruction) are replaced by those of a newer version that
   brings them; the photos already stored are kept.
-- Two different drawings with the same LAP id are both kept and reported in the preview.
+- Two different drawings with the same LAP id are both kept and reported in the preview, unless the
+  table's `replace_by_id` setting is on (next section).
 - A drawing with no matching record waits in `bdus_lap_drawings`; it can be attached later, or a record
   can be created for it.
 - Empty drawings (no id and no profile) are skipped.
 - An attached drawing moves only when it was attached by its id and a newer version has the id of
   another record. Suggestions for misspelt ids (separators, case, leading zeros) are never applied.
+
+## Redraws
+
+Off by default (`replace_by_id` in the `lap` attribute, no migration). When on, `Lap\Redraws::resolve()`
+(pure) groups the drawings of a table by the exact LAP id (`trim` only: no case or separator tolerance,
+so a wrong match never hides a drawing) and makes the latest creation date (the uid) current; the others
+get `bdus_lap_drawings.superseded_by` (M068) set to its uid. Empty ids and hash uids (not a date) are
+left out. The state is **computed again**, from the ids as they are now, by `Importer::sync()` at the end
+of every import and attach, and by `Importer::refresh()` when the setting changes: order independent,
+and correcting an id or switching off restores the drawing. Superseded drawings are never deleted and
+keep `record_id`, but have **no row in the plugin table** (so nothing else treats them as current); a
+restored one gets it back through `Record\Save`. `RecordDrawings::load()` skips them (captions follow
+the current ones), `older()` returns them for the record page, the style page and the "with drawings"
+filter skip them, and the exporter keeps all of them. Choices: automatic replacement because the old
+version stays recoverable; exact comparison because a sigla reused for another piece would otherwise be
+hidden; no restore button in v1 (correct the id in the LAP).
 
 ## Upload
 
@@ -139,7 +156,7 @@ LAP application itself.**
 ## Code
 
 `lib/Lap/`: `Archive` (safe reading), `Deposit` (reads the graph), `Drawing` (identity,
-comparison, merge, summary; no I/O), `Importer`, `Plugin` (activation, settings), `Geometry` (WKT),
+comparison, merge, summary; no I/O), `Importer`, `Redraws` (which drawing replaces which), `Plugin` (activation, settings), `Geometry` (WKT),
 `Renderer` (SVG; no I/O), `Cutout` (photo), `RecordDrawings`, `Sheets`, `Exporter`. Controller `Lap`.
 The settings are the `lap` attribute of the parent table and include the name of the plugin table, which
 does not change when the parent is renamed; `bdus_lap_drawings.table_name` follows the rename and is

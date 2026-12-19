@@ -5,6 +5,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **LAP: a piece drawn again replaces the earlier drawing** (optional, per table, off by default). With the
+  same LAP id, exactly, the drawing with the latest creation date is the current one; the others are kept,
+  hidden from the record, the sheets and the filters, and listed as previous versions on the record. Computed
+  again at every import, so the order of the imports and corrections of ids do not matter. New
+  `replace_by_id` setting of `POST /api/config/table/{tb}/lap`, `older` in `GET /api/lap/{tb}/record/{id}`,
+  redraw information in the import preview, migration M068 (`bdus_lap_drawings.superseded_by`).
+
 ## [5.37.0] - 2026-12-19
 
 ### Added

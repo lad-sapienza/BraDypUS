@@ -26,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   choose (with your own suffix rule for several drawings of one object), several seasons can be merged in any order, unmatched drawings wait. The photos of a drawing are
   working material: kept as they are in `projects/{app}/lap/`, not in Files. Excluded drawings can be downloaded as CSV with
   suggestions for misspelt ids; a corrected id is matched, or moves the drawing, at the next import. New endpoints `/api/lap/…` and `/api/config/table/{tb}/lap`, system
-  table `bdus_lap_drawings` (migration M065), `lap` flag in `GET /api/tables`. Include
+  table `bdus_lap_drawings` (migration M065), `lap` flag in `GET /api/tables`. Tried on databases saved by the
+  LAP 4.3 and 4.4 (Deposit 1.6.54); not made or endorsed by the authors of the LAP. Include
   `projects/{app}/lap/` in the backups of the server.
 
 ## [5.36.4] - 2026-12-18

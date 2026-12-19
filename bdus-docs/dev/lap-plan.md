@@ -131,7 +131,10 @@ nothing copied):
   the JSON. File names are therefore unique across folders, without regard to case.
 
 The JSON is ASCII, and whole decimal numbers keep their `.0`. On the data of the pilot project the
-export imports again with every drawing identical. **Not yet verified: opening it in the LAP.**
+export imports again with every drawing identical, and the Deposit library (1.6.36) reads it: 884 drawings
+with the same geometry, descriptors and relations as the source, every photo and reconstruction file in the zip
+(19 photo frames that had no image file in the source are not exported). **Not yet verified: opening it in the
+LAP application itself.**
 
 ## Code
 

@@ -12,6 +12,10 @@ exported back for the LAP.
 The plugin is not made or endorsed by the authors of the Laser Aided Profiler. It reads the JSON files
 their software saves, and writes files of the same format.
 
+It was tried on databases saved by the LAP 4.3 and 4.4 (Deposit 1.6.54). A new version of the LAP or of
+Deposit may change the format: if an import or an export stops working after an update of the LAP, please
+report it.
+
 ## Enabling the plugin
 
 As a super administrator, go to **Config → Tables**, select the table that holds the pottery, find

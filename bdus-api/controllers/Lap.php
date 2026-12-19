@@ -46,15 +46,26 @@ class Lap extends \Bdus\Controller
             if ((new \DB\Inspect($this->db))->isView($tb)) {
                 throw new LapException('view_not_alterable');
             }
+            $was      = !empty(Plugin::settings($this->cfg, $tb)['replace_by_id']);
             $settings = Plugin::validate($this->cfg, $tb, $this->post);
             Plugin::activate($this->db, $this->cfg, $tb, $settings);
+            $plugin = Plugin::tableName($this->cfg, $tb);
 
-            return [
+            $result = [
                 'code'       => 'lap_activated',
-                'tb'         => Plugin::tableName($this->cfg, $tb),
+                'tb'         => $plugin,
                 'settings'   => $settings,
                 'resembling' => Plugin::resembling($this->db, $tb, $settings),
             ];
+            // Switching the rule on or off changes which drawings are current: compute it again now.
+            if ($was !== !empty($settings['replace_by_id'])) {
+                $result['redraws'] = (new Importer(
+                    $this->db, $this->cfg, $this->access(), rtrim(PROJ_DIR, '/'), $tb,
+                    \Auth\CurrentUser::id() ?? 'anonymous', $this->log, $settings + ['table' => $plugin]
+                ))->refresh();
+            }
+
+            return $result;
         });
     }
 
@@ -76,7 +87,7 @@ class Lap extends \Bdus\Controller
             $drawings = $this->db->query(
                 "SELECT d.id, d.lap_id, r.{$settings['match_field']} AS name
                    FROM bdus_lap_drawings d JOIN {$tb} r ON r.id = d.record_id
-                  WHERE d.table_name = ? ORDER BY d.lap_id, d.id",
+                  WHERE d.table_name = ? AND (d.superseded_by IS NULL OR d.superseded_by = '') ORDER BY d.lap_id, d.id",
                 [$tb],
                 'read'
             ) ?: [];
@@ -244,7 +255,7 @@ class Lap extends \Bdus\Controller
         is_string($sort) && $sort !== '' && $query->setOrder($sort, $this->get['sort_dir'] ?? 'asc');
 
         $with = array_flip(array_column($this->db->query(
-            'SELECT DISTINCT record_id FROM bdus_lap_drawings WHERE table_name = ? AND record_id IS NOT NULL',
+            'SELECT DISTINCT record_id FROM bdus_lap_drawings WHERE table_name = ? AND record_id IS NOT NULL AND (superseded_by IS NULL OR superseded_by = \'\')',
             [$tb],
             'read'
         ) ?: [], 'record_id'));
@@ -315,7 +326,7 @@ class Lap extends \Bdus\Controller
         $this->forReader(function (RecordDrawings $drawings): void {
             $id = (int) ($this->get['id'] ?? 0);
             $this->mayRead($id);
-            $this->returnJson(['status' => 'success', 'code' => 'ok', 'drawings' => $drawings->all($id)]);
+            $this->returnJson(['status' => 'success', 'code' => 'ok', 'drawings' => $drawings->all($id), 'older' => $drawings->older($id)]);
         });
     }
 

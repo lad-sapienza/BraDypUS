@@ -36,6 +36,12 @@ final class Importer
     /** @var list<string> files written by the running import, removed if it fails */
     private array $written = [];
     private array $missing = [];
+    /** Whether a drawing made again replaces the earlier one with the same id (see Redraws). */
+    private readonly bool $replace;
+    /** @var array<string, string> uid => uid of the drawing that supersedes it, as the running import sees it */
+    private array $superseded = [];
+    /** @var array<string, true> uids written by the running operation: their plugin row is checked at the end */
+    private array $touched = [];
 
     public function __construct(
         private readonly DBInterface $db,
@@ -45,12 +51,14 @@ final class Importer
         private readonly string $tb,
         private readonly string|int $userId,
         ?Logger $log = null,
+        ?array $settings = null,
     ) {
-        $settings = Plugin::settings($cfg, $tb);
+        $settings ??= Plugin::settings($cfg, $tb);
         if ($settings === null) {
             throw new LapException('lap_not_active');
         }
         $this->settings = $settings;
+        $this->replace  = !empty($settings['replace_by_id']);
         $this->plugin   = Plugin::tableName($cfg, $tb);
         $this->save     = new Save($db, $cfg, $access, $log);
     }
@@ -66,7 +74,7 @@ final class Importer
         $this->missing = $this->written = [];
 
         $stored = [];
-        foreach ($this->db->query('SELECT id, uid, lap_id, record_id FROM bdus_lap_drawings WHERE table_name = ?', [$this->tb], 'read') ?: [] as $row) {
+        foreach ($this->db->query('SELECT id, uid, lap_id, record_id, modified FROM bdus_lap_drawings WHERE table_name = ?', [$this->tb], 'read') ?: [] as $row) {
             $stored[$row['uid']] = $row;
         }
 
@@ -92,6 +100,31 @@ final class Importer
             }
         }
 
+        // Drawings of the same piece, made more than once: here, and with what was imported before.
+        $this->superseded = $this->touched = [];
+        $replaces = [];
+        $inFile   = [];
+        if ($this->replace) {
+            $rows = [];
+            foreach ($stored as $uid => $row) {
+                $rows[$uid] = ['uid' => (string) $uid, 'lap_id' => (string) $row['lap_id'], 'modified' => (string) $row['modified']];
+            }
+            foreach ($drawings as [$uid, $drawing]) {
+                if ($uid === null) {
+                    continue;
+                }
+                $inFile[$uid] = true;
+                // As Drawing::merge decides: the newer version gives the drawing, and its id.
+                if (!isset($rows[$uid]) || Drawing::modified($drawing) >= $rows[$uid]['modified']) {
+                    $rows[$uid] = ['uid' => $uid, 'lap_id' => Drawing::lapId($drawing), 'modified' => Drawing::modified($drawing)];
+                }
+            }
+            $this->superseded = Redraws::resolve($rows);
+            foreach ($this->superseded as $old => $current) {
+                $replaces[$current][] = $old;
+            }
+        }
+
         $items = [];
         $seen  = [];
         $write && $this->db->beginTransaction();
@@ -107,9 +140,22 @@ final class Importer
                 }
                 $seen[$uid] = true;
                 $item = $this->one($archive, $database, $source, $uid, $drawing, $stored[$uid] ?? null, $decisions[$uid] ?? [], $write);
-                $item['duplicate_id'] = $item['lap_id'] !== '' && count($sameId[$item['lap_id']] ?? []) > 1;
+                if (isset($this->superseded[$uid])) {
+                    $item['replaced_by'] = ['uid' => $this->superseded[$uid], 'created' => self::day($this->superseded[$uid])];
+                }
+                foreach ($replaces[$uid] ?? [] as $old) {
+                    $item['replaces'][] = ['uid' => $old, 'created' => self::day($old), 'in_file' => isset($inFile[$old])];
+                    $was = $stored[$old]['record_id'] ?? null;
+                    if ($was && (int) $was !== ($item['record_id'] ?? null)) {
+                        $item['replaces_other_record'] = true;
+                    }
+                }
+                // What the rule settles is not a doubt any more.
+                $item['duplicate_id'] = $item['lap_id'] !== '' && count($sameId[$item['lap_id']] ?? []) > 1
+                    && !isset($item['replaced_by']) && !isset($item['replaces']);
                 $items[] = $item;
             }
+            $write && $this->sync();
             $write && $this->db->commit();
         } catch (\Throwable $e) {
             if ($write) {
@@ -130,7 +176,8 @@ final class Importer
     {
         $counts = [];
         foreach ($items as $item) {
-            foreach ([$item['status'], $item['match'] ?? null, !empty($item['duplicate_id']) ? 'duplicate_id' : null, !empty($item['id_differs']) ? 'id_differs' : null] as $key) {
+            foreach ([$item['status'], $item['match'] ?? null, !empty($item['duplicate_id']) ? 'duplicate_id' : null, !empty($item['id_differs']) ? 'id_differs' : null,
+                isset($item['replaces']) ? 'redraw' : null, isset($item['replaced_by']) ? 'superseded' : null] as $key) {
                 if ($key !== null) {
                     $counts[$key] = ($counts[$key] ?? 0) + 1;
                 }
@@ -253,11 +300,73 @@ final class Importer
         if ($from !== null) {
             $this->detach($from, $uid, (string) $row['lap_id']);
         }
-        if ($found !== null) {
+        $this->touched[$uid] = true;
+        if ($found !== null && !isset($this->superseded[$uid])) {
             $this->attach($found, $uid, $merged, $source);
         }
 
         return $item;
+    }
+
+    /**
+     * Computes again which drawings are superseded (all of the table), after the setting changed.
+     *
+     * @return array{superseded: int, restored: int} how many drawings changed state
+     */
+    public function refresh(): array
+    {
+        $this->touched = [];
+        $this->db->beginTransaction();
+        try {
+            $changed = $this->sync();
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+        return $changed;
+    }
+
+    /**
+     * Makes what is stored agree with Redraws: `superseded_by` of every drawing and, for those that changed
+     * or were written now, the row of the plugin table (only the current drawing of a piece has one).
+     * Part of the caller's transaction.
+     *
+     * @return array{superseded: int, restored: int}
+     */
+    private function sync(): array
+    {
+        $rows = $this->db->query(
+            'SELECT id, uid, lap_id, record_id, superseded_by, source FROM bdus_lap_drawings WHERE table_name = ?',
+            [$this->tb],
+            'read'
+        ) ?: [];
+        $map     = $this->replace ? Redraws::resolve($rows) : [];
+        $changed = ['superseded' => 0, 'restored' => 0];
+
+        foreach ($rows as $row) {
+            $now   = $map[$row['uid']] ?? null;
+            $dirty = $now !== ((string) $row['superseded_by'] !== '' ? $row['superseded_by'] : null);
+            if ($dirty) {
+                $this->db->query('UPDATE bdus_lap_drawings SET superseded_by = ? WHERE id = ?', [$now, (int) $row['id']], 'boolean');
+            }
+            if (!$dirty && !isset($this->touched[$row['uid']])) {
+                continue;
+            }
+            $recordId = $row['record_id'] && $this->recordExists((int) $row['record_id']) ? (int) $row['record_id'] : null;
+            if ($recordId !== null) {
+                if ($now !== null) {
+                    $this->detach($recordId, (string) $row['uid'], (string) $row['lap_id']);
+                } else {
+                    $data = $this->db->query('SELECT data FROM bdus_lap_drawings WHERE id = ?', [(int) $row['id']], 'read')[0]['data'];
+                    $this->attach($recordId, (string) $row['uid'], Drawing::unpack((string) $data), (string) $row['source']);
+                }
+            }
+            if ($dirty) {
+                $changed[$now !== null ? 'superseded' : 'restored']++;
+            }
+        }
+        return $changed;
     }
 
     /**
@@ -271,6 +380,7 @@ final class Importer
     {
         $this->loadRecords();
         $done = 0;
+        $this->touched = [];
         $this->db->beginTransaction();
         try {
             foreach ($this->pending() as $row) {
@@ -296,8 +406,10 @@ final class Importer
                 $data = $this->db->query('SELECT data FROM bdus_lap_drawings WHERE id = ?', [(int) $row['id']], 'read')[0]['data'];
                 $this->db->query('UPDATE bdus_lap_drawings SET record_id = ?, updated_at = ? WHERE id = ?', [$found, time(), (int) $row['id']], 'boolean');
                 $this->attach($found, (string) $row['uid'], Drawing::unpack((string) $data), (string) $row['source']);
+                $this->touched[(string) $row['uid']] = true;
                 $done++;
             }
+            $this->sync();
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();

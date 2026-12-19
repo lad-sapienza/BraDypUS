@@ -171,6 +171,35 @@ jsonpath "$.drawings" count == 1
 jsonpath "$.drawings[0].photos" == 1
 jsonpath "$.drawings[0].date_created" exists
 jsonpath "$.drawings[0].sw_version" exists
+jsonpath "$.older" count == 0
+
+# Redraws: switching the rule on recomputes the drawings (here none is a redraw), and off again
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "match_field": "inventory", "replace_by_id": true }
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "lap_activated"
+jsonpath "$.settings.replace_by_id" == true
+jsonpath "$.redraws.superseded" == 0
+jsonpath "$.redraws.restored" == 0
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/record/{{lap_rec}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.drawings" count == 1
+jsonpath "$.older" count == 0
+
+POST {{base_url}}/{{app_name}}/api/config/table/lap_test/lap
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{ "match_field": "inventory", "replace_by_id": false }
+HTTP 200
+[Asserts]
+jsonpath "$.settings.replace_by_id" not exists
+jsonpath "$.redraws" exists
 
 GET {{base_url}}/{{app_name}}/api/lap/lap_test/drawing/{{lap_drawing}}?scale=2&download=1
 Authorization: Bearer {{jwt}}

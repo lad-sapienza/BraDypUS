@@ -3801,7 +3801,8 @@ paths:
       description: |
         Creates the plugin table `{tb}_lap`. Idempotent. Requires `super_admin`. Returns `settings` and
         `resembling`: how many values of the match field end like the suffix, and so could be taken
-        for a drawing of another object.
+        for a drawing of another object. When `replace_by_id` changes, the drawings are classified again
+        and `redraws` says how many became `superseded` or were `restored`.
       parameters:
         - $ref: '#/components/parameters/tb'
       requestBody:
@@ -3813,6 +3814,13 @@ paths:
               required: [match_field]
               properties:
                 match_field: { type: string, description: field of the table compared with the LAP id }
+                replace_by_id:
+                  type: boolean
+                  default: false
+                  description: |
+                    A drawing made again (a later creation date) with exactly the same LAP id replaces the
+                    earlier one, which is kept but hidden (not shown in the record, the sheets or the filters;
+                    the export still holds it). Computed again at every import; off restores all.
                 suffix:
                   type: string
                   default: '-D{n}'
@@ -3882,7 +3890,9 @@ paths:
         Nothing is written. Returns `items` (status `new`, `updated`, `completed`, `older`,
         `identical`, `empty`, `repeated`, `skipped`; match `matched`, `attached`, `moved` (with
         `from_record`), `chosen`, `create`, `no_record` (with `suggestions`), `no_id`, `ambiguous`;
-        flags `duplicate_id`, `id_differs`; `created`), `counts` and `missing_files`. Requires `admin`.
+        flags `duplicate_id`, `id_differs`; `created`; with `replace_by_id` on also `replaces` (the earlier
+        drawings it replaces: `uid`, `created`, `in_file`), `replaced_by` (the drawing that replaces this one),
+        `replaces_other_record`), `counts` (with `redraw` and `superseded`) and `missing_files`. Requires `admin`.
       parameters:
         - $ref: '#/components/parameters/tb'
       requestBody:
@@ -3945,7 +3955,9 @@ paths:
       description: |
         `drawings`: `id`, `lap_id`, `caption`, `source`, `photos`, and what the drawing says:
         `diameter` (mm), `rim`, `bottom`, `lid`, `eve`, `date_created`, `date_modified`,
-        `sw_version` (null or empty when it does not). Requires read access to the record.
+        `sw_version` (null or empty when it does not). `older`: the drawings replaced by a later one
+        (`replace_by_id`), same fields plus `superseded_by` (creation date of the replacing drawing); their
+        SVG is available as for the others. Requires read access to the record.
       parameters:
         - $ref: '#/components/parameters/tb'
         - { name: id, in: path, required: true, schema: { type: integer }, description: record id }

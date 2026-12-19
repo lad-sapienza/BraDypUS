@@ -10,7 +10,8 @@
         { "name": "hash",        "type": "VARCHAR(64)",          "notnull": true  },
         { "name": "data",        "type": "LONGTEXT",             "notnull": true  },
         { "name": "user_id",     "type": "INTEGER",              "notnull": false },
-        { "name": "updated_at",  "type": "INTEGER",              "notnull": false }
+        { "name": "updated_at",  "type": "INTEGER",              "notnull": false },
+        { "name": "superseded_by", "type": "VARCHAR(64)",        "notnull": false }
     ],
     "indexes": [
         { "name": "lap_drawings_uid_uq", "unique": true, "columns": ["table_name", "uid"] }

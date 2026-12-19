@@ -17,7 +17,7 @@ use DB\Inspect;
 /**
  * The LAP plugin of a table: the `{tb}_lap` plugin table (one row per drawing attached to a record)
  * and the settings, kept in the `lap` attribute of the table itself:
- * `match_field`, `suffix` (Suffix), and `style` (Style) when the drawings are not shown with the defaults.
+ * `match_field`, `suffix` (Suffix), `replace_by_id` (Redraws) and `style` (Style) when the drawings are not shown with the defaults.
  */
 final class Plugin
 {
@@ -63,6 +63,11 @@ final class Plugin
             'match_field' => $match,
             'suffix'      => Suffix::check($in['suffix'] ?? self::settings($cfg, $tb)['suffix'] ?? Suffix::DEFAULT),
         ];
+        // A drawing made again with the same id replaces the earlier one. Off unless asked for; kept only when on.
+        $replace = $in['replace_by_id'] ?? self::settings($cfg, $tb)['replace_by_id'] ?? false;
+        if (filter_var($replace, FILTER_VALIDATE_BOOLEAN)) {
+            $settings['replace_by_id'] = true;
+        }
         // Saving these settings again does not touch the style, which has its own page.
         $style = self::settings($cfg, $tb)['style'] ?? null;
 

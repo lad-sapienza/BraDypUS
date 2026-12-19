@@ -53,19 +53,32 @@ final class RecordDrawings
      */
     public function all(int $recordId): array
     {
-        $out = [];
-        foreach ($this->load($recordId) as $row) {
-            $summary = Drawing::summary($row['drawing']);
-            unset($summary['lap_id'], $summary['radius']);
-            $out[] = [
-                'id'      => $row['id'],
-                'lap_id'  => $row['lap_id'],
-                'caption' => $row['caption'],
-                'source'  => $row['source'],
-                'photos'  => count(array_filter($row['drawing']['files'], static fn(array $f): bool => !empty($f['image']))),
-            ] + $summary;
-        }
-        return $out;
+        return array_map($this->describe(...), $this->load($recordId));
+    }
+
+    /**
+     * The drawings of the record that a later drawing of the same piece replaced (`Lap\Redraws`), with the
+     * creation date of the one that replaced them in `superseded_by`. They are kept, not shown with the others.
+     *
+     * @return list<array>
+     */
+    public function older(int $recordId): array
+    {
+        return array_map(fn(array $row): array => $this->describe($row) + ['superseded_by' => $row['superseded_by']], $this->load($recordId, true));
+    }
+
+    private function describe(array $row): array
+    {
+        $summary = Drawing::summary($row['drawing']);
+        unset($summary['lap_id'], $summary['radius']);
+
+        return [
+            'id'      => $row['id'],
+            'lap_id'  => $row['lap_id'],
+            'caption' => $row['caption'],
+            'source'  => $row['source'],
+            'photos'  => count(array_filter($row['drawing']['files'], static fn(array $f): bool => !empty($f['image']))),
+        ] + $summary;
     }
 
     /**
@@ -77,7 +90,7 @@ final class RecordDrawings
      */
     public function svg(int $recordId, int $drawingId, array $options): array
     {
-        foreach ($this->load($recordId) as $row) {
+        foreach ([...$this->load($recordId), ...$this->load($recordId, true)] as $row) {
             if ($row['id'] !== $drawingId) {
                 continue;
             }
@@ -215,7 +228,7 @@ final class RecordDrawings
      * Oldest first, each with its caption: the value of the match field of the record, followed by the
      * suffix of the LAP id (see Suffix), or by a running number when there are several drawings.
      */
-    private function load(int $recordId): array
+    private function load(int $recordId, bool $superseded = false): array
     {
         $field = $this->settings['match_field'];
         $record = $this->db->query("SELECT {$field} AS v FROM {$this->tb} WHERE id = ?", [$recordId], 'read');
@@ -225,10 +238,25 @@ final class RecordDrawings
         $value = trim((string) $record[0]['v']);
 
         $rows = $this->db->query(
-            'SELECT id, uid, lap_id, source, modified, data FROM bdus_lap_drawings WHERE table_name = ? AND record_id = ? ORDER BY uid, id',
+            'SELECT id, uid, lap_id, source, modified, superseded_by, data FROM bdus_lap_drawings
+              WHERE table_name = ? AND record_id = ? AND ' . ($superseded ? "superseded_by <> ''" : "(superseded_by IS NULL OR superseded_by = '')") . '
+              ORDER BY uid, id',
             [$this->tb, $recordId],
             'read'
         ) ?: [];
+        if ($superseded) {
+            // Named as they were, with the date of the drawing that replaced them.
+            return array_map(fn(array $row): array => [
+                'id'            => (int) $row['id'],
+                'uid'           => (string) $row['uid'],
+                'lap_id'        => (string) $row['lap_id'],
+                'caption'       => (string) $row['lap_id'],
+                'source'        => (string) $row['source'],
+                'modified'      => (string) $row['modified'],
+                'superseded_by' => substr(str_replace('T', ' ', (string) $row['superseded_by']), 0, 16),
+                'drawing'       => Drawing::unpack((string) $row['data']),
+            ], $rows);
+        }
 
         $suffix = Suffix::of($this->settings);
         $used = [];

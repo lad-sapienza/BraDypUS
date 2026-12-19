@@ -76,6 +76,7 @@ use DB\System\Migrations\M064_CreateDashboardBlocks;
 use DB\System\Migrations\M065_CreateLapDrawings;
 use DB\System\Migrations\M066_CreateDbActions;
 use DB\System\Migrations\M067_CreatorFieldsAsUser;
+use DB\System\Migrations\M068_LapSupersededBy;
 use Monolog\Logger;
 
 /**
@@ -189,6 +190,7 @@ class Migrate
         M065_CreateLapDrawings::class,
         M066_CreateDbActions::class,
         M067_CreatorFieldsAsUser::class,
+        M068_LapSupersededBy::class,
     ];
 
     /**

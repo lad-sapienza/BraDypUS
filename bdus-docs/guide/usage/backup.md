@@ -32,6 +32,13 @@ engine: `{prefix}_{YYYY-MM-DD_HH-MM-SS}_{engine}.sql`.
 | MySQL / MariaDB | `mysqldump`, stored functions included <Badge type="tip" text="v5.35.0" /> | Yes — `mysqldump` and, to restore, `mysql` must be in `$PATH` |
 | PostgreSQL | `pg_dump` | Yes — must be in `$PATH` |
 
+## What a backup does not hold
+
+A backup is a dump of the **database**. The files that live next to it on the server are not in it:
+the uploaded files (`projects/{app}/files/`) and, with the [LAP plugin](../system-plugins/lap), the
+photos and other working files of the drawings (`projects/{app}/lap/`). Include these folders in the
+backups of the server.
+
 ## Downloading a backup
 
 Click the **Download** icon next to a backup to save it to your computer.

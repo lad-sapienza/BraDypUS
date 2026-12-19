@@ -83,7 +83,8 @@ class SearchReplaceCtrlTest extends BdusTestCase
 
         // text fields present in items.json
         $this->assertContains('name',    $names);
-        $this->assertContains('id',      $names);
+        // the id links records together: it cannot be replaced
+        $this->assertNotContains('id', $names);
         $this->assertContains('creator', $names);
         $this->assertContains('score',   $names); // type=text, included even with int check
 

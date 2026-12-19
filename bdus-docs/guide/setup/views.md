@@ -123,6 +123,23 @@ plugins are refused (`view_not_alterable`). Change the view in SQL (`CREATE OR R
 **Config → Validation** shows what no longer matches. See [Limits](#limits).
 :::
 
+### A view only for API clients <Badge type="tip" text="v5.36.2" />
+
+A view that exists to feed a website or a script does not need to appear to the people who
+work in the application. Register it as above, then open its settings (**Config → Tables**)
+and turn on **Hide in the interface**: it disappears from menus, the command palette, search
+and replace, charts, import and the other table pickers, administrators included. It stays in
+the configuration and in the group permissions, and the [API](../api/) and MCP serve it as
+before; `GET /api/tables` lists it with `"hidden": true`. The setting works on ordinary tables too.
+
+::: warning Hiding is not a permission
+Whoever may read a hidden table can still read it, through the API or by its address
+(`…/data?tb=name`). To deny access, use [groups](./groups).
+:::
+
+The other way round does not work: a table or view that is **not** registered is not served
+by the API at all, to anyone.
+
 ### Writing through a view <Badge type="tip" text="v5.17.0" />
 
 What a registered view can do depends on the engine. BraDypUS does not write SQL for you: the view

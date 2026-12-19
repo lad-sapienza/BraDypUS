@@ -59,7 +59,7 @@ jsonpath "$.status" == "error"
 jsonpath "$.code"   == "parameter_missing"
 
 # ── 17e. Get links for a record (empty) ──────────────────────────────
-GET {{base_url}}/{{app_name}}/api/zotero/links/{{app_name}}_us/1
+GET {{base_url}}/{{app_name}}/api/zotero/links/us/1
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
@@ -71,7 +71,7 @@ POST {{base_url}}/{{app_name}}/api/zotero/link
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
 {
-  "tb":         "{{app_name}}_us",
+  "tb":         "us",
   "record_id":  1,
   "lib_id":     {{zotero_lib_id}},
   "zotero_key": "ABCD1234",
@@ -88,7 +88,7 @@ jsonpath "$.id"     isInteger
 zotero_link_id: jsonpath "$.id"
 
 # ── 17g. Link appears when listing for that record ────────────────────
-GET {{base_url}}/{{app_name}}/api/zotero/links/{{app_name}}_us/1
+GET {{base_url}}/{{app_name}}/api/zotero/links/us/1
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
@@ -111,7 +111,7 @@ jsonpath "$.status" == "success"
 jsonpath "$.code"   == "ok_link_updated"
 
 # ── 17i. Changes persisted ────────────────────────────────────────────
-GET {{base_url}}/{{app_name}}/api/zotero/links/{{app_name}}_us/1
+GET {{base_url}}/{{app_name}}/api/zotero/links/us/1
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
@@ -120,7 +120,7 @@ jsonpath "$.links[0].pages"  == "12-14"
 jsonpath "$.links[0].notes"  == "Updated note"
 
 # ── 17j. Sync record (no network → 0 updated, graceful) ──────────────
-POST {{base_url}}/{{app_name}}/api/zotero/sync/{{app_name}}_us/1
+POST {{base_url}}/{{app_name}}/api/zotero/sync/us/1
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
@@ -153,7 +153,7 @@ jsonpath "$.status" == "success"
 jsonpath "$.code"   == "ok_link_deleted"
 
 # ── 17n. Link gone after delete ───────────────────────────────────────
-GET {{base_url}}/{{app_name}}/api/zotero/links/{{app_name}}_us/1
+GET {{base_url}}/{{app_name}}/api/zotero/links/us/1
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]

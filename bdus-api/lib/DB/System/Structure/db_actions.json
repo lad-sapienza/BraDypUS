@@ -1,0 +1,22 @@
+{
+    "columns": [
+        { "name": "id",          "type": "INTEGER", "pk": true, "notnull": false },
+        { "name": "fn",          "type": "TEXT",               "notnull": true  },
+        { "name": "label",       "type": "TEXT",               "notnull": true  },
+        { "name": "description", "type": "TEXT",               "notnull": false },
+        { "name": "tb",          "type": "TEXT",               "notnull": true  },
+        { "name": "scope",       "type": "TEXT",               "notnull": true  },
+        { "name": "min_level",   "type": "INTEGER",            "notnull": true,  "default": 10 },
+        { "name": "params",      "type": "TEXT",               "notnull": false },
+        { "name": "max_records", "type": "INTEGER",            "notnull": false },
+        { "name": "timeout_s",   "type": "INTEGER",            "notnull": false },
+        { "name": "enabled",     "type": "INTEGER",            "notnull": false, "default": 1 },
+        { "name": "position",    "type": "INTEGER",            "notnull": false, "default": 0 },
+        { "name": "created_by",  "type": "INTEGER",            "notnull": false },
+        { "name": "created_at",  "type": "INTEGER",            "notnull": false }
+    ],
+    "indexes": [
+        { "name": "db_actions_fn_idx", "columns": ["fn", "tb", "scope"], "unique": true }
+    ],
+    "relations": []
+}

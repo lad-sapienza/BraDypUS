@@ -6,7 +6,8 @@
 #   PUT  /api/welcome                          save welcome Markdown (admin)
 #   GET  /api/search-replace/tables            list tables (admin)
 #   GET  /api/search-replace/{tb}/fields       list text fields for table (admin)
-#   POST /api/search-replace                   bulk REPLACE() on a field (admin)
+#   POST /api/search-replace                   bulk REPLACE() on a field (admin),
+#                                             with a version of every changed record
 #
 # Prerequisites:
 #   - Table "us" exists (from phase 3) with text fields: sigla, interpretazione, periodo
@@ -137,6 +138,94 @@ HTTP 200
 jsonpath "$.status"   == "success"
 jsonpath "$.code"     == "ok_search_replace"
 jsonpath "$.affected" isInteger
+
+
+# ── 16k2. A replaced record keeps its earlier state in its history ────
+POST {{base_url}}/{{app_name}}/api/record/crud_test
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{
+  "core": { "sigla": "SR901", "descrizione": "Search and replace history", "periodo": "Età moderna" },
+  "plugins": {}
+}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+[Captures]
+sr_id: jsonpath "$.id"
+
+POST {{base_url}}/{{app_name}}/api/search-replace
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{
+  "tb": "crud_test",
+  "fld": "sigla",
+  "search": "SR901",
+  "replace": "SR902"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.status"   == "success"
+jsonpath "$.affected" == 1
+
+GET {{base_url}}/{{app_name}}/api/record/crud_test/{{sr_id}}/versions
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.versions" count == 2
+jsonpath "$.versions[0].operation" == "update"
+[Captures]
+sr_version: jsonpath "$.versions[0].id"
+
+GET {{base_url}}/{{app_name}}/api/version/{{sr_version}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.version.content.core.sigla" == "SR901"
+jsonpath "$.current.core.sigla"         == "SR902"
+
+
+# ── 16k3. Nothing matches → nothing changes, no new version ──────────
+POST {{base_url}}/{{app_name}}/api/search-replace
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{
+  "tb": "crud_test",
+  "fld": "sigla",
+  "search": "SR901",
+  "replace": "SR903"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.affected" == 0
+
+GET {{base_url}}/{{app_name}}/api/record/crud_test/{{sr_id}}/versions
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.versions" count == 2
+
+
+# ── 16k4-neg. The id cannot be replaced ──────────────────────────────
+POST {{base_url}}/{{app_name}}/api/search-replace
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{
+  "tb": "crud_test",
+  "fld": "id",
+  "search": "1",
+  "replace": "2"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "error"
+jsonpath "$.code"   == "field_not_replaceable"
+
+DELETE {{base_url}}/{{app_name}}/api/record/crud_test/{{sr_id}}
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
 
 
 # ── 16l-neg. POST search-replace — unknown table → error ─────────────

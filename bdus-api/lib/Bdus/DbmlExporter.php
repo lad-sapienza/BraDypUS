@@ -26,6 +26,7 @@ class DbmlExporter
         'date'         => 'date',
         'boolean'      => 'boolean',
         'slider'       => 'integer',
+        'user'         => 'integer',
         'select'       => 'varchar',
         'combo_select' => 'varchar',
         'multi_select' => 'varchar',
@@ -48,7 +49,7 @@ class DbmlExporter
      * mapping of their db_type).
      */
     private const NEEDS_TYPE_ANNOTATION = [
-        'long_text', 'date', 'boolean', 'slider', 'combo_select', 'multi_select',
+        'long_text', 'date', 'boolean', 'slider', 'combo_select', 'multi_select', 'user',
     ];
 
     /**

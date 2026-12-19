@@ -555,8 +555,14 @@ run_tests() {
   fi
 
   if should_run "74"; then
-    header "Phase 74 — LAP plugin (M065)"
-    run_phase "LAP" "74_lap.hurl" \
+    header "Phase 74 — Database actions: registry (M066)"
+    run_phase "Database actions" "74_db_actions.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
+  if should_run "75"; then
+    header "Phase 75 — LAP plugin (M065)"
+    run_phase "LAP" "75_lap.hurl" \
       --variable "jwt=${JWT}"
   fi
 

@@ -85,7 +85,8 @@ const { t }   = useI18n()
 const toast   = useToast()
 const confirm = useConfirm()
 const groupsApi = useGroups()
-const { tables, loadTables } = useTables()
+// Hidden tables included: an API-only view still needs its permissions.
+const { allTables: tables, loadTables } = useTables()
 
 const locks   = ref([])
 const counts  = reactive({})        // lock id → records frozen right now

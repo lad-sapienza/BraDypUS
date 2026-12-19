@@ -75,6 +75,7 @@ Min / Max value and Regex pattern need no check: they apply as soon as they are 
 | `multi_select` | Multiple values from a controlled vocabulary |
 | `combo_select` | Free text + vocabulary suggestions |
 | `slider` | Integer within a min/max range |
+| `user` | A user of the application: the column holds the user's id, people see the name (see below) |
 
 ### Special characters strip <Badge type="tip" text="v5.25.0" />
 
@@ -129,6 +130,32 @@ per kind and table; dates need `TIMESTAMP` or `DATE`, users `INTEGER`).
 A save that changes nothing does not touch `updated_at`/`updated_by`. A duplicated record gets new values;
 records imported or migrated keep the dates they have. For `creator` and `updated_by` the record and the
 lists show the name of the user instead of the id (and sort on it); administrators also get the email in the API (`val_user`).
+
+## User fields
+
+A field of type `user` is for columns that point at a user of the application: a reviewer, a person in
+charge, a cataloguer. The column must be `INTEGER` and holds the user's id; no view or table of users is
+needed, and no other source of values.
+
+The record, the lists and the sorting show the **name** instead of the id, also when the field is read-only.
+Exports keep the id and add a `{field} (name)` column next to it, so the file can still be imported again.
+A user that no longer exists is shown as `#id`. Everyone who can read the field sees the name; only
+administrators get the email, through the API. `creator` and `updated_by` system fields behave like this
+without any configuration.
+
+While editing, the field is a menu with a search box: it asks the server, so it works with hundreds of users.
+Two people with the same name are shown as `Name (#id)`. A **dormant** user (level 40) can be chosen like
+any other, so work can be assigned before the account is activated. Only people who may add or edit records
+of the table get the list, and it holds just ids and names.
+
+In the query builder a `user` field offers **Is**, **Is not**, **Is empty** and **Is not empty**, with a
+menu of the users that appear in that column (never the full list). The filter works on the id, so it is
+not a text search and it never reaches the users' email. In a record's history the snapshot and the current
+value show the name with the id (`Name (#12)`), or `#12` when the user no longer exists.
+
+To limit the menu to one group, set **Group** in the field's settings. The server enforces it on save, only
+when the value changes: a user who later leaves the group stays on the records already assigned. A value
+that is not the id of an existing user is refused (`user_not_found`, `user_not_in_group`).
 
 ## Value sources for select fields
 

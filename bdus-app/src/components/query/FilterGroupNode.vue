@@ -41,8 +41,19 @@
           size="small"
           class="fg-operator"
         />
+        <ASelect
+          v-if="!NO_VALUE_OPS.includes(child.operator) && isUser(child)"
+          v-model:value="child.value"
+          :options="child._userOptions ?? []"
+          :placeholder="t('select_placeholder')"
+          size="small"
+          show-search
+          allow-clear
+          :filter-option="filterOption"
+          class="fg-value"
+        />
         <AAutoComplete
-          v-if="!NO_VALUE_OPS.includes(child.operator)"
+          v-else-if="!NO_VALUE_OPS.includes(child.operator)"
           v-model:value="child.value"
           :options="(child._suggestions ?? []).map(s => ({ value: s }))"
           size="small"
@@ -100,7 +111,7 @@ export function keyOf(node) {
 </script>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, watch } from 'vue'
 import { DeleteOutlined, MenuFoldOutlined, MenuUnfoldOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { Button as AButton, Select as ASelect, AutoComplete as AAutoComplete, Segmented as ASegmented } from 'ant-design-vue'
 import { useI18n } from '@/i18n'
@@ -146,8 +157,33 @@ function operatorsFor(leaf) {
   return fields.value.find(f => f.value === leaf.fld)?.operators ?? operators.value
 }
 
+// A `user` field: a menu of the users that appear in the column, compared by id.
+function isUser(leaf) {
+  return !!fields.value.find(f => f.value === leaf.fld)?.user
+}
+
+async function loadUserOptions(leaf) {
+  if (!isUser(leaf) || leaf._userOptions) return
+  const [tb, fld] = leaf.fld.split(':')
+  try {
+    const res = await api.get(`/api/search/${tb}/values`, { fld })
+    leaf._userOptions = res.options ?? []
+  } catch {
+    leaf._userOptions = []
+  }
+}
+
+// Rows already on a user field (a saved query) load their menu too, so the name shows, not the id.
+watch(
+  () => [fields.value.length, props.node.c.map(c => c.fld).join('|')],
+  () => props.node.c.forEach(c => { if (c.t === 'c') loadUserOptions(c) }),
+  { immediate: true }
+)
+
 function onFieldChange(leaf) {
   leaf.value = ''
+  leaf._userOptions = null
+  loadUserOptions(leaf)
   leaf._suggestions = null
   const allowed = operatorsFor(leaf)
   if (!allowed.some(o => o.value === leaf.operator)) leaf.operator = allowed[0].value

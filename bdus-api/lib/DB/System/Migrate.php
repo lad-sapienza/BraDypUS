@@ -74,6 +74,8 @@ use DB\System\Migrations\M062_AddAccessToImagePresets;
 use DB\System\Migrations\M063_DropPrintableFromFiles;
 use DB\System\Migrations\M064_CreateDashboardBlocks;
 use DB\System\Migrations\M065_CreateLapDrawings;
+use DB\System\Migrations\M066_CreateDbActions;
+use DB\System\Migrations\M067_CreatorFieldsAsUser;
 use Monolog\Logger;
 
 /**
@@ -185,6 +187,8 @@ class Migrate
         M063_DropPrintableFromFiles::class,
         M064_CreateDashboardBlocks::class,
         M065_CreateLapDrawings::class,
+        M066_CreateDbActions::class,
+        M067_CreatorFieldsAsUser::class,
     ];
 
     /**

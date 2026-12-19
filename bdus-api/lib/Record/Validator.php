@@ -220,6 +220,33 @@ class Validator
     return !empty($this->db->query("SELECT 1 FROM {$target} WHERE id = ? LIMIT 1", [(int) $value], 'read'));
   }
 
+  /** Is $value what the record $id already holds in $fld? (Always false for a new record.) */
+  private function isUnchanged(string $tb, string $fld, ?int $id, mixed $value): bool
+  {
+    if (!$id) {
+      return false;
+    }
+    $cur = $this->db->query("SELECT {$fld} AS v FROM {$tb} WHERE id = ?", [$id], 'read');
+    return isset($cur[0]) && (string) $cur[0]['v'] === (string) $value;
+  }
+
+  /** Why $value is not a user a `user` field accepts: a rule name, or null when it is fine. */
+  private function userError(array $cfg, mixed $value): ?string
+  {
+    if (!is_scalar($value) || !preg_match('/^\d+$/', (string) $value)) {
+      return 'user_not_found';
+    }
+    $id = (int) $value;
+    if (empty($this->db->query('SELECT 1 FROM bdus_users WHERE id = ?', [$id], 'read'))) {
+      return 'user_not_found';
+    }
+    if (($group = \Config\UserFields::group($cfg)) !== null
+        && empty($this->db->query('SELECT 1 FROM bdus_user_groups WHERE user_id = ? AND group_id = ?', [$id, $group], 'read'))) {
+      return 'user_not_in_group';
+    }
+    return null;
+  }
+
   /** @var array<string,array<string,int>> table => column => max characters */
   private array $columnLengths = [];
 
@@ -341,13 +368,17 @@ class Validator
     // (values from a column) is in force: it stores text, see Config\FieldSources. On update only
     // when the value changes, so an old record with a dangling reference stays savable.
     if (\Config\FieldSources::effective($cfg) === 'id_from_tb' && !$this->lookupExists((string) $cfg['id_from_tb'], $value)) {
-      $unchanged = false;
-      if ($excludeId) {
-        $cur = $this->db->query("SELECT {$fldName} AS v FROM {$tb} WHERE id = ?", [$excludeId], 'read');
-        $unchanged = isset($cur[0]) && (string) $cur[0]['v'] === (string) $value;
-      }
-      if (!$unchanged) {
+      if (!$this->isUnchanged($tb, $fldName, $excludeId, $value)) {
         $errors[] = ['field' => $fldName, 'label' => $label, 'rule' => 'fk_not_found'];
+      }
+    }
+
+    // user: the id of an existing user, of the field's group when it has one. Like a lookup, only
+    // when the value changes on update: a user who left the group stays on the old records.
+    if ($type === \Config\UserFields::TYPE) {
+      $error = $this->userError($cfg, $value);
+      if ($error !== null && !$this->isUnchanged($tb, $fldName, $excludeId, $value)) {
+        $errors[] = ['field' => $fldName, 'label' => $label, 'rule' => $error];
       }
     }
 

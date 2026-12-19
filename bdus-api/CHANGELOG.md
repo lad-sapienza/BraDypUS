@@ -5,6 +5,113 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.36.4] - 2026-12-18
+
+### Fixed
+
+- The image viewer's rotate/flip buttons were still shown in read mode (5.36.3 hid them with a class the
+  viewer library overrides). Now they are hidden in read mode, and **in edit mode they work on the
+  file itself**, like the buttons next to the thumbnail: the viewer reloads the rotated image.
+
+## [5.36.3] - 2026-12-18
+
+### Added
+
+- **Rotate and flip images in the record's file list (edit mode).** Four buttons next to each JPEG, PNG
+  or WebP image rotate it left/right or flip it horizontally/vertically, and the change is saved to the
+  file itself (`POST /api/file/{id}/transform`); cached thumbnails are regenerated.
+
+### Fixed
+
+- The rotate/flip buttons of the image preview only turned the browser's copy and were never saved,
+  so they are gone (in read mode and in the preview in edit mode).
+
+## [5.36.2] - 2026-12-12
+
+### Added
+
+- **Hide in the interface**, a switch in the settings of a table or view (e.g. a view meant only for API
+  clients): it is left out of menus, search and pickers, stays in the configuration and in group
+  permissions, and the API and MCP serve it as usual. `GET /api/tables` and `GET /api/config/tables`
+  report it as `hidden`. It is not a permission.
+
+### Security
+
+- A table or view of the database with no configuration could be read through the API by any user
+  whose global level grants reading (reader and above), `bdus_users` included: `GET /api/record/{tb}/{id}`
+  returned the whole row, password hash and reset token hash among its columns. Only configured tables
+  are now served, to every level; any other name is answered with `not_enough_privilege`
+  (formerly `unknown_table` on some endpoints). **Update as soon as possible.**
+
+## [5.36.1] - 2026-12-12
+
+### Fixed
+
+- In the sections of a record layout (templates and group layouts), the edit form showed the id instead
+  of the name in read-only `user` fields (`#98`), and instead of the label in read-only fields linked to
+  another table.
+
+## [5.36.0] - 2026-12-11
+
+### Added
+
+- **`user` field type**, for integer columns that hold the id of a user: the record, the lists and
+  the sorting show the name (read-only fields included); exports add a `{field} (name)` column next
+  to the id. `creator` and `updated_by` system fields behave the same.
+- In editing, a `user` field is a menu with server-side search (id and name only, dormant users
+  included, `Name (#id)` for homonyms), optionally limited to the members of a group (`user_group`
+  in the field's settings). Save refuses ids of users that do not exist or are outside that group
+  (`user_not_found`, `user_not_in_group`), unless the value is unchanged.
+- Filters on a `user` field: Is / Is not / Is empty / Is not empty, with a menu of the users that appear
+  in the column (`GET /api/search/{tb}/values` answers with `options` for such a field). The record's
+  history shows the user's name next to the id (`user_fields`, `user_names` in `GET /api/version/{id}`).
+
+### Changed
+
+- **Migration `M067_creator_fields_as_user`**: the `creator` field of every table becomes a `user`
+  field (the name is shown). Only its `type` changes; system tables, non-integer fields and data are
+  untouched; idempotent. Apps show *update available* until the minor upgrade is run.
+- The user list shows each user's id, in a sortable column.
+- Read-only fields linked to another table show the label while editing, not the id.
+
+## [5.35.1] - 2026-12-11
+
+### Fixed
+
+- **Find and replace keeps history.** Every record it changes gets a version with its earlier
+  state, saved in the same transaction as the replacement (all or nothing), and can be restored
+  from the record's history. A replacement in a plugin table is versioned on the parent record.
+  System fields (`updated_at`, `updated_by`) are written, as on a save.
+- Find and replace: `affected` is the number of rows actually changed (SQLite and PostgreSQL
+  returned every row of the table).
+
+### Changed
+
+- Find and replace refuses the columns that link records together (`id`, and `id_link` of a plugin
+  table): new error code `field_not_replaceable`.
+
+## [5.35.0] - 2026-12-10
+
+### Added
+
+- **Database actions.** A super admin can register functions of the
+  application's database (PostgreSQL, MariaDB/MySQL) as actions on a table, with the parameters to
+  ask for (`/api/config/db-actions`; migration `M066_create_db_actions`). Admins can run an action
+  on a record or on every result of a search (`POST /api/db-action/{id}/preview` and `/run`): one
+  transaction, a time limit and a limit on the number of records, the earlier state of each changed
+  record in its history, and a log of who ran what.
+  In the interface: Configuration → Database actions (with function templates to copy) and an
+  **Actions** button on a record and on the results of a search. See the guide, *Setup → Database
+  actions*.
+
+### Fixed
+
+- **MySQL / MariaDB backups include stored functions and procedures** (`mysqldump --routines`), and
+  use the configured database port.
+- **Restoring a MySQL / MariaDB backup brings back views and triggers.** Views were silently left
+  out and a trigger made the restore fail: the file is now run by the `mysql` client (which must be
+  in `PATH`), and routines, views and triggers are created as the application's database user.
+
 ## [5.34.1] - 2026-12-08
 
 ### Fixed

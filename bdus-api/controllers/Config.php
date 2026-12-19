@@ -122,6 +122,17 @@ class Config extends \Bdus\Controller
         $post['lap'] = $lap;
       }
 
+      // `hidden` keeps a table or view out of the interface's lists; it is served as usual.
+      // Carried over when not posted, stored only when on. Never for system tables.
+      // Read from the raw body: filterPost() drops 0/false, i.e. "show it again".
+      $hidden = array_key_exists('hidden', $this->post)
+        ? !empty($this->post['hidden'])
+        : (bool) $this->cfg->get("tables.{$post['name']}.hidden");
+      unset($post['hidden']);
+      if ($hidden && !str_starts_with((string) $post['name'], 'bdus_')) {
+        $post['hidden'] = true;
+      }
+
       $this->cfg->setTable($post);
 
       // Keep bdus_cfg_relations in sync with plugin_of: this is the generic
@@ -528,6 +539,10 @@ class Config extends \Bdus\Controller
         return;
       }
 
+      if (isset($post['hidden'])) {
+        $post['hidden'] = true;
+      }
+
       // Write table data file
       $this->cfg->setTable($post);
 
@@ -595,6 +610,7 @@ class Config extends \Bdus\Controller
       }
       if ($this->rejectSourceConflict($post)) return;
       if ($this->rejectAutoField($tb, $post)) return;
+      if ($this->rejectUserField($post)) return;
 
       // A system field of the files table keeps its name, type and database type (labels,
       // hints and checks may change): the code relies on them.
@@ -629,6 +645,34 @@ class Config extends \Bdus\Controller
     }
     $this->returnJson(['status' => 'error', 'code' => 'field_source_conflict', 'detail' => implode(', ', $sources)]);
     return true;
+  }
+
+  /**
+   * A `user` field holds the id of a user: the column is an integer and takes no other source of
+   * values. True when refused.
+   */
+  private function rejectUserField(array &$post): bool
+  {
+    if (($post['type'] ?? null) !== \Config\UserFields::TYPE) {
+      unset($post['user_group']);
+      return false;
+    }
+    if (strtoupper((string) ($post['db_type'] ?? '')) !== 'INTEGER') {
+      $this->returnJson(['status' => 'error', 'code' => 'user_field_db_type']);
+      return true;
+    }
+    if (!empty($post['user_group'])) {
+      $exists = !empty($this->db->query('SELECT 1 FROM bdus_groups WHERE id = ?', [(int) $post['user_group']], 'read'));
+      if (!$exists) {
+        $this->returnJson(['status' => 'error', 'code' => 'group_not_found']);
+        return true;
+      }
+    }
+    if (\Config\FieldSources::set($post)) {
+      $this->returnJson(['status' => 'error', 'code' => 'field_source_conflict', 'detail' => implode(', ', \Config\FieldSources::set($post))]);
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -728,6 +772,7 @@ class Config extends \Bdus\Controller
       }
       if ($this->rejectSourceConflict($post)) return;
       if ($this->rejectAutoField($tb, $post)) return;
+      if ($this->rejectUserField($post)) return;
       $available_flds = array_values($this->cfg->get("tables.$tb.fields.*.name"));
       if (in_array($fld, $available_flds)) {
         $this->returnJson(['status' => 'error', 'code' => 'fld_already_available']);
@@ -1648,6 +1693,7 @@ class Config extends \Bdus\Controller
         // regardless of whether the config came from JSON ('0'/'1') or DB (bool).
         'is_plugin' => (bool)$this->cfg->get("tables.$name.is_plugin") ? '1' : '0',
         'is_view'   => (bool)$this->cfg->get("tables.$name.is_view"),
+        'hidden'    => (bool)$this->cfg->get("tables.$name.hidden"),
       ];
     }
 
@@ -2418,7 +2464,20 @@ class Config extends \Bdus\Controller
       $raw
     );
 
-    return json_decode($raw, true) ?? [];
+    $structure = json_decode($raw, true) ?? [];
+
+    // The groups a `user` field can be limited to: {value: id, label: name}.
+    try {
+      $groups = $this->db->query('SELECT id, name FROM bdus_groups ORDER BY name', [], 'read') ?: [];
+    } catch (\Throwable $e) {
+      $groups = [];   // before the groups migration
+    }
+    $structure['user_group']['values'] = array_map(
+      fn($g) => ['value' => (string) $g['id'], 'label' => $g['name']],
+      $groups
+    );
+
+    return $structure;
   }
 
   /**

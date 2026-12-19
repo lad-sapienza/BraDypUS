@@ -51,6 +51,10 @@ See [API keys with a group](#api-keys-with-a-group) below and the recipe in
 [Views and public data](../setup/views).
 :::
 
+Only tables and views registered in the configuration are served: any other object of the
+database is refused (`not_enough_privilege`) to every level, administrators included. A view
+registered for API clients can be [hidden in the interface](../setup/views#a-view-only-for-api-clients).
+
 #### Changing, disabling and revoking a key <Badge type="tip" text="next release" />
 
 In **Config → API Keys** a key is not fixed once created:
@@ -388,6 +392,12 @@ placeholder `{{attribution}}`): it is drawn on derived versions only, and the or
 ::: warning Files are public by id
 Originals and derived versions are served without authentication and ids are sequential.
 :::
+
+## Database actions <Badge type="tip" text="v5.35.0" />
+
+An administrator can run the [database functions registered as actions](../setup/database-actions):
+`GET /{app}/api/db-actions?tb=`, `POST /{app}/api/db-action/{id}/preview` and `/run`. They need a
+user's token: API keys cannot run actions.
 
 ## Other useful endpoints
 

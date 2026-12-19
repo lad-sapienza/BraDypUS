@@ -1,5 +1,5 @@
 # ════════════════════════════════════════════════════════════════════
-# Phase 74 — LAP plugin: activation and import of a (synthetic) database
+# Phase 75 — LAP plugin: activation and import of a (synthetic) database
 #
 # Routes exercised:
 #   POST   /api/config/table/{tb}/lap

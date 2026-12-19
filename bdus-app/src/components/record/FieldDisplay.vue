@@ -64,7 +64,10 @@ const props = defineProps({
 // Prefer val_label (for id_from_tb FK fields), else val
 const displayValue = computed(() => {
   if (!props.value) return null
-  return props.value.val_label ?? props.value.val ?? null
+  const { val_label: label, val } = props.value
+  // A user that no longer exists has no name: `#id` says what the number is.
+  if (props.schema.type === 'user' && label == null && val) return `#${val}`
+  return label ?? val ?? null
 })
 
 const multiValues = computed(() => {

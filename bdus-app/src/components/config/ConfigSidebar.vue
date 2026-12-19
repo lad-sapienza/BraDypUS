@@ -50,6 +50,15 @@
       </button>
       <button
         class="cfg-action-btn"
+        :class="{ active: active === 'dbactions' }"
+        @click="$emit('select', 'dbactions')"
+        :title="t('db_actions')"
+      >
+        <ThunderboltOutlined />
+        <span>{{ t('db_actions') }}</span>
+      </button>
+      <button
+        class="cfg-action-btn"
         :class="{ active: active === 'apikeys' }"
         @click="$emit('select', 'apikeys')"
         :title="t('api_keys')"
@@ -137,6 +146,7 @@
           <span class="cfg-table-label-text">{{ tbl.label }}</span>
           <small v-if="tbl.is_plugin === '1'" class="cfg-plugin-badge">plugin</small>
           <small v-if="tbl.is_view" class="cfg-plugin-badge">{{ t('db_kind_view') }}</small>
+          <small v-if="tbl.hidden" class="cfg-plugin-badge">{{ t('table_hidden_badge') }}</small>
           <small v-if="tbl.system" class="cfg-plugin-badge">{{ t('system_table_badge') }}</small>
         </span>
         <div class="cfg-table-btns">
@@ -155,7 +165,7 @@
 </template>
 
 <script setup>
-import { ApartmentOutlined, BarsOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined, DatabaseOutlined, ExportOutlined, FontSizeOutlined, KeyOutlined, LoadingOutlined, PictureOutlined, PlusOutlined, RobotOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
+import { ApartmentOutlined, BarsOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined, DatabaseOutlined, ExportOutlined, FontSizeOutlined, KeyOutlined, LoadingOutlined, PictureOutlined, PlusOutlined, RobotOutlined, SettingOutlined, UnorderedListOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import Sortable       from 'sortablejs'
 import { useConfigStore } from '@/stores/config'

@@ -46,6 +46,8 @@ class Home extends \Bdus\Controller
                 'rs'         => (bool) $this->cfg->get("tables.{$name}.rs"),
                 'fuzzy_date' => (bool) $this->cfg->get("tables.{$name}.fuzzy_date"),
                 'lap'        => \Lap\Plugin::settings($this->cfg, $name) !== null,
+                // Still listed: the interface leaves it out of its menus, API clients see it.
+                'hidden'     => (bool) $this->cfg->get("tables.{$name}.hidden"),
             ];
         }
 

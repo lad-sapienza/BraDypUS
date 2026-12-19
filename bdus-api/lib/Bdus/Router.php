@@ -112,6 +112,7 @@ class Router
         'Bdus\\Controllers\\File::download'                        => 'read',
         'Bdus\\Controllers\\File::updateFile'                      => 'edit',
         'Bdus\\Controllers\\File::replaceFile'                     => 'edit',
+        'Bdus\\Controllers\\File::transformFile'                   => 'edit',
         'Bdus\\Controllers\\File::sortFiles'                       => 'edit',
         // Derived (resized) images: public like the originals served from files/.
         'Bdus\\Controllers\\File::serveDerived'                    => 'none',
@@ -178,6 +179,15 @@ class Router
         'Bdus\\Controllers\\Api::editKey'                          => 'admin',
         'Bdus\\Controllers\\Api::disableKey'                       => 'admin',
         'Bdus\\Controllers\\Api::enableKey'                        => 'admin',
+        'Bdus\\Controllers\\DbActions::listAvailable'              => 'admin',
+        'Bdus\\Controllers\\DbActions::previewAction'              => 'admin',
+        'Bdus\\Controllers\\DbActions::runAction'                  => 'admin',
+        'Bdus\\Controllers\\DbActions::listLog'                    => 'admin',
+        'Bdus\\Controllers\\DbActions::listRegistrations'          => 'super_admin',
+        'Bdus\\Controllers\\DbActions::listFunctions'              => 'super_admin',
+        'Bdus\\Controllers\\DbActions::createRegistration'         => 'super_admin',
+        'Bdus\\Controllers\\DbActions::updateRegistration'         => 'super_admin',
+        'Bdus\\Controllers\\DbActions::deleteRegistration'         => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::listPrompts'               => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::createPrompt'              => 'super_admin',
         'Bdus\\Controllers\\McpPrompts::updatePrompt'              => 'super_admin',
@@ -571,6 +581,7 @@ class Router
             $r->addRoute('GET',    '/api/file/{uuid:[0-9a-f-]+}',          ['Bdus\\Controllers\\File',   'download']);
             $r->addRoute('PATCH',  '/api/file/{fileId:\d+}',              ['Bdus\\Controllers\\File',   'updateFile']);
             $r->addRoute('POST',   '/api/file/{fileId:\d+}/replace',      ['Bdus\\Controllers\\File',   'replaceFile']);
+            $r->addRoute('POST',   '/api/file/{fileId:\d+}/transform',    ['Bdus\\Controllers\\File',   'transformFile']);
             $r->addRoute('POST',   '/api/files/sort',                     ['Bdus\\Controllers\\File',   'sortFiles']);
             $r->addRoute('GET',    '/api/file/{preset:[a-z0-9][a-z0-9_-]*}/{uuid:[0-9a-f-]+}.{ext:[a-z0-9]+}', ['Bdus\\Controllers\\File', 'serveDerived']);
 
@@ -785,6 +796,17 @@ class Router
             $r->addRoute('POST',   '/api/vocabularies/sort',    ['Bdus\\Controllers\\Vocabularies', 'sort']);
             $r->addRoute('PATCH',  '/api/vocabulary/{id:\d+}',  ['Bdus\\Controllers\\Vocabularies', 'edit']);
             $r->addRoute('DELETE', '/api/vocabulary/{id:\d+}',  ['Bdus\\Controllers\\Vocabularies', 'erase']);
+
+            // ── Database actions ──────────────────────────────────────────────
+            $r->addRoute('GET',    '/api/db-actions',                   ['Bdus\\Controllers\\DbActions', 'listAvailable']);
+            $r->addRoute('GET',    '/api/db-actions/log',               ['Bdus\\Controllers\\DbActions', 'listLog']);
+            $r->addRoute('POST',   '/api/db-action/{action:\d+}/preview', ['Bdus\\Controllers\\DbActions', 'previewAction']);
+            $r->addRoute('POST',   '/api/db-action/{action:\d+}/run',    ['Bdus\\Controllers\\DbActions', 'runAction']);
+            $r->addRoute('GET',    '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'listRegistrations']);
+            $r->addRoute('GET',    '/api/config/db-actions/functions',  ['Bdus\\Controllers\\DbActions', 'listFunctions']);
+            $r->addRoute('POST',   '/api/config/db-actions',            ['Bdus\\Controllers\\DbActions', 'createRegistration']);
+            $r->addRoute('PUT',    '/api/config/db-action/{id:\d+}',    ['Bdus\\Controllers\\DbActions', 'updateRegistration']);
+            $r->addRoute('DELETE', '/api/config/db-action/{id:\d+}',    ['Bdus\\Controllers\\DbActions', 'deleteRegistration']);
 
             // ── Search & replace ──────────────────────────────────────────────
             $r->addRoute('GET',  '/api/search-replace/tables',          ['Bdus\\Controllers\\SearchReplace', 'getTableList']);

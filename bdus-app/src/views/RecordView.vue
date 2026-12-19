@@ -58,6 +58,7 @@
             <template #icon><HistoryOutlined /></template>
             {{ t('version_history') }}
           </AButton>
+          <DbActionMenu v-if="!isNew" :actions="dbActions" :record-id="id" @done="fetchRecord" />
           <AButton
             v-if="!isNew && record.metadata?.can_duplicate"
             size="small"
@@ -157,6 +158,7 @@
                   :schema="fld"
                   :tb="record.metadata.tb_id"
                   :modelValue="editData.core[fld.name]"
+                  :value-label="record.core[fld.name]?.val_label"
                   @update:modelValue="v => editData.core[fld.name] = v"
                 />
               </div>
@@ -391,6 +393,8 @@ import LapDrawingsSection     from '@/components/record/LapDrawingsSection.vue'
 import OsteologySection       from '@/components/record/osteology/OsteologySection.vue'
 import ChronoDensityPanel     from '@/components/record/ChronoDensityPanel.vue'
 import RecordVersionsDrawer   from '@/components/record/RecordVersionsDrawer.vue'
+import DbActionMenu           from '@/components/dbactions/DbActionMenu.vue'
+import { useDbActions }       from '@/composables/useDbActions'
 import { validateField }      from '@/utils/fieldValidation'
 import { isEditShortcut }     from '@/utils/recordShortcuts'
 import { editableRowFields }  from '@/utils/pluginRows'
@@ -412,6 +416,7 @@ const hasLap = computed(() => Object.values(record.value?.schema?.plugins ?? {})
 const ownSectionPlugins = computed(() => Object.fromEntries(
   Object.entries(record.value?.plugins ?? {}).filter(([name]) => !record.value.schema?.plugins?.[name]?.lap)
 ))
+const { actions: dbActions } = useDbActions(tb, 'record')
 
 /**
  * Where the back-link returns to.

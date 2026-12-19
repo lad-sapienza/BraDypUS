@@ -3,7 +3,7 @@
 
     <!-- ── Edit mode: unified sortable list ──────────────────────── -->
     <template v-if="editMode">
-      <AImagePreviewGroup>
+      <AImagePreviewGroup :preview="{ onVisibleChange: onViewerVisible }">
       <div ref="sortableEl" class="sortable-list">
         <div
           v-for="f in localFiles"
@@ -20,11 +20,11 @@
           <!-- thumbnail for images, icon for docs -->
           <AImage
             v-if="f.is_image"
-            :src="thumbSrc(f, fileUrl(f))"
+            :src="busted(f, thumbSrc(f, fileUrl(f)))"
             :fallback="IMAGE_PLACEHOLDER"
             @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
-            :preview="{ src: fileUrl(f) }"
+            :preview="{ src: previewSrc(f) }"
             :width="60"
             :height="45"
             class="sort-thumb"
@@ -36,6 +36,24 @@
           <span v-if="f.description" class="sort-desc">{{ f.description }}</span>
 
           <!-- actions -->
+          <template v-if="canTransform(f)">
+            <button class="file-action" :title="t('rotate_left')" data-test="file-rotate-left"
+                    :disabled="transformingId === f.id" @click="transformFile(f, 'rotate_left')">
+              <RotateLeftOutlined />
+            </button>
+            <button class="file-action" :title="t('rotate_right')" data-test="file-rotate-right"
+                    :disabled="transformingId === f.id" @click="transformFile(f, 'rotate_right')">
+              <RotateRightOutlined />
+            </button>
+            <button class="file-action" :title="t('flip_horizontal')" data-test="file-flip-h"
+                    :disabled="transformingId === f.id" @click="transformFile(f, 'flip_h')">
+              <SwapOutlined />
+            </button>
+            <button class="file-action" :title="t('flip_vertical')" data-test="file-flip-v"
+                    :disabled="transformingId === f.id" @click="transformFile(f, 'flip_v')">
+              <SwapOutlined class="flip-v-icon" />
+            </button>
+          </template>
           <a :href="fileUrl(f)" :download="downloadName(f)" class="file-action" :title="t('download')">
             <DownloadOutlined />
           </a>
@@ -158,16 +176,16 @@
     <!-- ── View mode: split images / docs ────────────────────────── -->
     <template v-else>
       <!-- Image thumbnails -->
-      <AImagePreviewGroup v-if="images.length">
+      <AImagePreviewGroup v-if="images.length" :preview="{ onVisibleChange: onViewerVisible }">
       <div class="images-grid">
         <div v-for="f in images" :key="f.id" class="img-thumb">
           <AImage
-            :src="thumbSrc(f, fileUrl(f))"
+            :src="busted(f, thumbSrc(f, fileUrl(f)))"
             :fallback="IMAGE_PLACEHOLDER"
             @error="markThumbFailed(f)"
             :alt="f.description || f.filename || String(f.id)"
             :title="[f.description, f.attribution].filter(Boolean).join(' — ')"
-            :preview="{ src: fileUrl(f) }"
+            :preview="{ src: previewSrc(f) }"
             :width="120"
             :height="90"
             class="thumb-img"
@@ -205,8 +223,8 @@
 </template>
 
 <script setup>
-import { BarsOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, FileExcelOutlined, FileOutlined, FilePdfOutlined, FileWordOutlined, FileZipOutlined, LinkOutlined, LoadingOutlined, SoundOutlined, UploadOutlined, VideoCameraOutlined } from '@ant-design/icons-vue'
-import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
+import { BarsOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, FileExcelOutlined, FileOutlined, FilePdfOutlined, FileWordOutlined, FileZipOutlined, LinkOutlined, LoadingOutlined, RotateLeftOutlined, RotateRightOutlined, SoundOutlined, SwapOutlined, UploadOutlined, VideoCameraOutlined } from '@ant-design/icons-vue'
+import { ref, reactive, computed, watch, onUnmounted, nextTick } from 'vue'
 import Sortable   from 'sortablejs'
 import { Table as ATable, Image as AImage, Button as AButton, Modal as AModal, Input as AInput } from 'ant-design-vue'
 import { useToast, useConfirm } from '@/composables/useNotify'
@@ -310,6 +328,83 @@ async function onDetailsSave({ file, changes }) {
     toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
   } finally {
     detailsSaving.value = false
+  }
+}
+
+// ── Rotate / flip the stored image (edit mode) ──────────────────────
+// The server rewrites the original in place; the browser must not keep showing the old pixels,
+// so every transformed file gets a `?v=` suffix on its image addresses.
+const TRANSFORMABLE = ['jpg', 'jpeg', 'png', 'webp']
+const bustCounter = reactive({})
+const transformingId = ref(null)
+
+function canTransform(f) {
+  return !!f.is_image && TRANSFORMABLE.includes(String(f.ext ?? '').toLowerCase())
+}
+
+// The viewer's own rotate/flip buttons (4th to 7th of its toolbar) only turn the browser's copy.
+// In edit mode a click on them is taken over here and applied to the file itself; the viewer then
+// reloads the image from the new address. Every transform bumps one epoch for all the viewer
+// addresses (not just the file's own): the viewer re-registers a changed address at the end of its
+// list, and changing them all keeps the previous/next order.
+// (toolbar order: close, zoom in, zoom out, rotate right, rotate left, flip x, flip y). The viewer is
+// teleported to <body> and its root class is overridden by the library, so the mode it was opened
+// in is published as `body[data-bdus-preview]`, which the stylesheet (read mode) and the handler
+// (edit mode) key on.
+const PREVIEW_OPS = { 3: 'rotate_right', 4: 'rotate_left', 5: 'flip_h', 6: 'flip_v' }
+
+function onViewerVisible(visible) {
+  if (visible) document.body.dataset.bdusPreview = props.editMode ? 'edit' : 'readonly'
+  else delete document.body.dataset.bdusPreview
+}
+const previewEpoch = ref(0)
+
+function previewSrc(f) {
+  const url = fileUrl(f)
+  return previewEpoch.value && url ? `${url}?v=${previewEpoch.value}` : url
+}
+
+function onViewerToolbarClick(e) {
+  if (document.body.dataset.bdusPreview !== 'edit') return
+  const li = e.target?.closest?.('.ant-image-preview-operations-operation')
+  const op = li && PREVIEW_OPS[[...li.parentElement.children].indexOf(li)]
+  if (!op) return
+  e.stopPropagation()
+  e.preventDefault()
+  const src = document.querySelector('.ant-image-preview-img')?.getAttribute('src') ?? ''
+  const f = (props.files ?? []).find(x => x.uuid && src.includes(x.uuid))
+  if (f) transformFile(f, op)
+}
+
+watch(() => props.editMode, on => {
+  document.removeEventListener('click', onViewerToolbarClick, true)
+  if (on) document.addEventListener('click', onViewerToolbarClick, true)
+}, { immediate: true })
+onUnmounted(() => {
+  document.removeEventListener('click', onViewerToolbarClick, true)
+  delete document.body.dataset.bdusPreview
+})
+
+function busted(f, url) {
+  const v = bustCounter[f.id]
+  return v && url ? `${url}${url.includes('?') ? '&' : '?'}v=${v}` : url
+}
+
+async function transformFile(f, op) {
+  if (transformingId.value) return
+  transformingId.value = f.id
+  try {
+    const res = await api.post(`/api/file/${f.id}/transform`, { op })
+    if (res.status === 'error') {
+      toast.add({ severity: 'error', summary: t('generic_error'), detail: t(res.code), life: 4000 })
+      return
+    }
+    bustCounter[f.id] = Date.now()
+    previewEpoch.value = Date.now()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: t('generic_error'), detail: e.message, life: 4000 })
+  } finally {
+    transformingId.value = null
   }
 }
 
@@ -600,6 +695,7 @@ function fileIcon(ext) {
 </script>
 
 <style scoped>
+.flip-v-icon { transform: rotate(90deg); }
 .file-gallery {
   display: flex;
   flex-direction: column;

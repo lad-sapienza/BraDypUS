@@ -752,15 +752,16 @@ EOD;
     }
 
     /**
-     * System fields that hold a user (`auto`: `creator`, `updated_by`): the record carries who it
-     * is next to the stored id. `val_label` is the user's name (what lists and forms show) and
-     * `val_user` the user as `{ id, name }`, with the `email` for administrators only. A user that
-     * no longer exists gets nothing. The stored `val` never changes.
+     * Fields that hold a user (type `user`, and the system fields `creator` / `updated_by`): the
+     * record carries who it is next to the stored id. `val_label` is the user's name (what lists
+     * and forms show) and `val_user` the user as `{ id, name }`, with the `email` for
+     * administrators only. A user that no longer exists gets nothing. The stored `val` never
+     * changes.
      */
-    private function addAutoUserLabels(string $tb, array &$core): void
+    private function addUserLabels(string $tb, array &$core): void
     {
-        foreach (\Config\AutoFields::forTable($this->cfg, $tb) as $kind => $name) {
-            if (!in_array($kind, ['creator', 'updated_by'], true) || !isset($core[$name])) {
+        foreach (\Config\UserFields::forTable($this->cfg, $tb) as $name) {
+            if (!isset($core[$name])) {
                 continue;
             }
             $val = $core[$name]['val'] ?? null;
@@ -885,7 +886,7 @@ EOD;
                 }
             }
             $this->addVocabularyLabels($tb, $ret);
-            $this->addAutoUserLabels($tb, $ret);
+            $this->addUserLabels($tb, $ret);
             $return_arr[(int)$res['id']] = $ret;
         }
 

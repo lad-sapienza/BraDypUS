@@ -90,6 +90,9 @@ class Manage
         'bdus_dashboard_blocks',
         // original data of the imported LAP drawings (no FK deps)
         'bdus_lap_drawings',
+        // database functions registered as actions, and who ran them (no FK deps)
+        'bdus_db_actions',
+        'bdus_db_action_log',
     ];
 
     /**
@@ -314,6 +317,9 @@ class Manage
                 // For now all geometry values are stored as WKT strings in a TEXT column,
                 // which is sufficient for the current MapLibre-based geoface module.
                 $type = 'TEXT';
+            } else if (strtolower($clm['type']) === 'longtext') {
+                // MySQL's TEXT stops at 64 KB; elsewhere TEXT has no practical limit.
+                $type = $driver === 'mysql' ? 'LONGTEXT' : 'TEXT';
             } else {
                 $type = $clm['type'];
             }

@@ -84,7 +84,7 @@ class RecordCtrlDuplicateTest extends BdusTestCase
         $ctrl = $this->makeController('Bdus\\Controllers\\Record', ['tb' => 'nonexistent_table', 'id' => 1], []);
         $res  = $this->callController($ctrl, 'duplicateRecord');
         $this->assertSame('error', $res['status']);
-        $this->assertSame('unknown_table', $res['code']);
+        $this->assertSame('not_enough_privilege', $res['code']);
     }
 
     public function testDuplicateNonexistentRecordReturnsError(): void

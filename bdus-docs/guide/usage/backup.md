@@ -29,7 +29,7 @@ engine: `{prefix}_{YYYY-MM-DD_HH-MM-SS}_{engine}.sql`.
 | Engine | How the dump is created | External tool required |
 |---|---|---|
 | SQLite | Native PHP/PDO — no CLI tools needed | No |
-| MySQL | `mysqldump` | Yes — must be in `$PATH` |
+| MySQL / MariaDB | `mysqldump`, stored functions included <Badge type="tip" text="v5.35.0" /> | Yes — `mysqldump` and, to restore, `mysql` must be in `$PATH` |
 | PostgreSQL | `pg_dump` | Yes — must be in `$PATH` |
 
 ## Downloading a backup
@@ -44,6 +44,13 @@ Restore requires super-admin privilege.
 
 Click **Restore** next to a backup. A confirmation dialog warns you that the
 current database will be **completely replaced** by the backup contents.
+
+On **MySQL / MariaDB** <Badge type="tip" text="v5.35.0" /> the file is run by the `mysql` client,
+so tables, views, triggers and stored functions all come back. They are created as the
+application's database user, whoever owned them before: a function or view that ran with another
+user's rights (`SQL SECURITY DEFINER`) now runs with the application's. With the binary log on,
+creating functions again may need `log_bin_trust_function_creators=1`. A restore stops at the
+first error, and what came before it is already restored.
 
 After confirmation, the restore runs and you are redirected to the login page.
 Log in again to use the restored application.

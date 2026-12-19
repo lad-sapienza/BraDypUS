@@ -183,4 +183,74 @@ class AutoFieldsTest extends BdusTestCase
         $this->assertSame('auto_field_db_type', AutoFields::validate($cfg, self::TB, ['name' => 'x', 'auto' => 'updated_by', 'db_type' => 'TEXT']));
         $this->assertSame('auto_field_duplicate', AutoFields::validate($cfg, self::TB, ['name' => 'other_date', 'auto' => 'created_at', 'db_type' => 'TIMESTAMP']));
     }
+
+    // ── Fields of type `user` ─────────────────────────────────────
+
+    /** A configured `user` field on the same table, removed again at the end. */
+    private function withUserField(callable $test): void
+    {
+        (new \DB\Alter(static::$db))->addFld(self::TB, 'reviewer_id', 'INTEGER');
+        static::$cfg->setFld(self::TB, 'reviewer_id', [
+            'name' => 'reviewer_id', 'label' => 'Reviewer', 'type' => 'user', 'db_type' => 'INTEGER', 'readonly' => true,
+        ]);
+        try {
+            $test();
+        } finally {
+            static::$cfg->deleteFld(self::TB, 'reviewer_id');
+            (new \DB\Alter(static::$db))->dropFld(self::TB, 'reviewer_id');
+        }
+    }
+
+    private function review(int $id, ?int $user): void
+    {
+        static::$db->query('UPDATE ' . self::TB . ' SET reviewer_id = ? WHERE id = ?', [$user, $id], 'boolean');
+    }
+
+    public function testAUserFieldCarriesTheNameInTheRecordAndInLists(): void
+    {
+        $this->withUserField(function (): void {
+            $id = $this->create();
+            $this->review($id, self::USER);
+
+            $core = (new \Record\Read($id, null, self::TB, static::$db, static::$cfg))->getCore();
+            $this->assertSame('Ada Tester', $core['reviewer_id']['val_label'] ?? null, 'read-only fields too');
+
+            $q = new \SQL\QueryFromRequest(
+                static::$db, static::$cfg,
+                ['tb' => self::TB, 'type' => 'all', 'fields' => ['id' => 'ID', 'reviewer_id' => 'Reviewer']],
+                false, true
+            );
+            $q->setLimit(0, 500);
+            $byId = array_column($q->getResults(), null, 'id');
+            $this->assertSame('Ada Tester', $byId[$id]['@reviewer_id'] ?? null);
+            $this->assertSame(self::USER, (int) $byId[$id]['reviewer_id']);
+        });
+    }
+
+    public function testAUserThatDoesNotExistGetsNoName(): void
+    {
+        $this->withUserField(function (): void {
+            $id = $this->create();
+            $this->review($id, 4040);
+            $core = (new \Record\Read($id, null, self::TB, static::$db, static::$cfg))->getCore();
+            $this->assertEmpty($core['reviewer_id']['val_label'] ?? null);
+            $this->assertSame(4040, (int) $core['reviewer_id']['val']);
+        });
+    }
+
+    public function testExportRowsCarryTheNameNextToTheId(): void
+    {
+        $this->withUserField(function (): void {
+            $ctrl = $this->makeController('Bdus\\Controllers\\Record', [], []);
+            $method = new \ReflectionMethod($ctrl, 'withUserNames');
+            $rows = iterator_to_array($method->invoke($ctrl, [
+                ['id' => 1, 'reviewer_id' => self::USER, 'name' => 'a'],
+                ['id' => 2, 'reviewer_id' => null, 'name' => 'b'],
+            ], ['reviewer_id']));
+
+            $this->assertSame(['id', 'reviewer_id', 'reviewer_id (name)', 'name'], array_keys($rows[0]));
+            $this->assertSame('Ada Tester', $rows[0]['reviewer_id (name)']);
+            $this->assertNull($rows[1]['reviewer_id (name)']);
+        });
+    }
 }

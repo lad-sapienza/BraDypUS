@@ -1080,7 +1080,8 @@ paths:
           description: >
             On success `{ status: "success", code: "success_duplicated",
             id: <new record id> }`. Error codes: `parameter_missing`,
-            `unknown_table`, `record_not_found`, `not_enough_privilege`,
+            `record_not_found`, `not_enough_privilege` (also for a table that is
+            not configured),
             `duplicate_not_allowed` (switched off for the table in its config).
           content:
             application/json:
@@ -2584,6 +2585,44 @@ paths:
                             type: string
                           is_image:
                             type: boolean
+                  - $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/file/{fileId}/transform:
+    post:
+      operationId: postFileTransformByFileId
+      tags: [files]
+      summary: Rotate or flip a stored image
+      description: >
+        Rewrites the original binary in place (rotated 90° or flipped) and drops its cached derived
+        versions. The uuid and the metadata are kept. Only JPEG, PNG and WebP images are handled
+        (`img_not_transformable` otherwise). Needs the right to change the file, like `replace`.
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op:
+                  type: string
+                  enum: [rotate_left, rotate_right, flip_h, flip_v]
+      responses:
+        '200':
+          description: Transform result (`ok_file_transformed`, or an error code)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CodedSuccess'
                   - $ref: '#/components/schemas/Error'
         '403':
           $ref: '#/components/responses/Forbidden'
@@ -6496,7 +6535,7 @@ paths:
       operationId: postSearchReplace
       tags: [search-replace]
       summary: Execute a find-and-replace operation
-      description: Replaces all occurrences of `search` with `replace` in `fld` across all rows of `tb`. This operation is irreversible.
+      description: Replaces all occurrences of `search` with `replace` in `fld` across all rows of `tb`. Every record that changes gets a version with its earlier state (a row of a plugin table: on its parent record), in the same transaction: all or nothing. The `id` column, and `id_link` of a plugin table, are refused (`field_not_replaceable`).
       requestBody:
         required: true
         content:
@@ -6527,7 +6566,7 @@ paths:
                     properties:
                       affected:
                         type: integer
-                        description: Number of rows updated
+                        description: Number of rows actually changed
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -7771,6 +7810,271 @@ paths:
       responses:
         '200':
           description: Deleted (`ok_mcp_prompt_deleted`) or `prompt_not_found`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodedResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ── Database actions ──────────────────────────────────────────────────────────
+
+  /api/db-actions:
+    get:
+      operationId: getRunnableDbActions
+      tags: [records]
+      summary: List the database actions the current user can run on a table (admin)
+      description: |
+        Enabled actions whose function is in place and whose level the user has (`scope` says whether
+        they take one record or the results of a search). Empty on
+        a frozen application. API keys get an empty list.
+      parameters:
+        - name: tb
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Actions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/db-actions/log:
+    get:
+      operationId: getDbActionLog
+      tags: [records]
+      summary: Who ran which database action, newest first (admin)
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 30
+            maximum: 200
+      responses:
+        '200':
+          description: A page of the log
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      total:
+                        type: integer
+                      rows:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DbActionLogRow'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/db-action/{action}/preview:
+    post:
+      operationId: postDbActionPreview
+      tags: [records]
+      summary: Count the records a group action would run on (admin, not with an API key)
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [search]
+              properties:
+                search:
+                  $ref: '#/components/schemas/DbActionSearch'
+      responses:
+        '200':
+          description: The count and the action's limit, or a refusal code (see run)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [success, error]
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                  count:
+                    type: integer
+                  max_records:
+                    type: integer
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/db-action/{action}/run:
+    post:
+      operationId: postDbActionRun
+      tags: [records]
+      summary: Run an action on a record or on the results of a search (admin, not with an API key)
+      description: |
+        One call, one transaction. Record actions take `id`; group actions take `search` and
+        `expected_count` (the number shown by the preview: nothing runs if it differs). The
+        earlier state of every selected record goes to the history if the function changed or
+        deleted it (or its plugin rows). Changes the function makes elsewhere are not
+        versioned.
+      parameters:
+        - name: action
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  description: The record (record actions)
+                search:
+                  $ref: '#/components/schemas/DbActionSearch'
+                expected_count:
+                  type: integer
+                  description: The confirmed number of records (group actions)
+                params:
+                  type: object
+                  description: Values of the action's parameters, by name
+      responses:
+        '200':
+          description: |
+            `ok_db_action_run`, or a refusal: `db_action_not_found`, `db_action_disabled`,
+            `not_enough_privilege`, `engine_not_supported`, `function_missing`, `bad_signature`,
+            `table_missing`, `record_not_found`, `parameter_missing`, `invalid_parameters`,
+            `too_many_records`, `count_changed` (`detail`: the current count),
+            `db_action_function_error` (`detail`: the message the function raised),
+            `db_action_timeout`, `db_action_failed`. Nothing is changed unless it succeeds.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [success, error]
+                  code:
+                    type: string
+                  detail:
+                    type: string
+                  changed:
+                    type: integer
+                    description: Selected records changed or deleted
+                  message:
+                    type: [string, 'null']
+                    description: The `message` of the function's answer
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/config/db-actions:
+    get:
+      operationId: getDbActions
+      tags: [config]
+      summary: List the database functions registered as actions (super admin)
+      description: |
+        Every registration with its `status`: `ok`, `table_missing`, `function_missing` or
+        `bad_signature`. `supported` is false on SQLite.
+      responses:
+        '200':
+          description: Registration list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: postDbActions
+      tags: [config]
+      summary: Register a database function as an action (super admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbActionInput'
+      responses:
+        '200':
+          description: The saved action (`ok_db_action_saved`), or `engine_not_supported`, `function_missing`, `bad_signature`, `db_action_duplicate`, `parameter_missing`, `invalid_parameters` (`detail` names the field)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/config/db-actions/functions:
+    get:
+      operationId: getDbActionFunctions
+      tags: [config]
+      summary: List the database functions that can be registered (super admin)
+      description: |
+        Functions of the application's schema that take three arguments and answer JSON.
+        PostgreSQL: `(bigint | bigint[], jsonb, jsonb) returns jsonb`. MariaDB/MySQL:
+        `(bigint | json, json, json) returns json`. `scope` says which kind of action each fits.
+      responses:
+        '200':
+          description: Function list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionFunctionList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/config/db-action/{id}:
+    put:
+      operationId: putDbActionById
+      tags: [config]
+      summary: Replace the definition of a database action (super admin)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbActionInput'
+      responses:
+        '200':
+          description: The saved action, `db_action_not_found`, or a refusal code (see POST)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbActionResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: deleteDbActionById
+      tags: [config]
+      summary: Remove a database action; the function stays in the database (super admin)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Deleted (`ok_db_action_deleted`) or `db_action_not_found`
           content:
             application/json:
               schema:
@@ -9257,6 +9561,12 @@ components:
         lap:
           type: boolean
           description: Only in `GET /api/tables`. True when the LAP plugin is active on the table.
+        hidden:
+          type: boolean
+          description: >
+            The table is left out of the interface's menus and pickers
+            (`hidden` in its configuration). A presentation setting, not a permission:
+            the API serves the table as usual.
         can:
           $ref: '#/components/schemas/Abilities'
           description: >
@@ -9338,6 +9648,14 @@ components:
             - link_to
             - link_out
             - long_text
+            - user
+          description: >
+            `user`: the column holds the id of a user (`db_type` `INTEGER`, no other source of
+            values; errors `user_field_db_type`, `field_source_conflict`). A record carries
+            `val_label` and `val_user` for it, lists add `@{field}` with the name, exports add a
+            `{field} (name)` column. `creator` and `updated_by` system fields behave the same.
+            `user_group` (a group id) limits the field-options menu and what a save accepts to the
+            members of that group; save errors `user_not_found`, `user_not_in_group`.
         db_type:
           type: string
           enum: [TEXT, INTEGER, REAL]
@@ -9712,6 +10030,181 @@ components:
           type: string
           maxLength: 20000
           description: Text with `{{argument}}` placeholders; each must be a declared argument.
+
+    DbActionParam:
+      type: object
+      required: [name, label, type]
+      properties:
+        name:
+          type: string
+          description: Key of the value in the function's `p_params` (lowercase, digits, `_`)
+        label:
+          type: string
+        type:
+          type: string
+          enum: [text, number, boolean, date, select, user, vocabulary]
+        required:
+          type: boolean
+        options:
+          type: array
+          description: Only for `select`
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: [string, number]
+              label:
+                type: string
+        vocabulary:
+          type: string
+          description: Only for `vocabulary`
+
+    DbActionInput:
+      type: object
+      required: [fn, label, tb, scope]
+      properties:
+        fn:
+          type: string
+          description: Name of the function in the application's schema
+        label:
+          type: string
+        description:
+          type: [string, 'null']
+        tb:
+          type: string
+          description: A table of the project (not a system table, plugin or view)
+        scope:
+          type: string
+          enum: [record, group]
+        min_level:
+          type: integer
+          enum: [1, 10]
+          default: 10
+        params:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbActionParam'
+        max_records:
+          type: [integer, 'null']
+          maximum: 20000
+          description: Null = the application default (500)
+        timeout_s:
+          type: [integer, 'null']
+          description: Null = the application default (30)
+        enabled:
+          type: boolean
+          default: true
+        position:
+          type: integer
+
+    DbAction:
+      allOf:
+        - $ref: '#/components/schemas/DbActionInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+            status:
+              type: string
+              enum: [ok, table_missing, function_missing, bad_signature]
+
+    DbActionResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [success, error]
+        code:
+          type: string
+        detail:
+          type: string
+        action:
+          $ref: '#/components/schemas/DbAction'
+
+    DbActionSearch:
+      type: object
+      description: |
+        The search the record list takes, one of `{search_type: all}`,
+        `{search_type: fast, search}`, `{search_type: sqlExpert, querytext, join?}`, `{filter}`.
+        Every match counts, not one page. Anything else is refused.
+      properties:
+        search_type:
+          type: string
+          enum: [all, fast, sqlExpert]
+        search:
+          type: string
+        querytext:
+          type: string
+        join:
+          type: string
+        filter:
+          type: object
+
+    DbActionLogRow:
+      type: object
+      properties:
+        id:
+          type: integer
+        action_id:
+          type: integer
+        fn:
+          type: string
+        tb:
+          type: string
+        userid:
+          type: integer
+        user_name:
+          type: [string, 'null']
+        time:
+          type: integer
+        params:
+          type: object
+        ids:
+          type: array
+          items:
+            type: integer
+        n_records:
+          type: integer
+        n_changed:
+          type: integer
+        status:
+          type: string
+          description: '`success` or the code of the failure'
+        message:
+          type: [string, 'null']
+        duration_ms:
+          type: integer
+
+    DbActionList:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            supported:
+              type: boolean
+            actions:
+              type: array
+              items:
+                $ref: '#/components/schemas/DbAction'
+
+    DbActionFunctionList:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            supported:
+              type: boolean
+            functions:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  scope:
+                    type: string
+                    enum: [record, group]
 
     McpPrompt:
       allOf:

@@ -144,7 +144,8 @@ const { t }     = useI18n()
 const toast     = useToast()
 const confirm   = useConfirm()
 const api       = useGroups()
-const { tables, loadTables } = useTables()
+// Hidden tables included: an API-only view still needs its permissions.
+const { allTables: tables, loadTables } = useTables()
 
 const groups   = ref([])
 const filterText = ref('')

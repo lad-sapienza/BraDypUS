@@ -1,6 +1,6 @@
 # ════════════════════════════════════════════════════════════════════
 # Phase 34 — File management (GET /api/files, PATCH /api/file/{id},
-#             POST /api/file/{id}/replace)
+#             POST /api/file/{id}/replace, POST /api/file/{id}/transform)
 #
 # Lifecycle:
 #   a. Upload a file to crud_test record → capture file_id_34
@@ -133,6 +133,43 @@ Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
 jsonpath "$.files[?(@.id == {{file_id_34}})].uuid" == "{{file_uuid_34}}"
+
+
+# ── 34f2. POST /api/file/{id}/transform — rotate / flip the stored image ──
+# (the test_image.png fixture is a stub, not decodable: swap in a real image first)
+POST {{base_url}}/{{app_name}}/api/file/{{file_id_34}}/replace
+Authorization: Bearer {{jwt}}
+[MultipartFormData]
+file: file,fixtures/derived_source.png;image/png
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "ok_file_replaced"
+
+POST {{base_url}}/{{app_name}}/api/file/{{file_id_34}}/transform
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{"op": "rotate_right"}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.code"   == "ok_file_transformed"
+
+POST {{base_url}}/{{app_name}}/api/file/{{file_id_34}}/transform
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{"op": "flip_h"}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "ok_file_transformed"
+
+POST {{base_url}}/{{app_name}}/api/file/{{file_id_34}}/transform
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+{"op": "sharpen"}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "error"
+jsonpath "$.code"   == "parameter_missing"
 
 
 # ── 34g. Negative: PATCH non-existent file → record_not_found ────────

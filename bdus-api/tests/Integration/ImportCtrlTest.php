@@ -59,13 +59,13 @@ class ImportCtrlTest extends BdusTestCase
         $this->assertSame('parameter_missing', $res['code']);
     }
 
-    public function testGetTableFieldsUnknownTableReturnsEmptyList(): void
+    public function testGetTableFieldsUnknownTableIsRefused(): void
     {
         $ctrl = $this->makeController('Bdus\\Controllers\\Import', ['tb' => 'nonexistent_table']);
         $res  = $this->callController($ctrl, 'getTableFields');
 
-        $this->assertSame('success', $res['status']);
-        $this->assertSame([], $res['fields']);
+        $this->assertSame('error', $res['status']);
+        $this->assertSame('not_enough_privilege', $res['code']);
     }
 
     // ── importData (CSV) ──────────────────────────────────────────────────────

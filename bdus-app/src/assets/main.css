@@ -127,3 +127,10 @@ a:hover {
   text-align: center;
   color: var(--p-primary-color);
 }
+
+/* Image preview in read mode: its rotate/flip buttons (4th to 7th of the toolbar) only transform the
+   browser copy and are never saved, so they are hidden. In edit mode they act on the file itself
+   (see FileGallery.vue). */
+body[data-bdus-preview="readonly"] .ant-image-preview-operations-operation:nth-child(n+4) {
+  display: none;
+}

@@ -148,7 +148,7 @@ class Access
      */
     public function can(string $action, string $table, bool $includeOwn = true): bool
     {
-        if (!in_array($action, self::ACTIONS, true)) {
+        if (!in_array($action, self::ACTIONS, true) || !$this->isConfigured($table)) {
             return false;
         }
         if ($this->isAdmin()) {
@@ -167,7 +167,7 @@ class Access
             return true;
         }
 
-        return $this->isUsable($table) && !empty($this->rulesFor($table, $action));
+        return !empty($this->rulesFor($table, $action));
     }
 
     /**
@@ -262,7 +262,7 @@ class Access
             return ['1=1', []];
         }
         // From here the table name ends up in SQL.
-        if (!$this->isUsable($table)) {
+        if (!$this->isConfigured($table)) {
             return ['1=0', []];
         }
 
@@ -344,7 +344,7 @@ class Access
      */
     public function isLocked(string $table, int $id, bool $includeAdmins = false): bool
     {
-        if (($this->isAdmin() && !$includeAdmins) || !$this->isUsable($table)) {
+        if (($this->isAdmin() && !$includeAdmins) || !$this->isConfigured($table)) {
             return false;
         }
         $locks = $this->lockParts($table);
@@ -468,7 +468,7 @@ class Access
     /** Row-level check: may the principal perform $action on record $id of $table? */
     public function rowAllowed(string $action, string $table, int $id): bool
     {
-        if (!$this->isUsable($table)) {
+        if (!$this->isConfigured($table)) {
             return false;
         }
 
@@ -677,7 +677,7 @@ class Access
         if ($filter === null) {
             return true;
         }
-        if (!$this->isUsable($table) || $id <= 0) {
+        if (!$this->isConfigured($table) || $id <= 0) {
             return false;
         }
         $compiled = $this->compile($table, $filter);
@@ -694,7 +694,7 @@ class Access
 
     private function isCreator(string $table, int $id): bool
     {
-        if (!$this->isUsable($table) || $this->userId <= 0) {
+        if (!$this->isConfigured($table) || $this->userId <= 0) {
             return false;
         }
         try {
@@ -963,8 +963,12 @@ class Access
         return $this->groupAttrs;
     }
 
-    /** A usable table is a plain identifier configured in the app (it is interpolated into SQL). */
-    private function isUsable(string $table): bool
+    /**
+     * The only tables the API serves: a plain identifier (it is interpolated into SQL)
+     * configured in the app. Anything else in the database does not exist for it, whatever
+     * the principal's level.
+     */
+    public function isConfigured(string $table): bool
     {
         return preg_match('/^[A-Za-z0-9_]+$/', $table) === 1
             && !empty($this->cfg->get("tables.{$table}"));

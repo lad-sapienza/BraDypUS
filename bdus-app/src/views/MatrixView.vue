@@ -179,7 +179,7 @@ const { t }     = useI18n()
 const route     = useRoute()
 const router    = useRouter()
 const toast     = useToast()
-const { tables, loadTables } = useTables()
+const { allTables: tables, loadTables } = useTables()
 
 // ── Permissions ───────────────────────────────────────────────────
 // Edits the relations of this table's records: what the API says the user may update here

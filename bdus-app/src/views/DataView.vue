@@ -15,6 +15,12 @@
           <!-- ── Query bar: text box, Filters, chips — and the result actions ── -->
           <QueryBar :query="vm.query" :config="vm.config" :compact="compact">
             <template #actions>
+              <DbActionMenu
+                v-if="vm.list.total > 0"
+                :actions="dbActions"
+                :search="vm.query.searchParams"
+                @done="list.refresh()"
+              />
               <ResultActions
                 :compact="compact"
                 :table="selectedTable"
@@ -172,6 +178,8 @@ import { useFlexTableHeight } from '@/composables/useFlexTableHeight'
 import AppLayout from '@/components/AppLayout.vue'
 import QueryBar from '@/components/query/QueryBar.vue'
 import ResultActions from '@/components/query/ResultActions.vue'
+import DbActionMenu from '@/components/dbactions/DbActionMenu.vue'
+import { useDbActions } from '@/composables/useDbActions'
 
 const ARadioGroup  = Radio.Group
 const ARadioButton = Radio.Button
@@ -185,10 +193,13 @@ const route  = useRoute()
 const compact = useMediaQuery('(max-width: 640px)')
 
 // ── Tables (shared singleton) and the selected one, from the URL ────────
-const { tables, loadTables } = useTables()
+// A hidden table is not offered in menus, but its address still opens it.
+const { allTables: tables, loadTables } = useTables()
 const selectedTable = computed(() =>
   tables.value.find(tbl => tbl.name === route.query.tb) ?? null
 )
+
+const { actions: dbActions } = useDbActions(computed(() => selectedTable.value?.name), 'group')
 
 // ── The pieces ───────────────────────────────────────────────────────────
 // They lean on each other — a column change refetches; a new query goes back to
@@ -265,7 +276,8 @@ const antdColumns = computed(() =>
     // FK (id_from_tb) fields carry the resolved target label under "@name"
     // alongside the raw id (see Record.php::getRecords) — prefer it, as the
     // single-record view and the guided search already do.
-    customRender: ({ record, text }) => record['@' + col.name] ?? text,
+    customRender: ({ record, text }) =>
+      record['@' + col.name] ?? (col.type === 'user' && text ? `#${text}` : text),
   }))
 )
 

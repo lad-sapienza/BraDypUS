@@ -111,6 +111,7 @@ function guideSidebar() {
         { text: 'Groups & locks',      link: '/guide/setup/groups' },
         { text: 'Record layouts per group', link: '/guide/setup/record-layouts' },
         { text: 'SQL views as tables', link: '/guide/setup/views' },
+        { text: 'Database actions',    link: '/guide/setup/database-actions' },
         { text: 'AI assistants (MCP)', link: '/guide/setup/mcp' },
         { text: 'Accents, case and indexes', link: '/guide/setup/text-search' },
         { text: 'Validation',          link: '/guide/setup/finalizing-setup' },
@@ -219,6 +220,7 @@ function devSidebar() {
         { text: 'LAP plugin (plan)', link: '/dev/lap-plan' },
         { text: 'One image, one web server (plan)', link: '/dev/single-server-plan' },
         { text: 'Files as a first-class table (plan)', link: '/dev/files-as-table-plan' },
+        { text: 'Database actions (plan)', link: '/dev/db-actions-plan' },
       ],
     },
     {

@@ -280,8 +280,8 @@ class DbmlImporter
             $idFromTb = $col['ref']['table'];
         }
 
-        // boolean forces INTEGER
-        if ($bdusType === 'boolean') {
+        // boolean and user (the id of a user) force INTEGER
+        if ($bdusType === 'boolean' || $bdusType === 'user') {
             $dbType = 'INTEGER';
         }
 
@@ -491,6 +491,9 @@ class DbmlImporter
                 'is_view'       => true,
                 'view_writable' => $cfg->get("tables.$name.view_writable"),
             ];
+            if ($cfg->get("tables.$name.hidden")) {
+                $tbData['hidden'] = true;
+            }
             $cfg->setTable($set + $tbData);
         }
     }

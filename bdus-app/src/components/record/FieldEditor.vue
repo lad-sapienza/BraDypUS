@@ -8,7 +8,7 @@
 
     <!-- readonly: show as display -->
     <div v-if="schema.readonly" class="field-value-readonly">
-      {{ modelValue ?? '—' }}
+      {{ valueLabel ?? (schema.type === 'user' && modelValue ? `#${modelValue}` : modelValue) ?? '—' }}
     </div>
 
     <!-- restricted by group rules: only the values the server accepts, whatever the type -->
@@ -96,7 +96,7 @@
     </div>
 
     <!-- select / combo_select / multi_select with options_source -->
-    <template v-else-if="['select','combo_select','multi_select'].includes(schema.type) && schema.options_source">
+    <template v-else-if="['select','combo_select','multi_select','user'].includes(schema.type) && schema.options_source">
 
       <!-- static options (dic) — no async needed -->
       <ASelect
@@ -123,7 +123,7 @@
       <!-- async options (db / id_from_tb / vocabulary) -->
       <template v-else>
         <ASelect
-          v-if="schema.type === 'select'"
+          v-if="schema.type === 'select' || schema.type === 'user'"
           :value="asyncModelValue"
           @update:value="onInput"
           :options="asyncOptions"
@@ -266,6 +266,8 @@ const toast = useToast()
 const props = defineProps({
   schema:     { type: Object, required: true },
   modelValue: { type: [String, Number, null], default: null },
+  /** What a read-only field shows in place of the stored value (a user's name, a lookup label) */
+  valueLabel: { type: String, default: null },
   /** Full table id (needed for getFieldOptions and check-unique calls) */
   tb:         { type: String, required: true },
   /** Current record id — null for new records; needed to exclude self from no_dupl check */
@@ -557,7 +559,7 @@ const multiSelectArray = computed(() => {
 // open the dropdown). The @before-show guard (optionsLoaded flag) prevents a second
 // fetch when the user actually opens the panel.
 onMounted(() => {
-  if (!restricted.value && ['select', 'combo_select', 'multi_select'].includes(props.schema.type)) {
+  if (!restricted.value && ['select', 'combo_select', 'multi_select', 'user'].includes(props.schema.type)) {
     loadOptions()
   }
 })

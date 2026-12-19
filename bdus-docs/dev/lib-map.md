@@ -41,6 +41,7 @@ without going through a lib/ abstraction.
 | `DB\DB` | `lib/DB/DB.php` | PDO wrapper (SQLite / MySQL / PostgreSQL) |
 | `DB\DBInterface` | `lib/DB/DBInterface.php` | DB contract |
 | `DB\DBException` | `lib/DB/DBException.php` | DB exceptions |
+| `DB\MysqlDump` | `lib/DB/MysqlDump.php` | MySQL/MariaDB backup (`mysqldump --routines`) and restore (`mysql` client, `DEFINER` removed) |
 | `DB\Inspect` | `lib/DB/Inspect.php` | Engine-dispatch for schema introspection |
 | `DB\Inspect\Mysql` | `lib/DB/Inspect/Mysql.php` | MySQL introspection |
 | `DB\Inspect\Postgres` | `lib/DB/Inspect/Postgres.php` | PostgreSQL introspection |
@@ -88,6 +89,7 @@ without going through a lib/ abstraction.
 | `Mcp\Tool`, `Mcp\Context`, `Mcp\ToolError` | `lib/Mcp/` | Contract of a tool, what it receives, how it refuses |
 | `Mcp\ValidationToken` | `lib/Mcp/ValidationToken.php` | The token of the validate → write pairs (scope `records`, `rs`) |
 | `Dashboard\Blocks`, `Dashboard\BlockError` | `lib/Dashboard/` | The home page blocks (`bdus_dashboard_blocks`, M064): composition project → groups → user, validation, limits, evaluation with the viewer's permissions, the user's `override` row |
+| `DbAction\Registry`, `DbAction\FunctionCatalog`, `DbAction\Runner`, `DbAction\Params`, `DbAction\Selection`, `DbAction\ActionError` | `lib/DbAction/` | Database functions registered as actions (`bdus_db_actions`, M066): validation, status against the database catalogue, running with versions, log and time limit ([plan](./db-actions-plan)) |
 | `Record\HistoryScope` | `lib/Record/HistoryScope.php` | Which history rows the current user may see (shared by the history page and the dashboard's recent-activity block) |
 | `Mcp\Prompts`, `Mcp\PromptError` | `lib/Mcp/` | The prompts of an application (`bdus_mcp_prompts`, M054): validation, order, `{{argument}}` rendering |
 | `Mcp\Tools\*` | `lib/Mcp/Tools/` | The generic tools: `guide`, `schema`, `vocabulary`, `records_read`, `aggregate`, `resolve`, `history`, `rs_read`, `records_validate`, `records_write`, `rs_validate`, `rs_write`, `records_delete` |

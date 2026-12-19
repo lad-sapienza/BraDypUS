@@ -21,13 +21,27 @@ jsonpath "$.fields[0].label" isString
 jsonpath "$.fields[0].type" isString
 
 
-# ── 12b. getTableFields — unknown table returns empty list ────────────
+# ── 12b. getTableFields — unknown table is refused ────────────────────
 GET {{base_url}}/{{app_name}}/api/import/nonexistent_table/fields
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.status" == "success"
-jsonpath "$.fields" isEmpty
+jsonpath "$.status" == "error"
+jsonpath "$.code"   == "not_enough_privilege"
+
+# A table of the database that is not configured is refused too, even to the super admin.
+GET {{base_url}}/{{app_name}}/api/record/bdus_users/1
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "not_enough_privilege"
+jsonpath "$.core" not exists
+
+GET {{base_url}}/{{app_name}}/api/records/bdus_users?fields[]=id
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "not_enough_privilege"
 
 
 # ── 12c. previewFile — upload CSV, capture temp_id ───────────────────

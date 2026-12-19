@@ -40,7 +40,7 @@ class EnterGroupFileGateTest extends BdusTestCase
     private function codes(): array
     {
         $out = [];
-        foreach (['updateFile', 'replaceFile', 'sortFiles'] as $m) {
+        foreach (['updateFile', 'replaceFile', 'transformFile', 'sortFiles'] as $m) {
             $out[$m] = $this->callController($this->makeController('Bdus\\Controllers\\File'), $m)['code'] ?? null;
         }
         return $out;

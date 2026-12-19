@@ -64,6 +64,10 @@ values for a given field (used for autocomplete / filter dropdowns).
 ### `search_replace` — Bulk find & replace
 `GET /api/search-replace/tables` · `GET /api/search-replace/{tb}/fields` · `POST /api/search-replace`
 
+`POST` runs in one transaction: it selects the rows `REPLACE()` really changes (compared byte by
+byte), saves a version of each record (`saveSnapshot(..., strict: true)`; for a plugin table, of
+the parent record), updates those ids and stamps the `auto` fields.
+
 Super-admin-only bulk replace across a table column.
 
 ### `vocabularies` — Controlled vocabularies
@@ -131,6 +135,20 @@ Delegates to `DB\System\CreateApp`.
 
 Lets a super-admin run arbitrary SQL after re-confirming their password.
 The verify step re-checks credentials; the run step executes the query.
+
+---
+
+### `db_actions` — Database functions as actions <Badge type="tip" text="v5.35.0" />
+`GET|POST /api/config/db-actions` · `GET /api/config/db-actions/functions` · `PUT|DELETE /api/config/db-action/{id}` (super admin) ·
+`GET /api/db-actions?tb=` · `GET /api/db-actions/log` · `POST /api/db-action/{id}/preview|run` (admin)
+
+`Bdus\Controllers\DbActions` over `lib/DbAction/`: `FunctionCatalog` reads the usable functions from
+the database catalogue, `Registry` stores the registrations (only what is registered can run),
+`Params` types the user's values, `Selection` turns a search payload into ids (strictly: what it
+does not understand is refused, never read as "everything"), `Runner` calls the function in one
+transaction and versions what changed (`saveSnapshot(..., strict: true)`). In the SPA:
+`DbActionsPanel.vue`, `components/dbactions/`. See the [user guide](/guide/setup/database-actions)
+and the [design notes](./db-actions-plan).
 
 ---
 

@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.1] - 2026-12-19
+
 ### Added
 
 - **LAP: a piece drawn again replaces the earlier drawing** (optional, per table, off by default). With the

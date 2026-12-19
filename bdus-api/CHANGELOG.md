@@ -5,6 +5,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.1] - 2026-12-19
+
+### Added
+
+- **LAP: a piece drawn again replaces the earlier drawing** (optional, per table, off by default). With the
+  same LAP id, exactly, the drawing with the latest creation date is the current one; the others are kept,
+  hidden from the record, the sheets and the filters, and listed as previous versions on the record. Computed
+  again at every import, so the order of the imports and corrections of ids do not matter. New
+  `replace_by_id` setting of `POST /api/config/table/{tb}/lap`, `older` in `GET /api/lap/{tb}/record/{id}`,
+  redraw information in the import preview, migration M068 (`bdus_lap_drawings.superseded_by`).
+
 ## [5.37.0] - 2026-12-19
 
 ### Added
@@ -310,7 +321,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.30.0] - 2026-11-27
 
-**Files become a first-class table** (plan in `bdus-docs/dev/files-as-table-plan.md`). Read this before upgrading:
+**Files become a first-class table** (design in `bdus-docs/dev/files.md`). Read this before upgrading:
 
 - **Back up first.** Migration M060 gives every file a random `uuid` and **renames the binaries on disk** from `{id}.{ext}` to `{uuid}.{ext}` (repeatable and safe); the derived-image cache is emptied and rebuilt on demand. Then `bdus update` (or `bin/upgrade-app.php --app <slug>`) and check with `bin/verify-migration.php`.
 - **Breaking, addresses:** files are addressed by `uuid` (the integer id is no longer an address) and **`projects/{app}/files/` is no longer served by the web server**. A website or frontend that builds file URLs must use the `uuid` returned with each file and the derived-image route; an original is never sent to anonymous visitors, so a public site needs a **public preset** (e.g. a large WebP) and files marked **public**. Existing files and presets are marked public by M062 so nothing already published disappears; presets of new applications default to `inherit`.
@@ -334,7 +345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Files are addressed by a random `uuid`, not by their integer id** (first step of making files a first-class table, plan in `bdus-docs/dev/files-as-table-plan.md`). `bdus_files` gets a `uuid` column (random v4, unique) and a `public` flag; the binary is stored as `projects/{app}/files/{uuid}.{ext}` and its derived versions are cached and served by uuid: `GET /{app}/api/file/{preset}/{uuid}.{ext}` (the integer id is no longer an address and answers `404`). The integer `id` stays the internal key (links, `PATCH`/`DELETE /api/file/{id}`, sorting). File objects returned by the API (`GET /api/files`, record `files`, upload, link, `ids_only`, `fields=files.uuid`) carry `uuid`. Migration **M060** adds the columns, gives every file its uuid, **renames the files on disk**, empties the derived-image cache (rebuilt on demand) and marks the existing files `public = 1`, so nothing published today disappears; it is idempotent and resumable, and it needs a backup first. **Breaking:** any link to `projects/{app}/files/{id}.{ext}` or to `/api/file/thumb/{id}.webp` outside BraDypUS stops working; take the uuid from the API.
+- **Files are addressed by a random `uuid`, not by their integer id** (first step of making files a first-class table, design in `bdus-docs/dev/files.md`). `bdus_files` gets a `uuid` column (random v4, unique) and a `public` flag; the binary is stored as `projects/{app}/files/{uuid}.{ext}` and its derived versions are cached and served by uuid: `GET /{app}/api/file/{preset}/{uuid}.{ext}` (the integer id is no longer an address and answers `404`). The integer `id` stays the internal key (links, `PATCH`/`DELETE /api/file/{id}`, sorting). File objects returned by the API (`GET /api/files`, record `files`, upload, link, `ids_only`, `fields=files.uuid`) carry `uuid`. Migration **M060** adds the columns, gives every file its uuid, **renames the files on disk**, empties the derived-image cache (rebuilt on demand) and marks the existing files `public = 1`, so nothing published today disappears; it is idempotent and resumable, and it needs a backup first. **Breaking:** any link to `projects/{app}/files/{id}.{ext}` or to `/api/file/thumb/{id}.webp` outside BraDypUS stops working; take the uuid from the API.
 - **Deleting a record no longer deletes its files by surprise.** Until now the files attached **only** to a deleted record were removed with it, silently. Now the delete dialog asks, **for each such file**, whether to *keep* it (it becomes an orphan) or *delete* it (with *Keep all* / *Delete all*), and the **default is keep**. `DELETE /api/record/{tb}/{id}` takes `files` (`"keep"`, `"delete"`, or a map `{fileId: "delete"|"keep"}`) and answers with `orphaned_files` and `deleted_files`; the new `GET /api/record/{tb}/files-before-delete` lists the files the question is about; the MCP tool `records_delete` takes `files` (default `keep`). A file shared with a record that stays is never deleted. **Behaviour change for API clients** that relied on the automatic purge: send `files: "delete"`.
 
 ## [5.29.4] - 2026-11-27

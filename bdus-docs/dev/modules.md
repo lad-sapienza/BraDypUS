@@ -148,7 +148,7 @@ the database catalogue, `Registry` stores the registrations (only what is regist
 does not understand is refused, never read as "everything"), `Runner` calls the function in one
 transaction and versions what changed (`saveSnapshot(..., strict: true)`). In the SPA:
 `DbActionsPanel.vue`, `components/dbactions/`. See the [user guide](/guide/setup/database-actions)
-and the [design notes](./db-actions-plan).
+and the [internals](./database-actions).
 
 ---
 

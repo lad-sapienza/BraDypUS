@@ -1,9 +1,9 @@
-# LAP plugin: plan
+# LAP plugin: internals
 
 Import of [Laser Aided Profiler](https://www.laseraidedprofiler.com) (LAP) pottery drawings, stored by
-the LAP in [Deposit](https://github.com/demjanp/deposit) databases. **Phase 1 (import and merge) is
-implemented** ([user guide](/guide/system-plugins/lap)), as are the SVG drawing (phase 2) and the
-export back to the LAP (phase 3); sheets of drawings to compose plates with are exported, but BraDypUS does not lay out plates.
+the LAP in [Deposit](https://github.com/demjanp/deposit) databases: import and merge, SVG drawings, sheets to
+compose plates with (BraDypUS does not lay out plates) and export back to the LAP. For use see the
+[user guide](/guide/system-plugins/lap); this page keeps the rules and the reasons.
 
 ## Principles
 

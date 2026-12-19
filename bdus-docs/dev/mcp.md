@@ -2,16 +2,15 @@
 title: MCP server
 ---
 
-# MCP server <Badge type="warning" text="in development" />
+# MCP server <Badge type="tip" text="v5.24.0" />
 
 BraDypUS has a [Model Context Protocol](https://modelcontextprotocol.io) endpoint
 per application: `POST /{app}/api/mcp`. An AI client (Claude Code, Claude
 Desktop, Cursor…) connects to it and works on the database through a small set
 of **generic tools, parameterised by table** — never one tool per table.
 
-This page describes what exists in the code. The design, the decisions behind it
-and what is still to come (write tools, history, OAuth) are in the
-[MCP & OAuth plan](./mcp-oauth-plan).
+This page describes what exists in the code, the [decisions behind it](#decisions) and
+[what is not built](#not-built-oauth-authorization-server).
 
 | Built | Not yet |
 |---|---|
@@ -333,3 +332,77 @@ sheet entry". `Mcp\Prompts` is the store: validation on write, order, rendering.
 - `tests/api/61_mcp_links.hurl` — manual links over HTTP on every engine: add with a record, read from both sides, refusals, REST `POST/DELETE /api/manual-link` cross-checked.
 - `tests/api/56_mcp_prompts.hurl` — prompts written through the REST endpoints and read
   back as an MCP client reads them.
+
+## Decisions
+
+Taken on 2026-11-15, checked against v5.23.1.
+
+- **A route of `bdus-api`, not a separate container.** A second container would share the database, the
+  code and `projects/`, so it would isolate nothing, and would add a service to deploy and monitor in every
+  installation. What it would give (switching MCP off, limiting it) is a per-application setting and a rate
+  limit. It would be reversed only if a long-running process became necessary (server-initiated streams) or
+  MCP load had to scale apart from the API.
+- **The write path was moved out of the controller first** (`Record\Save`, `Record\Validator`,
+  `Auth\WriteGate`, `Config\TableSchema`, `Record\FieldOptions`), as a pure move, so that the tools call
+  domain classes and not superglobals or the HTTP-200 error envelope. Everything MCP does goes through the
+  same classes as the REST API: no second permission model, no second validation.
+- **A hand-written JSON-RPC layer** (`Mcp\Server`, the `Mcp\Tool` interface, one class per tool; the tools
+  never see JSON-RPC). The official PHP SDK was experimental (pre-1.0) and depends on PSR-7/15/17, which
+  BraDypUS does not use. The supported protocol revisions are a constant with a test per revision; the SDK
+  could replace the layer at 1.0 by touching `Mcp\Server` only.
+- **Generic tools parameterised by table**, never one tool per table.
+- **No "hidden from MCP" list.** MCP shows what the principal may read through the REST API. A list of
+  fields not exposed would look like a control and not be one (the same key reads them from
+  `GET /api/records/{tb}`). Sensitive columns are kept out with a SQL view and a group whose rules give
+  access to the view and not to the table (as for field-level visibility). `schema` and `records_read`
+  never return a table or a row the REST API would not: tested, not assumed.
+- **Existing API keys, no new key type.** A key has no user (`creator` null, `bdus_versions.userid` 0), so
+  writes through MCP are off by default.
+- **Paths under `/{app}/api/`**, so the nginx and router rules need no change.
+- **Writes take numeric ids, never human keys.** `id_field` is not guaranteed unique (only `no_dupl`
+  enforces it), so an upsert by key could silently update the wrong record or create a duplicate; `resolve`
+  turns a reference into ids and the model shows the match to the user before writing. A write also needs
+  a validation token from `records_validate`.
+- **Every insert, on every channel, leaves a `create` row in the history** (metadata only: who, when,
+  channel, key or client; no content), because `Persist` used to snapshot only before an UPDATE or DELETE.
+  `getVersionDiff` and `restoreVersion` treat such a row as nothing to compare or restore.
+- **Geometries wait:** records are written through the tools without them.
+
+### Security review
+
+| Threat | Mitigation |
+|---|---|
+| Prompt injection through record content | Tool results are data: `guide` says so, results are structured content. The controls do not depend on the model: deletes off by default, writes need a validation token, rights are the principal's. The residual risk stays with the client and is stated in the guide |
+| Data exfiltration to the model provider or another connected MCP server | Read rights are exactly the REST rights; row caps; a dedicated group for MCP is recommended; views for sensitive columns; the guide warns against mixing untrusted MCP servers in one session |
+| Over-broad keys | A level-39 key with a group is recommended; the key list shows the last use; admin and super-admin operations do not exist in MCP (no schema change, no user management, no free SQL) |
+| Destructive actions | `mcp_delete` off by default; `destructiveHint`; batch cap; one transaction; history; rate limit on rows written |
+| Token theft | Bearer header only, never the query string |
+| Denial of service | Per-key and per-address limits; caps on rows, groups and body; `aggregate` only on configured fields, at most two `GROUP BY` |
+| SQL injection through arguments | Table and field names checked against the configuration; values bound; the SQL-expert search is not reachable from MCP |
+
+## Not built: OAuth authorization server
+
+Access today is by API key only. The designed next step, for when keys without a user are not enough:
+an OAuth 2.1 authorization server inside each application, so that a token stands for a **real user**
+(creator, versions, groups and row rules work without exceptions).
+
+- **Library:** `league/oauth2-server` for authorization code + PKCE (S256), refresh tokens with rotation
+  and token validation; the metadata endpoints, client registration, the consent page and the audience
+  check are ours. Tokens are JWTs signed with a per-application key pair
+  (`projects/{app}/.oauth_private.key`, mode 0600), and each request checks the token id against a table, so
+  revocation stays immediate.
+- **Issuer:** `https://host/{app}/api/oauth`. Authorization-server and protected-resource metadata
+  (RFC 8414, RFC 9728) are served at the root `/.well-known/…`, which needs one more `location` in the nginx
+  rules and in a manually managed proxy.
+- **Tokens:** access 15 minutes, bound to the MCP resource URL (RFC 8707); refresh 30 days, rotated at
+  every use, reuse of a rotated token revokes the grant; authorization code 60 seconds, single use.
+- **Scopes** `mcp:read`, `mcp:write`, `mcp:delete`: never more than the user's own rights and the MCP
+  switches; the user may grant less.
+- **Clients:** Client ID Metadata Documents (HTTPS only, no redirects, 5 kB, 3 s, private addresses refused);
+  dynamic registration only behind its own switch, off by default; exact redirect-URI match; the consent
+  page always shows the client's host.
+- **Who:** a user who can enter the application; waiting and locked accounts are stopped at the consent
+  page; privilege and `token_version` are read at every request. A page lists the authorised applications
+  with a revoke button.
+- **The Vue app keeps its own JWT**: it is first-party and same-origin, moving it buys nothing. QGIS
+  plugins could use authorization code + PKCE with a loopback redirect; API keys stay for unattended scripts.

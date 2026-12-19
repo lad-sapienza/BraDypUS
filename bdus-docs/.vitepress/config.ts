@@ -217,10 +217,6 @@ function devSidebar() {
         { text: 'Config & access control',         link: '/dev/config' },
         { text: 'Groups & permissions',            link: '/dev/groups-permissions' },
         { text: 'Removing the data levels (plan)', link: '/dev/levels-removal-plan' },
-        { text: 'LAP plugin (plan)', link: '/dev/lap-plan' },
-        { text: 'One image, one web server (plan)', link: '/dev/single-server-plan' },
-        { text: 'Files as a first-class table (plan)', link: '/dev/files-as-table-plan' },
-        { text: 'Database actions (plan)', link: '/dev/db-actions-plan' },
       ],
     },
     {
@@ -230,7 +226,10 @@ function devSidebar() {
         { text: 'Widget API',          link: '/dev/widget-api' },
         { text: 'Zotero integration',  link: '/dev/zotero' },
         { text: 'MCP server',          link: '/dev/mcp' },
-        { text: 'MCP & OAuth 2.1 (plan)', link: '/dev/mcp-oauth-plan' },
+        { text: 'LAP plugin',          link: '/dev/lap' },
+        { text: 'Database actions',    link: '/dev/database-actions' },
+        { text: 'Files as a table',    link: '/dev/files' },
+        { text: 'One image, one server', link: '/dev/single-image' },
       ],
     },
     {

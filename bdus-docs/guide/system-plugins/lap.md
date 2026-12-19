@@ -21,6 +21,8 @@ report it.
 As a super administrator, go to **Config → Tables**, select the table that holds the pottery, find
 **Laser Aided Profiler (LAP) drawings**, choose the settings and click **Activate**.
 
+![The LAP section of the table settings, with the field matched with the LAP id and the suffix](/images/v5/lap/lap-config.png)
+
 | Setting | Meaning |
 |---|---|
 | Field matched with the LAP id | The field whose value is compared with the id of a drawing, for example the inventory number. Spaces around a value are ignored |
@@ -53,6 +55,8 @@ software first. The upload can be up to 2 GB and is sent in pieces.
 An administrator opens **Import data → LAP**, chooses the table and the file, then clicks
 **Preview**. Nothing is written until you click **Import**. The preview lists every drawing with what
 would happen to it, and the record it matches.
+
+![The preview of an import: counts, and for each drawing whether it is new and which record it matches](/images/v5/lap/lap-import.png)
 
 | Status | Meaning |
 |---|---|
@@ -118,12 +122,16 @@ import; they are not saved in **Files**.
 - Of a photo the SVG embeds only the part the drawing shows: cropped to the cut, white outside it, as
   JPEG. The imported photo stays as it is.
 
+![The LAP section of a record: the drawing at 1:1 with the photo of the sherd, and its data](/images/v5/lap/lap-record.png)
+
 ## The style of the drawings
 
 A super administrator opens **Config → Tables → (table) → Drawing style**. The page shows a real drawing
 and redraws it as you change the values; **Print size** shows it as large as it will be printed (as far
 as your screen is true to size). Nothing changes for others until you **Save**. The style applies to the
 drawings on the records and to their downloads, not to the export back to the LAP.
+
+![The drawing style page: lines, layout and a live drawing](/images/v5/lap/lap-style.png)
 
 | Part | What you choose |
 |---|---|
@@ -183,6 +191,8 @@ to PNG first, all at the same resolution, keeping their names, and give it `inde
 data.
 
 Many drawings with photos make large files and take a while.
+
+![A sheet of the zip: the drawings at the same scale, rims aligned, one scale bar](/images/v5/lap/lap-sheet.png)
 
 ## Exporting back to the LAP
 

@@ -2,7 +2,7 @@
 title: Laser Aided Profiler
 ---
 
-# Laser Aided Profiler (LAP) drawings <Badge type="tip" text="v5.35.0" />
+# Laser Aided Profiler (LAP) drawings <Badge type="tip" text="v5.37.0" />
 
 The LAP plugin imports the pottery drawings made with the
 [Laser Aided Profiler](https://www.laseraidedprofiler.com) and attaches them to the records of your

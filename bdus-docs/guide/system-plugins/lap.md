@@ -143,10 +143,12 @@ Empty, the caption is the usual one. Otherwise write one or more lines:
 [Ø {{lap.diameter_cm}} cm — ]scale 1:{{scale}}
 ```
 
+::: v-pre
 - `{{name}}` writes a field of the record (a linked value by its label, as on the record), or
   `{{caption}}`, `{{scale}}`, `{{lap.id}}`, `{{lap.diameter_cm}}`, `{{lap.diameter_mm}}`, `{{lap.eve}}`,
   `{{lap.date}}`, `{{lap.source}}`. Use the list under the box to add them.
 - A part in square brackets is left out when one of its values is empty; empty lines are dropped.
+:::
 
 ### Metadata in the SVG
 

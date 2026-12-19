@@ -1,8 +1,8 @@
 <template>
-  <fieldset v-if="drawings.length" class="record-section">
+  <fieldset v-if="drawings.length || older.length" class="record-section">
     <legend class="record-section-title">LAP</legend>
 
-    <div class="lap-bar">
+    <div v-if="drawings.length" class="lap-bar">
       <label>{{ t('lap_drawing_scale') }}</label>
       <ASelect v-model:value="scale" :options="scales" class="lap-scale" />
       <template v-if="hasPhotos">
@@ -29,6 +29,18 @@
         </figcaption>
       </figure>
     </div>
+
+    <!-- Replaced by a later drawing of the same piece: kept, not lost -->
+    <details v-if="older.length" class="lap-older">
+      <summary>{{ t('lap_older', older.length) }}</summary>
+      <ul>
+        <li v-for="d in older" :key="d.id">
+          <strong>{{ d.lap_id }}</strong>
+          · {{ t('lap_fact_drawn') }} {{ d.date_created }} · {{ t('lap_superseded_by', d.superseded_by) }}
+          <AButton size="small" type="link" :loading="downloading === d.id" @click="download(d)">{{ t('lap_drawing_download') }}</AButton>
+        </li>
+      </ul>
+    </details>
   </fieldset>
 </template>
 
@@ -47,6 +59,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 const drawings  = ref([])
+const older     = ref([])
 const images    = ref({})
 const errors    = ref({})
 const scale     = ref(1)
@@ -87,9 +100,11 @@ async function load() {
   run++
   forget()
   drawings.value = []
+  older.value = []
   const res = await api.get(`/api/lap/${props.tb}/record/${props.recordId}`)
   if (res.status !== 'success') return
   drawings.value = res.drawings
+  older.value = res.older ?? []
   await draw()
 }
 
@@ -130,6 +145,8 @@ onBeforeUnmount(() => { run++; forget() })
 </script>
 
 <style scoped>
+.lap-older   { margin-top: 1rem; }
+.lap-older ul { margin: .5rem 0 0; padding-left: 1.25rem; }
 .lap-bar     { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
 .lap-scale   { width: 6rem; }
 .lap-list    { display: flex; flex-direction: column; gap: 1.5rem; }

@@ -16,6 +16,11 @@
       <AAlert v-if="resembling" type="warning" show-icon :message="t('lap_suffix_resembles', resembling)" />
     </div>
 
+    <div class="lap-row">
+      <label><ASwitch v-model:checked="replaceById" size="small" /> {{ t('lap_replace_by_id') }}</label>
+      <small class="cfg-hint">{{ t('lap_replace_by_id_hint') }}</small>
+    </div>
+
     <div class="lap-actions">
       <AButton :loading="busy" :disabled="!matchField" @click="activate">
         {{ t(settings ? 'lap_save_settings' : 'lap_activate') }}
@@ -28,7 +33,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { Alert as AAlert, Button as AButton, Input as AInput, Select as ASelect } from 'ant-design-vue'
+import { Alert as AAlert, Button as AButton, Input as AInput, Select as ASelect, Switch as ASwitch } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api'
 import { useI18n } from '@/i18n'
@@ -50,6 +55,7 @@ const { loadTables } = useTables()
 
 const matchField  = ref(null)
 const suffix      = ref('-D{n}')
+const replaceById = ref(false)
 const resembling  = ref(0)
 const busy        = ref(false)
 
@@ -58,6 +64,7 @@ watch(() => props.tb, () => { resembling.value = 0 })
 watch(() => props.settings, (s) => {
   matchField.value  = s?.match_field ?? null
   suffix.value      = s?.suffix ?? '-D{n}'
+  replaceById.value = !!s?.replace_by_id
 }, { immediate: true })
 
 async function send(request) {
@@ -67,6 +74,7 @@ async function send(request) {
     toast.add({ severity: res.status === 'success' ? 'success' : 'error', summary: t(res.code), life: 4000 })
     if (res.status === 'success') {
       resembling.value = res.resembling ?? 0
+      if (res.redraws) toast.add({ severity: 'info', summary: t('lap_redraws_changed', res.redraws.superseded, res.redraws.restored), life: 6000 })
       await loadTables(true)
       emit('changed')
     }
@@ -80,6 +88,7 @@ async function send(request) {
 const activate = () => send(() => api.post(`/api/config/table/${props.tb}/lap`, {
   match_field:  matchField.value,
   suffix:       suffix.value,
+  replace_by_id: replaceById.value,
 }))
 
 const deactivate = () => send(() => api.delete(`/api/config/table/${props.tb}/lap`, {}))

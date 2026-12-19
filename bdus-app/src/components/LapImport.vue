@@ -54,6 +54,9 @@
             {{ record.match ? t('lap_count_' + record.match) : '' }}
             <ATag v-if="record.duplicate_id" color="orange">{{ t('lap_count_duplicate_id') }}</ATag>
             <ATag v-if="record.id_differs" color="orange">{{ t('lap_count_id_differs') }}</ATag>
+            <ATag v-if="record.replaces" color="blue">{{ t('lap_replaces', record.replaces.map(r => r.created).join(', ')) }}</ATag>
+            <ATag v-if="record.replaced_by" color="default">{{ t('lap_replaced_by', record.replaced_by.created) }}</ATag>
+            <ATag v-if="record.replaces_other_record" color="orange">{{ t('lap_replaces_other_record') }}</ATag>
             <div v-if="record.suggestions?.length" class="lap-hint">{{ t('lap_suggestions') }}: {{ record.suggestions.join(', ') }}</div>
           </template>
           <template v-else-if="column.key === 'action' && unattached(record) && !imported">
@@ -222,10 +225,11 @@ const rows = computed(() => (result.value?.items ?? [])
   .filter(r => filter.value === 'all'
     || (filter.value === 'unmatched' && unattached(r))
     || (filter.value === 'duplicate_id' && r.duplicate_id)
+    || (filter.value === 'redraw' && (r.replaces || r.replaced_by))
     || (filter.value === 'changed' && ['new', 'updated', 'completed'].includes(r.status))))
 
-const filterOptions = computed(() => ['all', 'changed', 'unmatched', 'duplicate_id']
-  .map(v => ({ value: v, label: t(v === 'duplicate_id' ? 'lap_count_duplicate_id' : 'lap_filter_' + v) })))
+const filterOptions = computed(() => ['all', 'changed', 'unmatched', 'duplicate_id', ...(result.value?.counts?.redraw || result.value?.counts?.superseded ? ['redraw'] : [])]
+  .map(v => ({ value: v, label: t(v === 'duplicate_id' ? 'lap_count_duplicate_id' : v === 'redraw' ? 'lap_count_redraw' : 'lap_filter_' + v) })))
 
 const columns = computed(() => [
   { title: t('lap_id'),     dataIndex: 'lap_id', key: 'lap_id' },
@@ -237,10 +241,10 @@ const columns = computed(() => [
 
 // ── Report of what stayed out, to be corrected in the LAP ───────────────
 const excluded = computed(() => (result.value?.items ?? [])
-  .filter(r => ['empty', 'skipped'].includes(r.status) || ['no_record', 'no_id', 'ambiguous'].includes(r.match) || r.id_differs)
+  .filter(r => ['empty', 'skipped'].includes(r.status) || ['no_record', 'no_id', 'ambiguous'].includes(r.match) || r.id_differs || r.replaced_by)
   .map(r => ({
     ...r,
-    reason: t('lap_count_' + (['empty', 'skipped'].includes(r.status) ? r.status : r.id_differs ? 'id_differs' : r.match)),
+    reason: t('lap_count_' + (['empty', 'skipped'].includes(r.status) ? r.status : r.id_differs ? 'id_differs' : r.replaced_by ? 'superseded' : r.match)),
     source: source.value,
   })))
 const pendingExcluded = computed(() => pending.value

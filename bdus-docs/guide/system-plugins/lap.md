@@ -99,7 +99,7 @@ not its id, the preview marks it and the CSV includes it.
 
 If a merged LAP database has lost its photos, import the yearly databases too, in any order.
 
-## Drawing a piece again <Badge type="tip" text="v5.38.0" />
+## Drawing a piece again <Badge type="tip" text="v5.37.1" />
 
 A piece is sometimes drawn more than once to improve the drawing. By default BraDypUS keeps every
 drawing, since two drawings with one id might be two objects. In the table settings, switch on **A drawing

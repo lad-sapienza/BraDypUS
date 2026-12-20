@@ -15,7 +15,6 @@
           <ASubMenu
             v-if="item.labelKey === 'data_mng'"
             key="data_mng"
-            :disabled="isDisabled(item)"
             @titleClick="loadTables()"
           >
             <template #title>
@@ -38,8 +37,7 @@
           <AMenuItem
             v-else
             :key="item.to"
-            :disabled="isDisabled(item)"
-            @click="!isDisabled(item) && go(item.to)"
+            @click="go(item.to)"
           >
             <component :is="resolveIcon(item.icon)" />
             <span>{{ t(item.labelKey) }}</span>
@@ -81,7 +79,12 @@ const { tables: navTables, loading: tablesLoading, loadTables } = useTables()
 // Level Enter: the menu depends on the group rules, known from the table list.
 if (auth.user && auth.user.privilege_value > 30) loadTables().catch(() => {})
 
-const navGroups = computed(() => buildNavGroups(route.params.app))
+// Entries the user cannot access are hidden (as in the command palette), and so are groups left empty
+const navGroups = computed(() =>
+  buildNavGroups(route.params.app)
+    .map(g => ({ ...g, items: g.items.filter(item => !isDisabled(item)) }))
+    .filter(g => g.items.length)
+)
 
 // The files table has its own entry in the menu (see navItems), not one under Data management
 const FILES_TABLE = 'bdus_files'

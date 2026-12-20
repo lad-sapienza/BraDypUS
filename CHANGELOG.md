@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.2] - 2026-12-20
+
 ### Fixed
 
 - The sidebar hides the entries the user has no access to (Users, Backup, ...), as the command palette already did, instead of showing them greyed out. A group left without entries is hidden with its title.

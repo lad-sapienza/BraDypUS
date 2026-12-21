@@ -5181,7 +5181,7 @@ paths:
         - $ref: '#/components/parameters/id'
       responses:
         '200':
-          description: Result (`status: success` with the old level and the group), or an error `code`
+          description: "Result (`status: success` with the old level and the group), or an error `code`"
           content:
             application/json:
               schema:
@@ -5204,7 +5204,7 @@ paths:
         - $ref: '#/components/parameters/id'
       responses:
         '200':
-          description: Result (`status: success` with the old level and the group), or an error `code`
+          description: "Result (`status: success` with the old level and the group), or an error `code`"
           content:
             application/json:
               schema:
@@ -5227,7 +5227,7 @@ paths:
         - $ref: '#/components/parameters/id'
       responses:
         '200':
-          description: Result (`status: success` with the old level and the group), or an error `code`
+          description: "Result (`status: success` with the old level and the group), or an error `code`"
           content:
             application/json:
               schema:
@@ -5249,7 +5249,7 @@ paths:
         - $ref: '#/components/parameters/id'
       responses:
         '200':
-          description: Result (`status: success` with the old level and the group), or an error `code`
+          description: "Result (`status: success` with the old level and the group), or an error `code`"
           content:
             application/json:
               schema:
@@ -6547,7 +6547,7 @@ paths:
       operationId: postSearchReplace
       tags: [search-replace]
       summary: Execute a find-and-replace operation
-      description: Replaces all occurrences of `search` with `replace` in `fld` across all rows of `tb`. Every record that changes gets a version with its earlier state (a row of a plugin table: on its parent record), in the same transaction: all or nothing. The `id` column, and `id_link` of a plugin table, are refused (`field_not_replaceable`).
+      description: "Replaces all occurrences of `search` with `replace` in `fld` across all rows of `tb`. Every record that changes gets a version with its earlier state (a row of a plugin table: on its parent record), in the same transaction: all or nothing. The `id` column, and `id_link` of a plugin table, are refused (`field_not_replaceable`)."
       requestBody:
         required: true
         content:

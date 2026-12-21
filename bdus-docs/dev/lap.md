@@ -133,6 +133,21 @@ thickness; capacity only for complete profiles).
 sheets with one group per drawing, one file per drawing, a CSV index. Records come from the same query
 as the list, so row restrictions apply. Plate layout (packing, pagination) is left to other programs.
 
+The page is what a sheet measures on paper, exactly: `format` (A0…A4, `Sheets::FORMATS`) and `orientation`
+(`portrait`, `landscape`), A0 upright by default, any other value an `InvalidArgumentException`
+(`invalid_parameters`); the viewBox is the page times the scale, so the units of a sheet are mm of the object.
+The scale bar is at the bottom left, in a band that rows leave free (`Sheets::band()`). A piece that does not fit
+alone on a row (`fits()`), is not put on the sheets: it has a file in `drawings/` and a row of the index with
+no sheet, and counts in `oversize`. With `reduce`, `RecordDrawings::forExport` gives each piece a `redraw(n)`
+that draws it again at 1:n, scale bar kept (`Renderer::withPiece(…, $bar)`); `Sheets::reduced()` takes the
+smallest n at which it fits (at most 100) and places it with `scale(k)`, k = scale of the sheet / n, which
+brings it to size, line widths and texts included, because the Renderer states those in mm on paper at the scale
+it is given. The controller says how many in the `X-Lap-Reduced` and `X-Lap-Oversize` headers.
+With `pdf` the sheets are also written as `plates.pdf` by `Lap\Pdf`: `rsvg-convert` run without a shell, the
+sheet files as separate arguments, one page each, with a time limit; where the program is not installed
+`lap_pdf_unavailable` is answered before anything is drawn, and `lap_pdf_failed` when it fails. The program is in
+both Dockerfiles with a Calibri-compatible font (Carlito), which the default style asks for.
+
 ## Export
 
 `GET /api/lap/{tb}/export` (`Lap\Exporter`, administrators) writes a zip with `lap_data.json` and the

@@ -5,6 +5,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **LAP: the page of the plates and a PDF.** `GET /api/lap/{tb}/sheets` takes `format` (A0 to A4, A0 by default),
+  `orientation` (`portrait`, `landscape`), `pdf=1`, which adds `plates.pdf` to the zip (the sheets, one page
+  each, in vector form) and `reduce=1`. Every sheet is now exactly the page, with the scale bar at the bottom
+  left, instead of as large as its content. A drawing that does not fit the page at the scale of the others is
+  left out of the sheets (its row of the index has no `sheet`; still in `drawings/`) or, with `reduce`, drawn
+  again at the smallest scale 1:n at which it fits, with a scale bar and a caption of its own. The headers
+  `X-Lap-Reduced` and `X-Lap-Oversize` count them. The PDF is written by `rsvg-convert`, now in both Docker
+  images (with the Carlito font); where it is missing, `lap_pdf_unavailable`. The export dialog has the new
+  choices.
+
+### Changed
+
+- **LAP sheets are exactly the page.** The A0 sheets used to be as large as what was on them (the last one
+  shorter, one oversized drawing making a larger sheet); they are now 841 × 1189 mm, all of them.
+
+### Fixed
+
+- The documentation of the LAP plates said that PyPotteryLayout takes no SVG; from its version 0.3.5 it does.
+
 ## [5.37.3] - 2026-12-21
 
 ### Fixed

@@ -194,25 +194,41 @@ add only what may leave the database. Some programs drop them when they import o
 ## Drawings for plates
 
 BraDypUS does not lay out plates: it gives you the material. In the list of a table with the plugin,
-anyone who may read the table opens **Export → Drawings for plates (SVG)**, chooses the scale and
-whether to include the photos. The zip holds the drawings of the records found (all of them without a
+anyone who may read the table opens **Export → Drawings for plates (SVG, PDF)**, chooses the scale, the
+page (A0 to A4, upright or landscape; A0 upright by default), whether to include the photos, whether to
+add a PDF and what to do with the drawings that do not fit the page <Badge type="tip" text="v5.38.0" />. The zip holds the drawings of the records found (all of them without a
 search), in the order of the list:
 
 | In the zip | What it is |
 |---|---|
-| `sheets/sheet_01.svg`… | Every drawing at the same scale, in rows with the rims aligned. Each drawing is a group named after it, to move as a whole in Inkscape, Affinity or Illustrator. One scale bar per sheet. At most A0 and 100 drawings each; a larger drawing makes a larger sheet |
+| `sheets/sheet_01.svg`… | Every drawing at the same scale, in rows with the rims aligned. Each drawing is a group named after it, to move as a whole in Inkscape, Affinity or Illustrator. One scale bar per sheet, at the bottom left. Every sheet is exactly the page chosen, at most 100 drawings each |
+| `plates.pdf` | Only if asked: the sheets as a PDF, one page each, in vector form, with the photos inside |
 | `drawings/…svg` | Each drawing on its own, as downloaded from the record |
 | `index.csv` | One row per drawing: file name (without `.svg`), sheet, record, caption, scale, the LAP data and the fields of the record |
 
 The [style](#the-style-of-the-drawings) applies. The sheets are not finished plates: filling the gaps and
 choosing what goes where is up to you. Drawings without a profile are listed in the index only.
 
-For automatic layout there is [PyPotteryLayout](https://github.com/lrncrd/PyPotteryLayout), another
-project, not connected with BraDypUS. It takes raster images, not SVG: convert the files of `drawings/`
-to PNG first, all at the same resolution, keeping their names, and give it `index.csv` as the table of
-data.
+**The page rules.** A sheet is exactly the page you chose, whatever is on it, and it is on paper what it says:
+at 1:3 a drawing of 90 mm measures 30 mm on an A4. A drawing that does not fit the page at that scale is never
+enlarged, squeezed or cut: it stays out of the sheets, is listed in `index.csv` with an empty `sheet` and is in
+`drawings/`, and the export tells you how many they are. To get them onto the sheets, either choose a larger page
+or a smaller scale, or turn on **Draw again, at a scale of their own, the drawings too large for the page**:
+each of them is then drawn at the smallest scale 1:n at which it fits, with a scale bar and a caption of its own
+(the `scale` column of the index says which, and `{{scale}}` in the caption template follows). A drawing
+that does not fit even at 1:100 stays out.
 
-Many drawings with photos make large files and take a while.
+The PDF is written by the server with `rsvg-convert` (librsvg), which the official images contain. On a
+manual installation, install it (on Debian and Ubuntu: `apt install librsvg2-bin fonts-crosextra-carlito`);
+without it the option answers that the server cannot write PDF files, and the SVG sheets still work. Text
+uses the font of the style; where the server does not have it, a similar one is used.
+
+For an automatic and finer layout there is [PyPotteryLayout](https://github.com/lrncrd/PyPotteryLayout),
+another project, not connected with BraDypUS. From version 0.3.5 it also takes SVG: give it the files of
+`drawings/` and `index.csv` as the table of data.
+
+Many drawings with photos make large files (a PDF of about a hundred drawings with photos is some 3 MB per
+sheet) and take a while.
 
 ![A sheet of the zip: the drawings at the same scale, rims aligned, one scale bar](/images/v5/lap/lap-sheet.png)
 

@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.3] - 2026-12-21
+
 ### Fixed
 
 - **Saving a record follows the real column, not the declared type.** An empty boolean/number/date field sent

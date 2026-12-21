@@ -5,6 +5,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.37.3] - 2026-12-21
+
+### Fixed
+
+- **Saving a record follows the real column, not the declared type.** An empty boolean/number/date field sent
+  as NULL to a `NOT NULL DEFAULT …` column (a native PostgreSQL `boolean` declared INTEGER, say) failed with the
+  generic "Error. It is not possible to save the data": a NULL on INSERT is now left out, so the default applies;
+  on update, clearing such a field is reported as a required field. A column that is `NOT NULL` without a
+  default and missing from a new record is reported as required too, even when the configuration does not mark
+  it. An empty value in a numeric or date column that the configuration declares TEXT is stored as NULL
+  (PostgreSQL refused `''` there). The column types are read from the database (`Record\ColumnInfo`).
+- **Database refusals are explained.** A save refused by the database (NOT NULL, UNIQUE, foreign key, CHECK,
+  a value the column cannot hold) no longer ends in "Error. It is not possible to save the data": the record
+  endpoint answers `db_not_null`, `db_unique`, `db_foreign_key`, `db_check` or `db_invalid_value`, with the
+  field's name and label when the database says which (never the value or the SQL), and the app shows them
+  translated.
+- **The record form knows what the database column demands.** The schema of a table now says, per field,
+  `not_null` and `db_required` (NOT NULL, no default, not filled by the server). Such a field gets the red
+  asterisk and the "required" check in the form even when the configuration does not mark it. A new boolean
+  starts from its configured default, or from "No" when its column cannot be empty: until now the switch showed
+  "No" while the field was sent as NULL, and the save failed on a `NOT NULL` boolean.
+
 ## [5.37.2] - 2026-12-20
 
 ### Fixed

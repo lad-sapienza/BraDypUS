@@ -364,6 +364,7 @@ async function getBlob(path, body) {
  * @param {string} path      REST path, optionally with a query string
  * @param {string} [fallbackName] used when the response has no filename
  * @param {{ binary?: boolean }} [options] binary: the file is never JSON, so a JSON answer is an error
+ * @returns {Promise<Headers>} the headers of the answer, for what the server says besides the file
  */
 async function download(path, fallbackName = 'download', { binary = false } = {}) {
   await _guardRefresh()
@@ -385,6 +386,7 @@ async function download(path, fallbackName = 'download', { binary = false } = {}
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(objUrl), 1000)
+  return res.headers
 }
 
 // ── Response helper ──────────────────────────────────────────────────────────

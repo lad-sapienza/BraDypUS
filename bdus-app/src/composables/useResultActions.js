@@ -99,6 +99,10 @@ export function useResultActions({ table, query, list }) {
     if (drawings) {
       qs.set('scale', options.scale)
       qs.set('photo', options.photo ? 1 : 0)
+      qs.set('format', options.format ?? 'A0')
+      qs.set('orientation', options.orientation ?? 'portrait')
+      if (options.pdf) qs.set('pdf', 1)
+      if (options.reduce) qs.set('reduce', 1)
       // In the order of the list on screen.
       const sort = list.request()?.body ?? {}
       if (sort.sort_field) {
@@ -122,7 +126,14 @@ export function useResultActions({ table, query, list }) {
       `${path}?${qs.toString()}`,
       `${tb() ?? 'export'}${drawings ? '_drawings' : ''}.${zip ? 'zip' : format}`,
       { binary: zip },
-    ).catch(e => {
+    ).then(headers => {
+      if (!drawings) return
+      // Some drawings did not fit the page, or were drawn again at a scale of their own
+      const oversize = Number(headers?.get('X-Lap-Oversize') ?? 0)
+      const reduced  = Number(headers?.get('X-Lap-Reduced') ?? 0)
+      oversize > 0 && toast.add({ severity: 'warn', summary: t('lap_sheets_oversize', { n: oversize }), life: 9000 })
+      reduced  > 0 && toast.add({ severity: 'info', summary: t('lap_sheets_reduced', { n: reduced }), life: 9000 })
+    }).catch(e => {
       console.error('export failed', e)
       toast.add({ severity: 'error', summary: t(e.message), life: 5000 })
     }).finally(done)

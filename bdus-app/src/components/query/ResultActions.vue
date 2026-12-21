@@ -101,8 +101,21 @@
       <ASelect v-model:value="sheets.scale" :options="scales" class="sheets-scale" />
     </div>
     <div class="sheets-option">
+      <label>{{ t('lap_sheets_format') }}</label>
+      <ASelect v-model:value="sheets.format" :options="formats" class="sheets-scale" />
+      <ASelect v-model:value="sheets.orientation" :options="orientations" class="sheets-orientation" />
+    </div>
+    <div class="sheets-option">
       <ASwitch v-model:checked="sheets.photo" size="small" />
       <span>{{ t('lap_drawing_with_photo') }}</span>
+    </div>
+    <div class="sheets-option">
+      <ASwitch v-model:checked="sheets.pdf" size="small" />
+      <span>{{ t('lap_sheets_pdf') }}</span>
+    </div>
+    <div class="sheets-option">
+      <ASwitch v-model:checked="sheets.reduce" size="small" />
+      <span>{{ t('lap_sheets_reduce') }}</span>
     </div>
   </AModal>
   <AModal v-model:open="columnsDialog" :title="t('preview_fields')" :footer="null" width="28rem">
@@ -149,8 +162,13 @@ const exportOpen     = ref(false)
 const columnsDialog  = ref(false)   // the dialog (compact menu)
 const savedOpen      = ref(false)
 const sheetsDialog   = ref(false)
-const sheets         = ref({ scale: 3, photo: true })
+const sheets         = ref({ scale: 3, photo: true, format: 'A0', orientation: 'portrait', pdf: false, reduce: false })
 const scales         = [1, 2, 3].map(n => ({ value: n, label: `1:${n}` }))
+const formats        = ['A0', 'A1', 'A2', 'A3', 'A4'].map(f => ({ value: f, label: f }))
+const orientations   = computed(() => [
+  { value: 'portrait',  label: t('lap_sheets_portrait') },
+  { value: 'landscape', label: t('lap_sheets_landscape') },
+])
 
 function openSheets() {
   exportOpen.value = false
@@ -219,6 +237,7 @@ function onMenu({ key }) {
 
 .sheets-option { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .sheets-scale  { width: 6rem; }
+.sheets-orientation { width: 9rem; }
 
 /* Pushed to the right of the toolbar row. */
 .add-record-btn { margin-left: auto; flex-shrink: 0; }

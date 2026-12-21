@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Integration;
+
+use Adbar\Dot;
+use Config\Config;
+use Record\ColumnInfo;
+use Record\Persist;
+use Record\Validator;
+use Tests\Support\BdusTestCase;
+
+/**
+ * Writing follows the real column, not the declared type: a NOT NULL column that has a default
+ * takes it when the form leaves the field empty, one without a default is reported as required,
+ * an empty value in a numeric column declared TEXT is NULL. Runs on every engine of test.sh.
+ */
+class RecordColumnDefaultsTest extends BdusTestCase
+{
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        static::$db->query('ALTER TABLE items ADD COLUMN df_flag INTEGER NOT NULL DEFAULT 0', [], 'boolean');
+        static::$db->query('ALTER TABLE items ADD COLUMN df_qty INTEGER', [], 'boolean');
+        ColumnInfo::flush();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        try {
+            static::$db->query('ALTER TABLE items DROP COLUMN df_flag', [], 'boolean');
+            static::$db->query('ALTER TABLE items DROP COLUMN df_qty', [], 'boolean');
+        } catch (\Throwable) {
+        }
+        ColumnInfo::flush();
+        parent::tearDownAfterClass();
+    }
+
+    private function cfg(): Config
+    {
+        return new Config(new Dot(), __DIR__ . '/../fixtures/cfg/', static::$db);
+    }
+
+    private function insert(array $values): int
+    {
+        $core = [];
+        foreach ($values as $f => $v) {
+            $core[$f] = ['name' => $f, '_val' => $v];
+        }
+        $res = Persist::all([
+            'metadata' => ['tb_id' => 'items', 'rec_id' => null],
+            'core' => $core, 'plugins' => [], 'manualLinks' => [], 'files' => [], 'geodata' => [], 'rs' => [],
+        ], static::$db, $this->cfg());
+        return (int) $res['core']['id'];
+    }
+
+    public function testColumnInfoReadsNotNullAndDefault(): void
+    {
+        $info = ColumnInfo::of(static::$db, 'items');
+        $this->assertTrue($info['df_flag']['notnull']);
+        $this->assertTrue($info['df_flag']['has_default']);
+        $this->assertFalse($info['df_qty']['notnull']);
+        $this->assertFalse($info['df_qty']['has_default']);
+    }
+
+    public function testInsertWithNullInNotNullDefaultedColumnTakesTheDefault(): void
+    {
+        $id  = $this->insert(['name' => 'dflt', 'df_flag' => null]);
+        $row = static::$db->query('SELECT df_flag FROM items WHERE id = ?', [$id], 'read')[0];
+        $this->assertSame(0, (int) $row['df_flag']);
+    }
+
+    public function testInsertWithEmptyStringInNotNullDefaultedColumnTakesTheDefault(): void
+    {
+        $id  = $this->insert(['name' => 'dflt2', 'df_flag' => '']);
+        $row = static::$db->query('SELECT df_flag FROM items WHERE id = ?', [$id], 'read')[0];
+        $this->assertSame(0, (int) $row['df_flag']);
+    }
+
+    public function testValidatorAcceptsEmptyOnCreateButNotOnUpdateForDefaultedNotNull(): void
+    {
+        $v   = new Validator(static::$db, $this->cfg());
+        $fld = ['label' => 'Flag', 'db_type' => 'INTEGER', 'type' => 'boolean'];
+
+        $this->assertSame([], $v->validateFieldValue('df_flag', null, $fld, 'items', null), 'create: the default applies');
+        $upd = $v->validateFieldValue('df_flag', null, $fld, 'items', 1);
+        $this->assertSame('required', $upd[0]['rule'] ?? null, 'update: NULL would be written');
+        $this->assertSame([], $v->validateFieldValue('df_flag', false, $fld, 'items', 1), 'false is a value');
+    }
+
+    public function testEmptyInNumericColumnDeclaredTextIsNull(): void
+    {
+        $id  = $this->insert(['name' => 'txt-decl', 'df_qty' => '']);
+        $row = static::$db->query('SELECT df_qty FROM items WHERE id = ?', [$id], 'read')[0];
+        $this->assertNull($row['df_qty']);
+        $this->assertNull(\Record\ColumnValue::forColumn($this->cfg(), 'items', 'df_qty', '', static::$db));
+    }
+}

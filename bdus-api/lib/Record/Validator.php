@@ -150,7 +150,7 @@ class Validator
     // A new record must carry every required field: one that is left out of the
     // payload is as empty as one sent empty. (On update a field left out stays as it is.)
     if (!$id) {
-      $errors = array_merge($errors, $this->missingRequired($fieldMap, $core));
+      $errors = array_merge($errors, $this->missingRequired($fieldMap, $core, $tb));
     }
 
     // Plugin fields
@@ -169,12 +169,12 @@ class Validator
           }
           $errors = array_merge(
             $errors,
-            $this->validateFieldValue($fldName, $value, $plgMap[$fldName], $plgTb, null)
+            $this->validateFieldValue($fldName, $value, $plgMap[$fldName], $plgTb, null, empty($row['id']))
           );
         }
         // A new plugin row is held to the same rule (never `id_link`: the server sets it).
         if (empty($row['id'])) {
-          $errors = array_merge($errors, $this->missingRequired($plgMap, $row['fields'] ?? [], $plgTb));
+          $errors = array_merge($errors, $this->missingRequired($plgMap, $row['fields'] ?? [], $plgTb, true));
         }
       }
     }
@@ -188,18 +188,25 @@ class Validator
    *
    * @param  array<string,array> $fieldMap  field name => field config
    * @param  array               $values    the payload's field => value
+   * A column the database cannot leave empty (NOT NULL, no default) counts as required too,
+   * whatever the configuration says: the save would fail on it.
+   *
    * @return array  error objects, like validateFieldValue()
    */
-  private function missingRequired(array $fieldMap, array $values, string $prefix = ''): array
+  private function missingRequired(array $fieldMap, array $values, string $tb, bool $isPlugin = false): array
   {
     $errors = [];
+    $prefix = $isPlugin ? $tb : '';
+    $auto   = \Config\AutoFields::names($this->cfg, $tb);
     foreach ($fieldMap as $name => $cfg) {
       if (in_array($name, ['id', 'creator', 'id_link'], true) || array_key_exists($name, $values)) {
         continue;
       }
       $check = $cfg['check'] ?? [];
       $check = is_string($check) ? array_filter(array_map('trim', explode(' ', $check))) : (array) $check;
-      if (in_array('required', $check, true) || in_array('not_empty', $check, true)) {
+      $byDb  = !in_array($name, $auto, true) && !in_array($name, ['uuid', 'ext'], true)
+        && $this->columnIsRequired($tb, $name, true, null, null);
+      if ($byDb || in_array('required', $check, true) || in_array('not_empty', $check, true)) {
         $errors[] = ['field' => ($prefix !== '' ? $prefix . '.' : '') . $name, 'label' => $cfg['label'] ?? $name, 'rule' => 'required'];
       }
     }
@@ -282,42 +289,25 @@ class Validator
     return $this->columnLengths[$tb][$fld] ?? null;
   }
 
-  /** @var array<string,array<string,bool>> table => column => cannot be NULL and has no default */
-  private array $columnRequired = [];
-
-  /** True when the physical column is NOT NULL without a default (an omitted or empty value cannot be stored). */
-  private function columnIsRequired(string $tb, string $fld): bool
+  /**
+   * True when the physical column cannot store an empty value: it is NOT NULL and, for a record
+   * being created, has no default either (an omitted or defaulted column is filled by the database,
+   * see ColumnInfo::withoutNullsDefaulted()). On update a default does not help: NULL is explicit.
+   */
+  private function columnIsRequired(string $tb, string $fld, bool $creating, mixed $value, ?string $cfgType): bool
   {
-    if (!isset($this->columnRequired[$tb])) {
-      $this->columnRequired[$tb] = [];
-      $engine = $this->db->getEngine();
-      try {
-        if ($engine === 'sqlite') {
-          $rows = $this->db->query("PRAGMA table_info('" . str_replace("'", "''", $tb) . "')", [], 'read') ?: [];
-          foreach ($rows as $r) {
-            $this->columnRequired[$tb][(string) $r['name']] = (int) $r['notnull'] === 1
-              && $r['dflt_value'] === null && (int) $r['pk'] === 0;
-          }
-        } else {
-          $schema = $engine === 'mysql' ? 'DATABASE()' : 'current_schema()';
-          $rows = $this->db->query(
-            "SELECT column_name AS c, is_nullable AS n, column_default AS d"
-              . ($engine === 'mysql' ? ", extra AS x" : "")
-              . " FROM information_schema.columns WHERE table_schema = {$schema} AND table_name = ?",
-            [$tb],
-            'read'
-          ) ?: [];
-          foreach ($rows as $r) {
-            $auto = stripos((string) ($r['x'] ?? ''), 'auto_increment') !== false;
-            $this->columnRequired[$tb][(string) $r['c']] = strtoupper((string) $r['n']) === 'NO'
-              && $r['d'] === null && !$auto;
-          }
-        }
-      } catch (\Throwable) {
-        // introspection is a courtesy: the database itself stays the last guard
-      }
+    $col = \Record\ColumnInfo::of($this->db, $tb)[$fld] ?? null;
+    if ($col === null || !$col['notnull']) {
+      return false;
     }
-    return $this->columnRequired[$tb][$fld] ?? false;
+    // An empty string is a value a text column holds; it is NULL where the column is numeric,
+    // boolean or a date (Record\ColumnValue), declared so or really so.
+    if ($value !== null
+        && !\Record\ColumnValue::emptyIsNull($cfgType)
+        && !\Record\ColumnValue::emptyIsNull($col['type'])) {
+      return false;
+    }
+    return !($creating && $col['has_default']);
   }
 
   /**
@@ -329,8 +319,10 @@ class Validator
     mixed  $value,
     array  $cfg,
     string $tb,
-    ?int   $excludeId
+    ?int   $excludeId,
+    ?bool  $creating = null
   ): array {
+    $creating ??= $excludeId === null;
     $errors = [];
     $label  = $cfg['label'] ?? $fldName;
     $type   = $cfg['type']  ?? 'text';
@@ -352,10 +344,9 @@ class Validator
 
     // An empty value is stored as NULL in a numeric/boolean/date column (Record\ColumnValue):
     // where the column cannot hold NULL, say so as a required field, not as a database error.
-    if ($isEmpty && !in_array($fldName, ['id', 'creator', 'id_link'], true)
+    if (($value === null || (is_string($value) && trim($value) === '')) && !in_array($fldName, ['id', 'creator', 'id_link'], true)
         && !(in_array('required', $check, true) || in_array('not_empty', $check, true))
-        && \Record\ColumnValue::emptyIsNull($cfg['db_type'] ?? null)
-        && $this->columnIsRequired($tb, $fldName)) {
+        && $this->columnIsRequired($tb, $fldName, $creating, $value, $cfg['db_type'] ?? null)) {
       $errors[] = ['field' => $fldName, 'label' => $label, 'rule' => 'required'];
     }
 

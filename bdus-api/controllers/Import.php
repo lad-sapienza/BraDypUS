@@ -353,7 +353,7 @@ class Import extends \Bdus\Controller
 
                 // An empty cell in a numeric/boolean/date column means NULL (PostgreSQL refuses '').
                 foreach ($data as $f => $v) {
-                    $data[$f] = \Record\ColumnValue::forColumn($this->cfg, $tb, (string) $f, $v);
+                    $data[$f] = \Record\ColumnValue::forColumn($this->cfg, $tb, (string) $f, $v, $this->db);
                 }
 
                 $existing = $this->db->query(

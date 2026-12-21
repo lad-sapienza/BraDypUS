@@ -117,7 +117,7 @@ class Persist
      */
     private function forColumn(string $tb, string $fld, mixed $val): mixed
     {
-        return ColumnValue::forColumn($this->cfg, $tb, $fld, $val);
+        return ColumnValue::forColumn($this->cfg, $tb, $fld, $val, $this->db);
     }
 
     /**
@@ -201,6 +201,8 @@ class Persist
             return ['affected' => 1, 'id' => $this->id];
         } else {
             // INSERT
+            // A NULL the column cannot hold but can default is left out: the default applies.
+            $changed  = ColumnInfo::withoutNullsDefaulted($this->db, $this->tb, $changed);
             $fields   = array_keys($changed);
             $placeholders = implode(', ', array_fill(0, count($fields), '?'));
             $sql      = "INSERT INTO {$this->tb} (" . implode(', ', $fields) . ") VALUES ({$placeholders})";
@@ -318,6 +320,7 @@ class Persist
                         $toWrite['id_link'] = $this->id;
                     }
 
+                    $toWrite      = ColumnInfo::withoutNullsDefaulted($this->db, $pluginName, $toWrite);
                     $fields       = array_keys($toWrite);
                     $placeholders = implode(', ', array_fill(0, count($fields), '?'));
                     $sql          = "INSERT INTO {$pluginName} (" . implode(', ', $fields) . ") VALUES ({$placeholders})";

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Record;
 
 use Config\Config;
+use DB\DBInterface;
 
 /**
  * Turns the value of a form/API/import field into the value a column can store.
@@ -36,12 +37,23 @@ final class ColumnValue
         return in_array($t, self::NULL_WHEN_EMPTY, true);
     }
 
-    /** The value to write for field $fld of table $tb. */
-    public static function forColumn(Config $cfg, string $tb, string $fld, mixed $val): mixed
+    /**
+     * The value to write for field $fld of table $tb.
+     *
+     * With $db, the real type of the column counts as well as the configured one: an
+     * existing database can hold a numeric column the configuration declares TEXT.
+     */
+    public static function forColumn(Config $cfg, string $tb, string $fld, mixed $val, ?DBInterface $db = null): mixed
     {
         if (!is_string($val) || trim($val) !== '') {
             return $val;
         }
-        return self::emptyIsNull((string) $cfg->get("tables.{$tb}.fields.{$fld}.db_type")) ? null : $val;
+        if (self::emptyIsNull((string) $cfg->get("tables.{$tb}.fields.{$fld}.db_type"))) {
+            return null;
+        }
+        if ($db !== null && self::emptyIsNull(ColumnInfo::of($db, $tb)[$fld]['type'] ?? null)) {
+            return null;
+        }
+        return $val;
     }
 }

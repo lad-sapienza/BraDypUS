@@ -5,6 +5,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Saving a record follows the real column, not the declared type.** An empty boolean/number/date field sent
+  as NULL to a `NOT NULL DEFAULT …` column (a native PostgreSQL `boolean` declared INTEGER, say) failed with the
+  generic "Error. It is not possible to save the data": a NULL on INSERT is now left out, so the default applies;
+  on update, clearing such a field is reported as a required field. A column that is `NOT NULL` without a
+  default and missing from a new record is reported as required too, even when the configuration does not mark
+  it. An empty value in a numeric or date column that the configuration declares TEXT is stored as NULL
+  (PostgreSQL refused `''` there). The column types are read from the database (`Record\ColumnInfo`).
+
 ## [5.37.2] - 2026-12-20
 
 ### Fixed

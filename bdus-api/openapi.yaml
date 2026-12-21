@@ -1148,8 +1148,11 @@ paths:
         in the table it points to (`fk_not_found`), and, **on create**, a required
         field (`required` / `not_empty`) left out altogether, plugin rows included.
         An empty value (`''`) for a numeric, boolean, date or timestamp field is stored
-        as `NULL` (since 5.29.3); when the database column cannot be `NULL` and has no
-        default, the empty value is a `required` error for that field.
+        as `NULL` (since 5.29.3), also where the configuration declares the column TEXT but the
+        database column is numeric; when the database column cannot be `NULL` and has no
+        default, the empty value is a `required` error for that field, and so is a NOT NULL
+        column without default that a new record leaves out. When the column has a default, an
+        empty value on create leaves the default in place (on update it is a `required` error).
         A new plugin row is always linked to the record being saved: an `id_link`
         sent by the client is ignored. If a step after the record itself fails on
         create, the record is removed again.

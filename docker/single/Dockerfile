@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y \
     libsqlite3-dev libonig-dev libpng-dev libjpeg-dev libwebp-dev libfreetype6-dev \
     libpq-dev libzip-dev libicu-dev \
     postgresql-client default-mysql-client unzip git \
+    librsvg2-bin fonts-crosextra-carlito fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \

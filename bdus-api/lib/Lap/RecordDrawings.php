@@ -106,7 +106,10 @@ final class RecordDrawings
      * Every drawing of a record, drawn for an export: as a file and as a piece of a sheet, with what
      * describes it. A drawing that cannot be drawn (no profile) has `svg` and `piece` null.
      *
-     * @return iterable<array{caption: string, svg: ?string, piece: ?array, facts: array, record: array}>
+     * `redraw(int $scale)` draws the piece again at another scale, with its own scale bar (null if it cannot
+     * be drawn): for a drawing that does not fit a sheet at the scale of the others.
+     *
+     * @return iterable<array{caption: string, svg: ?string, piece: ?array, facts: array, record: array, redraw: callable}>
      */
     public function forExport(int $recordId, array $options): iterable
     {
@@ -126,6 +129,18 @@ final class RecordDrawings
                 $drawn = ['svg' => null, 'piece' => null];
             }
             yield $drawn + [
+                'redraw'  => function (int $scale) use ($row, $recordId, $record, $options): ?array {
+                    try {
+                        return Renderer::withPiece(
+                            $row['drawing'],
+                            $this->options($row, $recordId, $record, ['scale' => $scale] + $options),
+                            $this->image(...),
+                            true
+                        )['piece'];
+                    } catch (LapException) {
+                        return null;
+                    }
+                },
                 'caption' => $row['caption'],
                 'facts'   => ['lap_id' => $row['lap_id'], 'source' => $row['source']] + Drawing::summary($row['drawing']),
                 'record'  => $values,

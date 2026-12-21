@@ -11,6 +11,7 @@ use Lap\Archive;
 use Lap\Exporter;
 use Lap\Importer;
 use Lap\LapException;
+use Lap\Pdf;
 use Lap\Plugin;
 use Lap\RecordDrawings;
 use Lap\Sheets;
@@ -192,7 +193,9 @@ class Lap extends \Bdus\Controller
 
     /**
      * Query: the search parameters of the record export (`filter`, `qt`, `q`). Without them every
-     * drawing of the table is exported, the waiting ones too.
+     * drawing of the table is exported, the waiting ones too. `scale` (1:n), `photo` (0 leaves the photos out),
+     * `format` (A0…A4, default A0), `orientation` (portrait or landscape), `pdf` (1: plates.pdf too, if the
+     * server can write it), `reduce` (1: a drawing too large for the page is drawn again at a scale of its own).
      * Response: application/zip; errors are the usual JSON.
      */
     public function sheets(): void
@@ -214,15 +217,23 @@ class Lap extends \Bdus\Controller
 
             $zip = (string) tempnam(sys_get_temp_dir(), 'lapzip');
             $scale = max(1, min(100, (int) ($this->get['scale'] ?? 1)));
-            (new Sheets($drawings))->write($zip, $this->listed($tb), [
-                'app'   => defined('APP') ? APP : '',
-                'scale' => $scale,
-                'photo' => filter_var($this->get['photo'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            $result = (new Sheets($drawings, new Pdf()))->write($zip, $this->listed($tb), [
+                'app'         => defined('APP') ? APP : '',
+                'scale'       => $scale,
+                'photo'       => filter_var($this->get['photo'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                'format'      => $this->get['format'] ?? Sheets::DEFAULT_FORMAT,
+                'orientation' => $this->get['orientation'] ?? 'portrait',
+                'pdf'         => $this->get['pdf'] ?? false,
+                'reduce'      => $this->get['reduce'] ?? false,
             ], $labels);
 
             header('Content-Type: application/zip');
             header(sprintf('Content-Disposition: attachment; filename="drawings_%s_1-%d_%s.zip"', $tb, $scale, date('Ymd_His')));
             header('Content-Length: ' . filesize($zip));
+            // What the interface tells: how many drawings were drawn at a scale of their own, how many did not fit
+            header("X-Lap-Reduced: {$result['reduced']}");
+            header("X-Lap-Oversize: {$result['oversize']}");
+            header('Access-Control-Expose-Headers: X-Lap-Reduced, X-Lap-Oversize');
             header('Cache-Control: private, no-store');
             \File\Send::file($zip);
         } catch (LapException $e) {

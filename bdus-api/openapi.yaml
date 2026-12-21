@@ -4136,14 +4136,22 @@ paths:
       summary: The drawings of the records found, as SVG, to compose plates with
       description: |
         A zip with `sheets/sheet_01.svg`… (every drawing at one scale as a group of its own, in rows,
-        A0 at most and 100 drawings each, one scale bar), `drawings/{name}.svg` (each on its own) and
+        exactly the page chosen, and 100 drawings each at most, the scale bar at the bottom left),
+        `plates.pdf` (only with `pdf`: the sheets, one page each), `drawings/{name}.svg` (each on its own) and
         `index.csv` (`name`, `sheet`, `record_id`, `caption`, `scale`, the LAP data and the visible
-        fields of the record). Takes the search parameters of the record export and the sort of the
-        record list. Requires read access to the table; only records the user may read.
+        fields of the record). A drawing that does not fit the page at that scale is not on the sheets
+        (its row of the index has no `sheet`); with `reduce` it is drawn again at the smallest scale 1:n at
+        which it fits, with a scale bar of its own (the `scale` column says which). The headers
+        `X-Lap-Reduced` and `X-Lap-Oversize` count the two. Takes the search parameters of the record export and
+        the sort of the record list. Requires read access to the table; only records the user may read.
       parameters:
         - $ref: '#/components/parameters/tb'
         - { name: scale, in: query, schema: { type: integer, default: 1, minimum: 1, maximum: 100 }, description: "n of the scale 1:n" }
         - { name: photo, in: query, schema: { type: string, default: '1' }, description: "0 leaves the photos out" }
+        - { name: format, in: query, schema: { type: string, enum: [A0, A1, A2, A3, A4], default: A0 }, description: "the most a sheet measures on paper" }
+        - { name: orientation, in: query, schema: { type: string, enum: [portrait, landscape], default: portrait } }
+        - { name: pdf, in: query, schema: { type: string, default: '0' }, description: "1 adds plates.pdf, if the server has rsvg-convert" }
+        - { name: reduce, in: query, schema: { type: string, default: '0' }, description: "1 draws again, at a scale of their own, the drawings that do not fit the page" }
         - { name: sort_field, in: query, schema: { type: string } }
         - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - name: qt
@@ -4157,7 +4165,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: The zip; or JSON with an error code (`lap_nothing_to_export`, `lap_not_active`)
+          description: The zip; or JSON with an error code (`lap_nothing_to_export`, `lap_not_active`, `lap_pdf_unavailable`, `lap_pdf_failed`, `invalid_parameters`)
           content:
             application/zip:
               schema: { type: string, format: binary }

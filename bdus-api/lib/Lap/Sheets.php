@@ -18,12 +18,28 @@ namespace Lap;
  *   index.csv             one row per drawing; the first column is the name of its file
  *
  * Drawings follow the order of the records; their rims are aligned along a row.
+ *
+ * The page is what a sheet measures on paper, exactly: A0 upright unless asked otherwise (`format`,
+ * `orientation`), the scale bar at the bottom left. A drawing that does not fit the page at the scale of the
+ * others is never enlarged or squeezed: it stays out of the sheets, listed in the index with no sheet, and with
+ * `reduce` it is drawn again at the smallest scale (1:n) at which it fits, with a scale bar and a caption of
+ * its own. With `pdf` the sheets are also written, one page each, as plates.pdf.
  */
 final class Sheets
 {
-    /** A0, upright: millimetres on paper. Large enough to work on, within what drawing programs open. */
-    private const WIDTH  = 841.0;
-    private const HEIGHT = 1189.0;
+    /**
+     * Upright, millimetres on paper. A0 is large enough to work on, within what drawing programs open.
+     *
+     * @var array<string, array{0: float, 1: float}>
+     */
+    public const FORMATS = [
+        'A0' => [841.0, 1189.0],
+        'A1' => [594.0, 841.0],
+        'A2' => [420.0, 594.0],
+        'A3' => [297.0, 420.0],
+        'A4' => [210.0, 297.0],
+    ];
+    public const DEFAULT_FORMAT = 'A0';
     private const MARGIN = 10.0;
     private const GAP    = 8.0;
     /** Photos are embedded: a limit keeps a sheet light enough to be opened. */
@@ -45,28 +61,54 @@ final class Sheets
     /** @var list<string> the groups of the sheet being filled */
     private array $groups = [];
     private float $height = 0.0;
-    private float $width = 0.0;
     private int $onSheet = 0;
     private int $sheets = 0;
 
     private int $scale = 1;
+    private float $pageWidth  = 841.0;
+    private float $pageHeight = 1189.0;
+    /** @var list<string> the files of the sheets, in order */
+    private array $sheetFiles = [];
+    private bool $reduce = false;
+    private int $reduced = 0;
+    private int $oversize = 0;
 
-    public function __construct(private readonly RecordDrawings $drawings)
+    public function __construct(private readonly RecordDrawings $drawings, private readonly ?Pdf $pdf = null)
     {
     }
 
     /**
      * @param list<int> $recordIds in the order wanted; records without drawings are passed over
-     * @param array     $options   scale, photo, app — see RecordDrawings::svg
+     * @param array     $options   scale, photo, app — see RecordDrawings::svg; and format (A0…A4), orientation
+     *                             (portrait, landscape), pdf (also write plates.pdf), reduce (draw again, at a scale
+     *                             of their own, the drawings that do not fit)
      * @param array     $labels    field name => label, the record columns of the index
-     * @return array{drawings: int, sheets: int, skipped: int} skipped: listed in the index, not drawn
+     * @return array{drawings: int, sheets: int, skipped: int, pdf: bool, reduced: int, oversize: int}
+     *         skipped: listed in the index, not drawn; reduced: drawn at a scale of their own;
+     *         oversize: not on the sheets, because they do not fit (still in drawings/)
      * @throws LapException
+     * @throws \InvalidArgumentException a format or an orientation that is not one of the known
      */
     public function write(string $path, array $recordIds, array $options, array $labels): array
     {
         $this->scale = max(1, min(100, (int) ($options['scale'] ?? 1)));
-        $this->files = $this->names = $this->row = $this->groups = [];
-        $this->rowWidth = $this->height = $this->width = 0.0;
+        $format = strtoupper((string) ($options['format'] ?? self::DEFAULT_FORMAT));
+        $orientation = (string) ($options['orientation'] ?? 'portrait');
+        if (!isset(self::FORMATS[$format]) || !in_array($orientation, ['portrait', 'landscape'], true)) {
+            throw new \InvalidArgumentException('format');
+        }
+        [$this->pageWidth, $this->pageHeight] = $orientation === 'landscape'
+            ? array_reverse(self::FORMATS[$format])
+            : self::FORMATS[$format];
+        $this->reduce = filter_var($options['reduce'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $this->reduced = $this->oversize = 0;
+        $pdf = filter_var($options['pdf'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($pdf && !$this->pdf?->available()) {
+            throw new LapException('lap_pdf_unavailable');
+        }
+
+        $this->files = $this->names = $this->row = $this->groups = $this->sheetFiles = [];
+        $this->rowWidth = $this->height = 0.0;
         $this->onSheet = $this->sheets = 0;
 
         $this->zip = new \ZipArchive();
@@ -94,7 +136,7 @@ final class Sheets
                         continue;
                     }
                     $this->add("drawings/{$name}.svg", $drawing['svg']);
-                    $this->place($name, $drawing['piece'], $line);
+                    $this->place($name, $drawing['piece'], $line, $drawing['redraw']);
                     $done++;
                 }
             }
@@ -104,6 +146,20 @@ final class Sheets
             $this->endRow();
             $this->endSheet();
 
+            // Nothing on the sheets (every drawing too large): no pages to write
+            $pdf = $pdf && $this->sheets > 0;
+            if ($pdf) {
+                $out = tempnam(sys_get_temp_dir(), 'lappdf');
+                if ($out === false) {
+                    throw new LapException('lap_write_failed');
+                }
+                $this->files[] = $out;
+                $this->pdf->convert($this->sheetFiles, $out);
+                if (!$this->zip->addFile($out, 'plates.pdf')) {
+                    throw new LapException('lap_write_failed');
+                }
+            }
+
             $this->zip->addFromString('index.csv', $this->csv());
             if (!$this->zip->close()) {
                 throw new LapException('lap_write_failed');
@@ -112,7 +168,7 @@ final class Sheets
             array_map(static fn(string $f) => @unlink($f), $this->files);
         }
 
-        return ['drawings' => $done, 'sheets' => $this->sheets, 'skipped' => $skipped];
+        return ['drawings' => $done, 'sheets' => $this->sheets, 'skipped' => $skipped, 'pdf' => $pdf, 'reduced' => $this->reduced, 'oversize' => $this->oversize];
     }
 
     private function csv(): string
@@ -131,7 +187,7 @@ final class Sheets
     }
 
     /** Through a file, so that the zip does not keep every drawing in memory until it is closed. */
-    private function add(string $name, string $content): void
+    private function add(string $name, string $content): string
     {
         $file = tempnam(sys_get_temp_dir(), 'lapsvg');
         if ($file === false || file_put_contents($file, $content) === false) {
@@ -141,6 +197,8 @@ final class Sheets
         if (!$this->zip->addFile($file, $name)) {
             throw new LapException('lap_write_failed');
         }
+
+        return $file;
     }
 
     /** From the caption: a file name, also usable as an id, never used twice. */
@@ -161,23 +219,93 @@ final class Sheets
         return $onPaper * $this->scale;
     }
 
-    /** @param int $line of the index, where the number of its sheet goes */
-    private function place(string $name, array $piece, int $line): void
+    /** What the scale bar takes at the bottom of a page, in mm on paper; nothing without a bar. */
+    private function band(): float
     {
-        $usable = $this->mm(self::WIDTH - 2 * self::MARGIN);
-        if ($this->row && $this->rowWidth + $this->mm(self::GAP) + $piece['width'] > $usable) {
+        $r = Style::resolve($this->drawings->style());
+        if (!$r['scalebar']['visible']) {
+            return 0.0;
+        }
+
+        return self::GAP + $r['scalebar']['height'] + $r['scalebar']['label_gap'] + 0.72 * $r['text']['size'];
+    }
+
+    /** What is left for rows, in mm on paper. */
+    private function usable(): array
+    {
+        return [$this->pageWidth - 2 * self::MARGIN, $this->pageHeight - 2 * self::MARGIN - $this->band()];
+    }
+
+    /**
+     * @param array         $piece
+     * @param int           $line   of the index, where the number of its sheet goes
+     * @param callable|null $redraw fn(int $scale): ?array — the piece at another scale, with its own scale bar
+     */
+    private function place(string $name, array $piece, int $line, ?callable $redraw = null): void
+    {
+        $item = ['name' => $name, 'piece' => $piece, 'line' => $line, 'k' => 1.0];
+        if (!$this->fits($item)) {
+            $item = $this->reduce ? $this->reduced($item, $redraw) : null;
+            if ($item === null) {
+                $this->oversize++;
+                return;
+            }
+        }
+        // A row is as high as its highest and lowest: it may not fit with this piece, though each does alone.
+        if ($this->row && ($this->rowWidth + $this->mm(self::GAP) + $item['piece']['width'] * $item['k'] > $this->mm($this->usable()[0])
+            || $this->rowHeight([...$this->row, $item]) > $this->mm($this->usable()[1]))) {
             $this->endRow();
         }
-        $this->rowWidth += ($this->row ? $this->mm(self::GAP) : 0) + $piece['width'];
-        $this->row[] = ['name' => $name, 'piece' => $piece, 'line' => $line];
+        $this->rowWidth += ($this->row ? $this->mm(self::GAP) : 0) + $item['piece']['width'] * $item['k'];
+        $this->row[] = $item;
+    }
+
+    /** Alone on a row of the page. */
+    private function fits(array $item): bool
+    {
+        [$width, $height] = $this->usable();
+
+        return $item['piece']['width'] * $item['k'] <= $this->mm($width) + 1e-6
+            && $this->rowHeight([$item]) <= $this->mm($height) + 1e-6;
+    }
+
+    /**
+     * Drawn again at the smallest scale 1:n at which it fits, as 1:n on paper: its coordinates are those of
+     * the object, so on a sheet at 1:scale it is brought to scale/n. Null when not even 1:100 is enough.
+     */
+    private function reduced(array $item, ?callable $redraw): ?array
+    {
+        if ($redraw === null) {
+            return null;
+        }
+        [$width, $height] = $this->usable();
+        $piece = $item['piece'];
+        [$above, $below] = $this->extent([$item]);
+        // How many times too large it is, to start from there
+        $over = max($piece['width'] / $this->mm($width), ($above + $below + $this->mm(self::GAP)) / $this->mm($height));
+        for ($n = max($this->scale + 1, (int) ceil($this->scale * $over) - 1); $n <= 100; $n++) {
+            $again = $redraw($n);
+            if ($again === null) {
+                return null;
+            }
+            $candidate = ['piece' => $again, 'k' => $this->scale / $n] + $item;
+            if ($this->fits($candidate)) {
+                $this->lines[$item['line']][4] = "1:{$n}";
+                $this->reduced++;
+
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /** @return array{0: float, 1: float} the most a row rises above its rims and descends below them */
     private function extent(array $row): array
     {
         return [
-            max(array_map(static fn(array $r): float => $r['piece']['rim'] - $r['piece']['y'], $row)),
-            max(array_map(static fn(array $r): float => $r['piece']['y'] + $r['piece']['height'] - $r['piece']['rim'], $row)),
+            max(array_map(static fn(array $r): float => ($r['piece']['rim'] - $r['piece']['y']) * $r['k'], $row)),
+            max(array_map(static fn(array $r): float => ($r['piece']['y'] + $r['piece']['height'] - $r['piece']['rim']) * $r['k'], $row)),
         ];
     }
 
@@ -193,19 +321,19 @@ final class Sheets
         }
         // A row is never split: when it does not fit, it starts the next sheet.
         if ($this->groups && ($this->onSheet + count($this->row) > self::PER_SHEET
-            || $this->height + $this->rowHeight($this->row) > $this->mm(self::HEIGHT - 2 * self::MARGIN))) {
+            || $this->height + $this->rowHeight($this->row) > $this->mm($this->usable()[1]))) {
             $this->endSheet();
         }
         [$above] = $this->extent($this->row);
         $x   = $this->mm(self::MARGIN);
         $rim = $this->mm(self::MARGIN) + $this->height + $above;
         foreach ($this->row as $item) {
-            $this->groups[] = $this->group($item, $x - $item['piece']['x'], $rim - $item['piece']['rim']);
+            $k = $item['k'];
+            $this->groups[] = $this->group($item, $x - $k * $item['piece']['x'], $rim - $k * $item['piece']['rim']);
             $this->lines[$item['line']][1] = $this->sheets + 1;
-            $x += $item['piece']['width'] + $this->mm(self::GAP);
+            $x += $item['piece']['width'] * $k + $this->mm(self::GAP);
         }
         $this->height  += $this->rowHeight($this->row);
-        $this->width    = max($this->width, $this->rowWidth);
         $this->onSheet += count($this->row);
         $this->row = [];
         $this->rowWidth = 0.0;
@@ -225,9 +353,9 @@ final class Sheets
             $body .= "<g id=\"{$id}.{$layer}\" class=\"{$layer}\" inkscape:label=\"{$layer}\">{$elements}</g>";
         }
         $label = htmlspecialchars($item['name'], ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $move  = 'translate(' . round($dx, 4) . ' ' . round($dy, 4) . ')' . ($item['k'] === 1.0 ? '' : ' scale(' . round($item['k'], 6) . ')');
 
-        return "<g id=\"{$id}\" class=\"drawing\" inkscape:label=\"{$label}\" transform=\"translate("
-            . round($dx, 4) . ' ' . round($dy, 4) . ")\">{$item['piece']['metadata']}{$body}</g>";
+        return "<g id=\"{$id}\" class=\"drawing\" inkscape:label=\"{$label}\" transform=\"{$move}\">{$item['piece']['metadata']}{$body}</g>";
     }
 
     private function endSheet(): void
@@ -237,30 +365,28 @@ final class Sheets
         }
         $style = $this->drawings->style();
         $resolved = Style::resolve($style);
-        $height = $this->height;
         $bar = '';
-        $length = (float) ($resolved['scalebar']['length'] ?? ($this->scale > 1 ? 100 : 50));
         if ($resolved['scalebar']['visible']) {
+            $length = (float) ($resolved['scalebar']['length'] ?? ($this->scale > 1 ? 100 : 50));
+            // At the bottom left, in the margin the rows leave free
+            $y = $this->pageHeight - self::MARGIN - ($this->band() - self::GAP);
             $bar = '<g id="scalebar" inkscape:label="scalebar">'
-                . implode('', Renderer::bar($style, $this->scale, $this->mm(self::MARGIN + 2), $this->mm(self::MARGIN) + $height, $length))
+                . implode('', Renderer::bar($style, $this->scale, $this->mm(self::MARGIN + 2), $this->mm($y), $length))
                 . '</g>';
-            $height += $this->mm(self::GAP + $resolved['text']['size'] * 2);
         }
-        // As wide and as high as what is on it: one oversized drawing makes a larger sheet.
-        $width  = max($this->width, $length) + $this->mm(2 * self::MARGIN);
-        $height += $this->mm(2 * self::MARGIN);
 
         $this->sheets++;
-        $this->add(
+        // The page, exactly: the same size for every sheet
+        $this->sheetFiles[] = $this->add(
             sprintf('sheets/sheet_%02d.svg', $this->sheets),
             '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
             . ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 '
-            . round($width, 4) . ' ' . round($height, 4)
-            . '" width="' . round($width / $this->scale, 4) . 'mm" height="' . round($height / $this->scale, 4) . 'mm">'
+            . round($this->mm($this->pageWidth), 4) . ' ' . round($this->mm($this->pageHeight), 4)
+            . '" width="' . round($this->pageWidth, 4) . 'mm" height="' . round($this->pageHeight, 4) . 'mm">'
             . implode('', $this->groups) . $bar . '</svg>'
         );
         $this->groups = [];
-        $this->height = $this->width = 0.0;
+        $this->height = 0.0;
         $this->onSheet = 0;
     }
 }

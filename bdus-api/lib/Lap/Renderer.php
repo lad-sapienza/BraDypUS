@@ -68,20 +68,23 @@ final class Renderer
 
     /**
      * A drawing both as a file of its own and as a piece to be placed on a sheet (see Sheets): its
-     * layers without the scale bar, the rectangle around them and the height of its rim.
+     * layers without the scale bar, the rectangle around them and the height of its rim. With `$bar` the piece
+     * keeps its own scale bar, for a drawing that is not at the scale of the sheet.
      *
      * @return array{svg: string, piece: array{x: float, y: float, width: float, height: float,
      *               rim: float, metadata: string, layers: array<string, list<string>>}}
      * @throws LapException
      */
-    public static function withPiece(array $drawing, array $options = [], ?callable $image = null): array
+    public static function withPiece(array $drawing, array $options = [], ?callable $image = null, bool $bar = false): array
     {
         $renderer = new self($drawing);
         $svg = $renderer->render($options, $image);
         $layers = $renderer->layers;
-        unset($layers['scalebar']);
-        $xs = array_column($renderer->withoutBar, 0);
-        $ys = array_column($renderer->withoutBar, 1);
+        if (!$bar) {
+            unset($layers['scalebar']);
+        }
+        $xs = array_column($bar ? $renderer->extent : $renderer->withoutBar, 0);
+        $ys = array_column($bar ? $renderer->extent : $renderer->withoutBar, 1);
 
         return ['svg' => $svg, 'piece' => [
             'x'        => min($xs),

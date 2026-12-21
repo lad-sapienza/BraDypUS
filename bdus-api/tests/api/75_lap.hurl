@@ -270,6 +270,33 @@ HTTP 200
 [Asserts]
 jsonpath "$.code" == "lap_nothing_to_export"
 
+# The page: a format and an orientation from the known ones
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/sheets?scale=3&photo=0&format=A3&orientation=landscape
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "application/zip"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/sheets?scale=3&photo=0&format=A4&reduce=1
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "application/zip"
+header "X-Lap-Reduced" == "0"
+header "X-Lap-Oversize" == "0"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/sheets?format=A5
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "invalid_parameters"
+
+GET {{base_url}}/{{app_name}}/api/lap/lap_test/sheets?orientation=sideways
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "invalid_parameters"
+
 # ── 74f. The style of the drawings: try it, store it ─────────────────
 GET {{base_url}}/{{app_name}}/api/config/table/lap_test/lap/style
 Authorization: Bearer {{jwt}}

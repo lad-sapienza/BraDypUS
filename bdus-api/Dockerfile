@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y \
     default-mysql-client \
     unzip \
     git \
+    librsvg2-bin \
+    fonts-crosextra-carlito \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Enable mod_rewrite for .htaccess routing

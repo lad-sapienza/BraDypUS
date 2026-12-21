@@ -395,7 +395,7 @@ import ChronoDensityPanel     from '@/components/record/ChronoDensityPanel.vue'
 import RecordVersionsDrawer   from '@/components/record/RecordVersionsDrawer.vue'
 import DbActionMenu           from '@/components/dbactions/DbActionMenu.vue'
 import { useDbActions }       from '@/composables/useDbActions'
-import { validateField }      from '@/utils/fieldValidation'
+import { validateField, initialBoolean } from '@/utils/fieldValidation'
 import { isEditShortcut }     from '@/utils/recordShortcuts'
 import { editableRowFields }  from '@/utils/pluginRows'
 
@@ -806,7 +806,7 @@ function enterEditMode() {
   // A new record starts from what the group rules allow
   if (isNew.value) {
     (record.value.schema?.fields ?? []).forEach(f => {
-      if (f.name in editData.core) editData.core[f.name] = initialValue(f, editData.core[f.name])
+      if (f.name in editData.core) editData.core[f.name] = initialBoolean(f, initialValue(f, editData.core[f.name]))
     })
   }
 

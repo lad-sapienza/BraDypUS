@@ -12,6 +12,26 @@ const RE_REAL  = /^-?\d+(\.\d+)?$/          // decimal point only, no comma, no 
 const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
+ * Must the user give a value? Marked `required` in the configuration, or demanded by the
+ * database column itself (NOT NULL, no default: `db_required`).
+ */
+export function isMandatory(schema) {
+  return !!(schema.required || schema.db_required)
+}
+
+/**
+ * The value a new record starts with for a boolean field. A switch always shows yes or no, so a
+ * field left `null` would show "No" and still be sent as NULL, which a NOT NULL column refuses:
+ * start from the configured default, else from "no" when the column cannot be empty and has
+ * no default of its own (with one, the field is left out and the database default applies).
+ */
+export function initialBoolean(schema, value) {
+  if (schema.type !== 'boolean' || (value !== null && value !== undefined && value !== '')) return value
+  if (schema.def_value !== null && schema.def_value !== undefined && schema.def_value !== '') return schema.def_value
+  return schema.db_required ? '0' : value
+}
+
+/**
  * @param {object} schema  field schema (check[], required, min, max, max_length, pattern, type)
  * @param {*}      value
  * @returns {null | [string, ...any[]]}  null when valid, else [i18nKey, ...i18nArgs]
@@ -26,7 +46,7 @@ export function validateField(schema, value) {
     return isAllowed(schema, value) ? null : ['value_not_allowed']
   }
 
-  if (schema.required && isEmpty) return ['field_required']
+  if (isMandatory(schema) && isEmpty) return ['field_required']
   if (isEmpty) return null
 
   const s = String(value)

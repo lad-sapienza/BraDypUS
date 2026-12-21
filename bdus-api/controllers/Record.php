@@ -479,7 +479,7 @@ class Record extends \Bdus\Controller
     }
 
     try {
-      $schema = (new \Config\TableSchema($this->cfg))->describe($tb);
+      $schema = (new \Config\TableSchema($this->cfg, $this->db))->describe($tb);
 
       if ($id) {
         $isPlugin = (bool) $this->cfg->get("tables.{$tb}.is_plugin");

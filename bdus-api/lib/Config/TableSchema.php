@@ -15,7 +15,11 @@ namespace Config;
  */
 class TableSchema
 {
-  public function __construct(private readonly Config $cfg) {}
+  /**
+   * @param ?\DB\DBInterface $db  when given, the fields also say what the physical columns demand
+   *                               (`not_null`, `db_required`), see Record\ColumnInfo
+   */
+  public function __construct(private readonly Config $cfg, private readonly ?\DB\DBInterface $db = null) {}
 
   /**
    * Builds { fields: [...], plugins: { tb: { tb_id, label, fields, lap? } } }
@@ -53,6 +57,8 @@ class TableSchema
   public function fields(string $tb): array
   {
     $result = [];
+    $cols   = $this->db ? \Record\ColumnInfo::of($this->db, $tb) : [];
+    $auto   = $this->db ? AutoFields::names($this->cfg, $tb) : [];
     foreach ($this->cfg->get("tables.{$tb}.fields") ?: [] as $fld) {
       // Normalize check to a clean array of tokens.
       // Old configs use a space-separated string (e.g. "required int no_dupl");
@@ -83,6 +89,16 @@ class TableSchema
         'widget'        => $fld['widget'] ?? null,
         'options_source' => null,
       ];
+
+      // What the physical column demands, whatever the configuration says. `db_required`: the
+      // column is NOT NULL, has no default and is not filled by the server: the user must give it.
+      if ($this->db && isset($cols[$fld['name']])) {
+        $col = $cols[$fld['name']];
+        $schema['not_null']    = $col['notnull'];
+        $schema['db_required'] = $col['notnull'] && !$col['has_default']
+          && !in_array($fld['name'], ['id', 'creator', 'id_link', 'uuid', 'ext'], true)
+          && !in_array($fld['name'], $auto, true);
+      }
 
       if (($fld['type'] ?? null) === UserFields::TYPE) {
         $schema['options_source'] = ['type' => 'user'];

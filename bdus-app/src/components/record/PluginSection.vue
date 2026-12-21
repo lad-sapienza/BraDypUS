@@ -67,6 +67,7 @@ import FieldDisplay from './FieldDisplay.vue'
 import FieldEditor  from './FieldEditor.vue'
 import { useI18n }  from '@/i18n'
 import { widthToSpan } from './templateUtils.js'
+import { initialBoolean } from '@/utils/fieldValidation'
 
 const { t } = useI18n()
 
@@ -138,7 +139,7 @@ let _uid = 0
 
 function addRow() {
   const blank = { _uid: _uid++, _delete: false, _isNew: true, fields: {} }
-  editableFields.value.forEach(f => { blank.fields[f.name] = f.def_value ?? null })
+  editableFields.value.forEach(f => { blank.fields[f.name] = initialBoolean(f, f.def_value ?? null) })
   emit('update:editRows', [...props.editRows, blank])
 }
 

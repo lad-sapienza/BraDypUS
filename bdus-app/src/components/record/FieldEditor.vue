@@ -2,7 +2,7 @@
   <div class="field-editor" v-if="!schema.hide">
     <label class="field-label">
       {{ schema.label }}
-      <span v-if="schema.required" class="required-mark">*</span>
+      <span v-if="isMandatory(schema)" class="required-mark">*</span>
       <InfoCircleOutlined v-if="schema.help" :title="schema.help" class="field-help" />
     </label>
 
@@ -251,7 +251,7 @@ import { Input, Select as ASelect, Switch as ASwitch, Slider as ASlider, AutoCom
 import { useToast } from '@/composables/useNotify'
 import { api }     from '@/api'
 import { useI18n } from '@/i18n'
-import { validateField } from '@/utils/fieldValidation'
+import { validateField, isMandatory } from '@/utils/fieldValidation'
 import { normalizeOptions, selectedValues, withSelected, clearedToNull } from '@/utils/fieldOptions'
 import { asValue, isAllowed, isRestricted } from '@/utils/allowedValues'
 import CharPalette from './CharPalette.vue'

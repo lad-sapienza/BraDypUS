@@ -30,3 +30,20 @@ test('min / max / max_length / pattern / email / dates', () => {
   assert.deepEqual(validateField({ check: ['email'] }, 'x'), ['invalid_email'])
   assert.equal(validateField({ pattern: '(' }, 'x'), null) // bad regex ignored
 })
+
+import { isMandatory, initialBoolean } from '../src/utils/fieldValidation.js'
+
+test('a column the database cannot leave empty is mandatory, as if configured required', () => {
+  assert.equal(isMandatory({ required: false, db_required: true }), true)
+  assert.equal(isMandatory({ required: true }), true)
+  assert.equal(isMandatory({ required: false, db_required: false }), false)
+  assert.deepEqual(validateField({ type: 'text', db_required: true, check: [] }, ''), ['field_required'])
+})
+
+test('a new boolean starts from the default, else from "no" when its column demands a value', () => {
+  assert.equal(initialBoolean({ type: 'boolean', db_required: true }, null), '0')
+  assert.equal(initialBoolean({ type: 'boolean', db_required: true, def_value: '1' }, null), '1')
+  assert.equal(initialBoolean({ type: 'boolean', db_required: false }, null), null)
+  assert.equal(initialBoolean({ type: 'boolean', db_required: true }, '1'), '1')
+  assert.equal(initialBoolean({ type: 'text', db_required: true }, null), null)
+})

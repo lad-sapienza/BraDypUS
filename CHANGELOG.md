@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   endpoint answers `db_not_null`, `db_unique`, `db_foreign_key`, `db_check` or `db_invalid_value`, with the
   field's name and label when the database says which (never the value or the SQL), and the app shows them
   translated.
+- **The record form knows what the database column demands.** The schema of a table now says, per field,
+  `not_null` and `db_required` (NOT NULL, no default, not filled by the server). Such a field gets the red
+  asterisk and the "required" check in the form even when the configuration does not mark it. A new boolean
+  starts from its configured default, or from "No" when its column cannot be empty: until now the switch showed
+  "No" while the field was sent as NULL, and the save failed on a `NOT NULL` boolean.
 
 ## [5.37.2] - 2026-12-20
 

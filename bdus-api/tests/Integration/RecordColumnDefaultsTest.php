@@ -134,4 +134,28 @@ class RecordColumnDefaultsTest extends BdusTestCase
             $this->assertSame('db_invalid_value', $got['code'] ?? null);
         }
     }
+
+    public function testSchemaSaysWhatTheColumnsDemand(): void
+    {
+        foreach (['df_flag' => 'boolean', 'df_qty' => 'text'] as $name => $type) {
+            static::$db->query(
+                "INSERT INTO bdus_cfg_fields (table_name, name, label, type, db_type, sort) VALUES ('items', ?, ?, ?, 'INTEGER', 99)",
+                [$name, $name, $type],
+                'boolean'
+            );
+        }
+        try {
+            $fields = [];
+            foreach ((new \Config\TableSchema($this->cfg(), static::$db))->fields('items') as $f) {
+                $fields[$f['name']] = $f;
+            }
+            $this->assertTrue($fields['df_flag']['not_null']);
+            $this->assertFalse($fields['df_flag']['db_required'], 'a default exists');
+            $this->assertFalse($fields['df_qty']['not_null']);
+            $this->assertFalse($fields['df_qty']['db_required']);
+            $this->assertArrayNotHasKey('not_null', (new \Config\TableSchema($this->cfg()))->fields('items')[0], 'no database, no column facts');
+        } finally {
+            static::$db->query("DELETE FROM bdus_cfg_fields WHERE table_name = 'items' AND name IN ('df_flag','df_qty')", [], 'boolean');
+        }
+    }
 }

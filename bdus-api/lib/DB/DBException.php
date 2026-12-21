@@ -41,6 +41,59 @@ class DBException extends \Exception
     }
 
     /**
+     * What kind of constraint the database refused, so the user can be told in words instead of
+     * "Database error": `db_not_null`, `db_unique`, `db_foreign_key`, `db_check`, `db_invalid_value`;
+     * null for any other error (and for a rule written by the database designer, see getRuleMessage()).
+     * The refused column is named when the engine says which: never the value, never the SQL.
+     *
+     * @return array{code: string, column: ?string}|null
+     */
+    public function classify(): ?array
+    {
+        $prev = $this->getPrevious();
+        if (!$prev instanceof \PDOException) {
+            return null;
+        }
+        $state = (string) ($prev->errorInfo[0] ?? $prev->getCode());
+        $drv   = (int) ($prev->errorInfo[1] ?? 0);
+        $msg   = (string) ($prev->errorInfo[2] ?? $prev->getMessage());
+
+        $code = match (true) {
+            $state === '23502', in_array($drv, [1048, 1364], true),
+                stripos($msg, 'NOT NULL constraint failed') !== false => 'db_not_null',
+            $state === '23505', $drv === 1062,
+                stripos($msg, 'UNIQUE constraint failed') !== false,
+                stripos($msg, 'PRIMARY KEY constraint failed') !== false => 'db_unique',
+            $state === '23503', in_array($drv, [1451, 1452], true),
+                stripos($msg, 'FOREIGN KEY constraint failed') !== false => 'db_foreign_key',
+            $state === '23514', in_array($drv, [3819, 4025], true),
+                stripos($msg, 'CHECK constraint failed') !== false => 'db_check',
+            in_array($state, ['22P02', '22003', '22007', '22008', '22P05'], true),
+                in_array($drv, [1264, 1265, 1292, 1366], true) => 'db_invalid_value',
+            default => null,
+        };
+        if ($code === null) {
+            return null;
+        }
+
+        $column = null;
+        foreach ([
+            '/\bcolumn "([^"]+)"/i',                   // PostgreSQL not-null / type errors
+            '/\bKey \(([^,)=]+)\)=/',                  // PostgreSQL unique / foreign key: a single column
+            "/\bColumn '([^']+)'/i",                   // MySQL 1048
+            "/\bField '([^']+)' doesn't have/i",       // MySQL 1364
+            "/\bfor column (?:[`']?\w+[`']?\.)*[`']?(\w+)/i", // MySQL 1366 and friends: `db`.`tb`.`col` -> col
+            '/constraint failed: (?:\w+\.)?(\w+)\s*$/i', // SQLite: a single column
+        ] as $re) {
+            if (preg_match($re, $msg, $m)) {
+                $column = $m[1];
+                break;
+            }
+        }
+        return ['code' => $code, 'column' => $column];
+    }
+
+    /**
      * Message of a user-defined database rule (trigger SIGNAL / RAISE
      * EXCEPTION), or null for any other database error.
      */

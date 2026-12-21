@@ -1153,6 +1153,11 @@ paths:
         default, the empty value is a `required` error for that field, and so is a NOT NULL
         column without default that a new record leaves out. When the column has a default, an
         empty value on create leaves the default in place (on update it is a `required` error).
+
+        A constraint the database refuses at write time is reported as `db_not_null`,
+        `db_unique`, `db_foreign_key`, `db_check` or `db_invalid_value` (with `field` and
+        `label` when the database names a column of the table); a rule raised by a trigger is
+        `db_rule_violation`, a too long text `db_value_too_long`; anything else `error_saved`.
         A new plugin row is always linked to the record being saved: an `id_link`
         sent by the client is ignored. If a step after the record itself fails on
         create, the record is removed again.

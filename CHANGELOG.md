@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default and missing from a new record is reported as required too, even when the configuration does not mark
   it. An empty value in a numeric or date column that the configuration declares TEXT is stored as NULL
   (PostgreSQL refused `''` there). The column types are read from the database (`Record\ColumnInfo`).
+- **Database refusals are explained.** A save refused by the database (NOT NULL, UNIQUE, foreign key, CHECK,
+  a value the column cannot hold) no longer ends in "Error. It is not possible to save the data": the record
+  endpoint answers `db_not_null`, `db_unique`, `db_foreign_key`, `db_check` or `db_invalid_value`, with the
+  field's name and label when the database says which (never the value or the SQL), and the app shows them
+  translated.
 
 ## [5.37.2] - 2026-12-20
 

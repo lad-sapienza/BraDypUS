@@ -94,4 +94,44 @@ class RecordColumnDefaultsTest extends BdusTestCase
         $this->assertNull($row['df_qty']);
         $this->assertNull(\Record\ColumnValue::forColumn($this->cfg(), 'items', 'df_qty', '', static::$db));
     }
+
+    private function classifyOf(callable $fn): ?array
+    {
+        try {
+            $fn();
+        } catch (\DB\DBException $e) {
+            return $e->classify();
+        }
+        return null;
+    }
+
+    public function testRealEngineErrorsAreClassified(): void
+    {
+        // NOT NULL, explicit NULL (the default does not apply): the column is named
+        $got = $this->classifyOf(fn() => static::$db->query(
+            'INSERT INTO items (name, df_flag) VALUES (?, NULL)', ['nn'], 'boolean'
+        ));
+        $this->assertSame('db_not_null', $got['code'] ?? null);
+        $this->assertSame('df_flag', $got['column'] ?? null);
+
+        // UNIQUE
+        static::$db->query('CREATE UNIQUE INDEX df_uq ON items (df_qty)', [], 'boolean');
+        try {
+            static::$db->query('INSERT INTO items (name, df_qty) VALUES (?, 777001)', ['u1'], 'boolean');
+            $got = $this->classifyOf(fn() => static::$db->query(
+                'INSERT INTO items (name, df_qty) VALUES (?, 777001)', ['u2'], 'boolean'
+            ));
+            $this->assertSame('db_unique', $got['code'] ?? null);
+        } finally {
+            static::$db->query('DROP INDEX df_uq' . (static::$db->getEngine() === 'mysql' ? ' ON items' : ''), [], 'boolean');
+        }
+
+        // a value the column cannot hold (SQLite stores anything)
+        if (static::$db->getEngine() !== 'sqlite') {
+            $got = $this->classifyOf(fn() => static::$db->query(
+                'INSERT INTO items (name, df_qty) VALUES (?, ?)', ['bad', 'abc'], 'boolean'
+            ));
+            $this->assertSame('db_invalid_value', $got['code'] ?? null);
+        }
+    }
 }

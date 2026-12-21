@@ -197,8 +197,32 @@ class Save
       if ($e instanceof \DB\DBException && $e->isValueTooLong()) {
         return ['status' => 'error', 'code' => 'db_value_too_long', 'detail' => 'A text value is longer than its database column allows'];
       }
+      // A constraint the interface does not know about (NOT NULL, UNIQUE, FK, CHECK, a value the
+      // column cannot hold): say which kind, and which field when the database names it and the
+      // table's configuration has it.
+      $kind = $e instanceof \DB\DBException ? $e->classify() : null;
+      if ($kind !== null) {
+        $res = ['status' => 'error', 'code' => $kind['code']];
+        $fld = $kind['column'] !== null ? $this->fieldOf($tb, $kind['column']) : null;
+        if ($fld !== null) {
+          $res['field'] = $fld['name'];
+          $res['label'] = $fld['label'] ?? $fld['name'];
+        }
+        return $res;
+      }
       return ['status' => 'error', 'code' => 'error_saved', 'detail' => $e->getMessage()];
     }
+  }
+
+  /** The configuration of column $column of $tb (or of one of its plugin tables), or null. */
+  private function fieldOf(mixed $tb, string $column): ?array
+  {
+    foreach ($this->cfg->get("tables.{$tb}.fields") ?: [] as $fld) {
+      if (($fld['name'] ?? null) === $column) {
+        return $fld;
+      }
+    }
+    return null;
   }
 
   /**

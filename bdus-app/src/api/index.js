@@ -403,6 +403,9 @@ function responseMessage(res, t, ...args) {
   // Message raised on purpose by a database trigger (SIGNAL / RAISE EXCEPTION):
   // `detail` is either a translation key the app knows or plain text.
   if (key === 'db_rule_violation') return res.detail ? t(res.detail) : t(key)
+  // A constraint of the database refused the save (not null, unique, foreign key, check, bad
+  // value): the field is named when the server knew it.
+  if (key.startsWith('db_') && res.label) return `${t(key)}: ${res.label}`
   return t(key, ...args)
 }
 

@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.38.2] - 2026-12-22
+
 ### Fixed
 
 - **LAP drawings: the mirrored contour showed what the rim hides.** The underside of an overhanging rim was

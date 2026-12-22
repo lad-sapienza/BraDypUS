@@ -20,7 +20,7 @@
  * No route map or controller/method translation layer.
  */
 
-import { getToken, setToken, clearToken, needsRefresh } from '@/token'
+import { getToken, setToken, clearToken, needsRefresh, decodePayload } from '@/token'
 
 /**
  * Base URL of the PHP backend.
@@ -153,9 +153,13 @@ function _bearer() {
 }
 
 // ── 401 handler ──────────────────────────────────────────────────────────────
+// Back to the login of the application the session belonged to, with a notice when a session
+// existed (it ran out or was revoked), so the user is told why instead of finding a blank page.
 function _handle401() {
+  const app = decodePayload()?.app
+  const had = !!getToken()
   clearToken()
-  window.location.assign('/login')
+  window.location.assign((app ? `/${app}/login` : '/login') + (had ? '?expired=1' : ''))
 }
 
 // ── 409 / major_upgrade_required handler ─────────────────────────────────────

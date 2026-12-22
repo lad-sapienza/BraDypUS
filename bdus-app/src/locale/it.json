@@ -766,6 +766,7 @@
   "welcome_md_hint": "Sono supportati Markdown e HTML",
   "welcome_back": "Benvenuto, %s",
   "open": "Apri",
+  "session_expired": "La sessione è scaduta. Accedi di nuovo.",
   "logout": "Esci",
   "nav_general": "Generale",
   "nav_data": "Dati",

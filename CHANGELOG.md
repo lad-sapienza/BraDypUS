@@ -5,6 +5,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page left open after the session expired looked frozen.** Filters, dialogs and menus that need no server
+  call kept opening and closing while nothing loaded; only a reload led to the login. The app now checks the
+  token every 15 seconds and when the tab comes back to the foreground, and on expiry sends the user to the
+  login of the same application with the notice "Your session has expired". A `401` from the API does the same
+  (it used to land on the bare `/login`, losing the application).
+
 ## [5.38.0] - 2026-12-21
 
 ### Added

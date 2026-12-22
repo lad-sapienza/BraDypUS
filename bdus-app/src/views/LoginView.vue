@@ -155,6 +155,7 @@
             />
           </div>
 
+          <AAlert v-if="route.query.expired && !error" type="warning" :message="t('session_expired')" :closable="false" show-icon />
           <AAlert v-if="error" type="error" :message="error" :closable="false" show-icon />
 
           <AButton type="primary" html-type="submit" block :loading="loading" :disabled="!form.email || !form.password">

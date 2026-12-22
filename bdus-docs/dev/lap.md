@@ -96,7 +96,7 @@ LAP was read; this is the list to show its authors):
 
 | Element | Rule |
 |---|---|
-| Mirrored contour | outer way round the profile, from `Rim_Point` (or the top vertex nearest the radius) to `Bottom_Point` (or the lowest vertex); only with a radius |
+| Mirrored contour | outer way round the profile, from `Rim_Point` (or the top vertex nearest the radius) to `Bottom_Point` (or the lowest vertex); only with a radius. What has another part of it farther from the axis at the same height (the underside of an overhanging rim) is left out, except the end under a preserved or flat base |
 | Axis | at x = 0 over the height of the profile; on a side not preserved (no rim, no bottom) a 3 mm mark, a gap and a 3 mm stroke |
 | Rim line | with a rim: from the radius on one side to 5 mm short of it on the section side |
 | Base line | with a bottom: across the axis at the lowest point |

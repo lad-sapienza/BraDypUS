@@ -5,6 +5,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **LAP drawings: the mirrored contour showed what the rim hides.** The underside of an overhanging rim was
+  drawn across the projection of the rim. What has another part of the contour farther from the axis at the
+  same height is now left out, as seen from outside the vessel; the line jumps level to where it shows again.
+  The underside of a preserved base is unchanged. Drawings are drawn on request: nothing to import again.
+
 ## [5.38.1] - 2026-12-22
 
 ### Fixed

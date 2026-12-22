@@ -33,6 +33,7 @@ final class Renderer
     private const BREAK_GAP   = 3.0;     // object mm, as the LAP, when neither style nor drawing say
     private const BREAK_LEN   = 3.0;
     private const RIM_GAP     = 5.0;
+    private const LEVEL       = 0.5;     // object mm under which the end of the contour counts as flat
 
     /** @var list<array{0: float, 1: float}> every point the page must contain */
     private array $extent = [];
@@ -154,7 +155,18 @@ final class Renderer
         !$photoInFront && $this->emit('photos', $photos);
 
         $this->section($profile);
-        $mirrored && $this->polyline('contour', $mirrored);
+        if ($mirrored) {
+            // Under a preserved base, from the lowest point inwards to the base point, the contour is
+            // kept whole: the base line ends there, and cutting it would leave a hole between the two. So is
+            // an end that rises by next to nothing, which is only the tracing of a flat bottom.
+            $lowest = $bottom || $base - end($mirrored)[1] < self::LEVEL
+                ? (int) array_search(max(array_column($mirrored, 1)), array_column($mirrored, 1), true)
+                : count($mirrored) - 1;
+            $this->polyline('contour', array_merge(
+                self::seen(array_slice($mirrored, 0, $lowest + 1)),
+                array_slice($mirrored, $lowest + 1)
+            ));
+        }
 
         if ($radius > 0) {
             $this->axis($top, $base, $rim, $bottom, $settings);
@@ -267,6 +279,82 @@ final class Renderer
         $outer = $distance($paths[0]) >= $distance($paths[1]) ? $paths[0] : $paths[1];
 
         return array_map(static fn(array $p): array => [-$p[0], $p[1]], $outer);
+    }
+
+    /**
+     * The contour as seen from outside the vessel: what has another part of the contour farther from the
+     * axis at the same height is behind it (the underside of an overhanging rim) and is left out, as the
+     * LAP does. The line jumps level from where it disappears to where it shows again.
+     *
+     * @param list<array{0: float, 1: float}> $path the mirrored contour, x being the distance from the axis
+     * @return list<array{0: float, 1: float}>
+     */
+    private static function seen(array $path): array
+    {
+        $levels = array_values(array_unique(array_column($path, 1)));
+        sort($levels);
+        $level = array_flip(array_map('strval', $levels));
+        // The segment is a straight line, hence its x at any height it spans.
+        $x = static fn(int $i, float $y): float => $path[$i][0]
+            + ($path[$i + 1][0] - $path[$i][0]) * ($y - $path[$i][1]) / ($path[$i + 1][1] - $path[$i][1]);
+
+        // For each band between two heights of the vertices, the outermost segment. The segments belong
+        // to one side of a polygon and do not cross, so it is the same all through the band.
+        $outermost = $middles = [];
+        for ($i = 0; $i < count($path) - 1; $i++) {
+            $a = $level[(string) $path[$i][1]];
+            $b = $level[(string) $path[$i + 1][1]];
+            for ($band = min($a, $b); $band < max($a, $b); $band++) {
+                $middle = $x($i, ($levels[$band] + $levels[$band + 1]) / 2);
+                if (!isset($outermost[$band]) || $middle > $middles[$band]) {
+                    [$outermost[$band], $middles[$band]] = [$i, $middle];
+                }
+            }
+        }
+
+        $out = [];
+        $add = static function (float $px, float $py) use (&$out): void {
+            if (!$out || abs(end($out)[0] - $px) > 1e-6 || abs(end($out)[1] - $py) > 1e-6) {
+                $out[] = [$px, $py];
+            }
+        };
+        for ($i = 0; $i < count($path) - 1; $i++) {
+            [[$x0, $y0], [$x1, $y1]] = [$path[$i], $path[$i + 1]];
+            if ($y0 === $y1) {
+                // A level stretch is hidden as far as the contour goes on both above and below it.
+                $at = $level[(string) $y0];
+                $behind = isset($outermost[$at - 1], $outermost[$at])
+                    ? min($x($outermost[$at - 1], $y0), $x($outermost[$at], $y0))
+                    : -INF;
+                if (max($x0, $x1) > $behind) {
+                    $add(max($x0, $behind), $y0);
+                    $add(max($x1, $behind), $y1);
+                }
+                continue;
+            }
+            $a = $level[(string) $y0];
+            $b = $level[(string) $y1];
+            $step = $b <=> $a;
+            // The bands of the segment, in the direction of the contour; consecutive ones are one stretch.
+            $from = null;
+            for ($n = $a; $n !== $b; $n += $step) {
+                $band = $step > 0 ? $n : $n - 1;
+                if ($outermost[$band] !== $i) {
+                    continue;
+                }
+                if ($from === null) {
+                    $from = $levels[$n];
+                    $add($x($i, $from), $from);
+                }
+                $next = $n + $step;
+                if ($next === $b || $outermost[$step > 0 ? $next : $next - 1] !== $i) {
+                    $add($x($i, $levels[$next]), $levels[$next]);
+                    $from = null;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** The axis of the vessel, with a break mark on the side that is not preserved. */

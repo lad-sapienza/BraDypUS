@@ -72,6 +72,27 @@ class RendererTest extends TestCase
         $this->assertContains('20.0', $this->texts($this->svg($this->drawing())));
     }
 
+    public function testWhatAnOverhangingRimHidesIsLeftOutOfTheMirroredContour(): void
+    {
+        // A lip 10 mm deep: down its face, level inwards, up its underside, then down the neck
+        $profile = 'POLYGON((-100 0, -100 10, -98 10, -94 5, -90 8, -80 20, -84 20, -100 0))';
+        $drawing = $this->drawing(['Profile' => F::geometry($profile), 'Bottom_Point' => F::geometry('POINT(-80 20)')]);
+
+        // The underside is behind the face: the line jumps level to where the neck shows below the lip
+        $this->assertContains('100 0 100 10 98 10 88.333333 10 80 20', $this->lines($this->svg($drawing)));
+    }
+
+    public function testTheUndersideOfAPreservedBaseStaysWhole(): void
+    {
+        // A foot: down to its edge, then slightly up and inwards to the base point
+        $profile = 'POLYGON((-100 0, -90 20, -80 19, -84 17, -100 0))';
+        $drawing = $this->drawing([
+            'Profile' => F::geometry($profile), 'Bottom' => 1, 'Bottom_Point' => F::geometry('POINT(-80 19)'),
+        ]);
+
+        $this->assertContains('100 0 90 20 80 19', $this->lines($this->svg($drawing)));
+    }
+
     public function testWithoutRadiusOnlyTheSectionIsDrawn(): void
     {
         $svg = $this->svg($this->drawing(['Radius' => null]));

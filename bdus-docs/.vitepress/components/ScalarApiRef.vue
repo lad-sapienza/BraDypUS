@@ -1,5 +1,6 @@
 <template>
-  <div ref="container" />
+  <!-- vp-raw: stops VitePress intercepting the in-page #anchor clicks of Scalar's sidebar -->
+  <div ref="container" class="vp-raw" />
 </template>
 
 <script setup>

@@ -6947,7 +6947,7 @@ paths:
       operationId: getZoteroLibs
       tags: [zotero]
       summary: List configured Zotero libraries
-      description: Returns all libraries; `api_key` is redacted (replaced by `has_api_key`). Admin only.
+      description: Returns all libraries; `api_key` is redacted (replaced by `has_api_key`). Needs the right to edit at least one table (the library picker of the record), not admin.
       responses:
         '200':
           description: Library list

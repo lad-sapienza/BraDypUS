@@ -286,7 +286,7 @@ class Router
         'Bdus\\Controllers\\FreeSql::runSql'                      => 'super_admin',
 
         // ── Zotero integration ────────────────────────────────────────────────
-        'Bdus\\Controllers\\Zotero::getLibs'                       => 'admin',
+        'Bdus\\Controllers\\Zotero::getLibs'                       => 'edit',
         'Bdus\\Controllers\\Zotero::addLib'                        => 'admin',
         'Bdus\\Controllers\\Zotero::deleteLib'                     => 'admin',
         'Bdus\\Controllers\\Zotero::search'                        => 'edit',

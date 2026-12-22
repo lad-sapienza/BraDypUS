@@ -5,7 +5,7 @@ namespace Tests\Integration;
 use Tests\Support\BdusTestCase;
 
 /**
- * Table-less edit gates (charts, Zotero search, Pleiades, GeoFace colour field)
+ * Table-less edit gates (charts, Zotero libraries and search, Pleiades, GeoFace colour field)
  * for a user at level Enter (39): a group that may update the table opens them,
  * a read-only group or no group does not.
  */
@@ -13,6 +13,7 @@ class EnterGroupEditGateTest extends BdusTestCase
 {
     private const CALLS = [
         ['Chart', 'saveChart'],
+        ['Zotero', 'getLibs'],
         ['Zotero', 'search'],
         ['Pleiades', 'search'],
         ['Pleiades', 'getPlace'],

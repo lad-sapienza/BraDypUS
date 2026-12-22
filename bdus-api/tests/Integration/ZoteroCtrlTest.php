@@ -150,9 +150,22 @@ class ZoteroCtrlTest extends BdusTestCase
         $this->assertFalse($res['libs'][0]['has_api_key']);
     }
 
-    public function testGetLibsRequiresAdminPrivilege(): void
+    public function testGetLibsAllowedToWhoCanEditSomeTable(): void
     {
         $this->setPrivilege(25); // edit, not admin
+        $ctrl = $this->makeController('Bdus\\Controllers\\Zotero');
+        $res  = $this->callController($ctrl, 'getLibs');
+        $this->setPrivilege(1);
+
+        $this->assertSame('success', $res['status']);
+        foreach ($res['libs'] as $lib) {
+            $this->assertArrayNotHasKey('api_key', $lib);
+        }
+    }
+
+    public function testGetLibsDeniedToReadOnly(): void
+    {
+        $this->setPrivilege(30); // read
         $ctrl = $this->makeController('Bdus\\Controllers\\Zotero');
         $res  = $this->callController($ctrl, 'getLibs');
         $this->setPrivilege(1);

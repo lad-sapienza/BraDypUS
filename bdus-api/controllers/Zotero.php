@@ -39,7 +39,9 @@ class Zotero extends \Bdus\Controller
      */
     public function getLibs(): void
     {
-        if (!\Auth\Authorization::can('admin')) {
+        // Same gate as search(): whoever may add a reference must be able to pick the library
+        // (the key never leaves the server, see Links::libs()).
+        if (!\Auth\Authorization::canOnSomeTable('edit')) {
             $this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
             return;
         }

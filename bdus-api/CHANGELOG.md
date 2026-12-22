@@ -5,6 +5,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.38.1] - 2026-12-22
+
+### Fixed
+
+- **Zotero: users who may edit could not pick a library.** `GET /api/zotero/libs` needed admin, so the
+  "add reference" dialog of a record had an empty library menu for an Enter user in a writer group (or any
+  non-admin editor), while search was open to them. It now follows the gate of search (the right to edit at
+  least one table); adding and deleting libraries stays admin only, and the API key is still never returned.
+- **A page left open after the session expired looked frozen.** Filters, dialogs and menus that need no server
+  call kept opening and closing while nothing loaded; only a reload led to the login. The app now checks the
+  token every 15 seconds and when the tab comes back to the foreground, and on expiry sends the user to the
+  login of the same application with the notice "Your session has expired". A `401` from the API does the same
+  (it used to land on the bare `/login`, losing the application).
+
 ## [5.38.0] - 2026-12-21
 
 ### Added

@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.38.3] - 2026-12-24
+
 ### Added
 
 - **Snow on the login page** from 1 December to 15 January. It does not take clicks and stays off when the

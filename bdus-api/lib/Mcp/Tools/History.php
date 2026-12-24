@@ -29,7 +29,7 @@ class History extends Base
         return [
             'title'       => 'Record history',
             'description' => 'With `table` and `id`: the versions saved for the record, newest first (each is the state '
-                . 'before a change; `create` marks the creation and holds no state). Adding `version`: that state, and the fields that differ from the record as it is '
+                . 'before a change; `author` is the name of the user, or the label of the API key when `author_is_key`; `create` marks the creation and holds no state). Adding `version`: that state, and the fields that differ from the record as it is '
                 . 'now (`then` / `now`). `now` is null for every field when the record has been deleted.',
             'inputSchema' => [
                 'type'       => 'object',
@@ -71,10 +71,12 @@ class History extends Base
                 'versions' => array_map(fn($r) => [
                     'version'   => (int) $r['id'],
                     'user_id'   => (int) $r['userid'] ?: null,
+                    'author'    => $r['author'],
+                    'author_is_key' => $r['author_is_key'],
                     'time'      => $this->time($r['time']),
                     'operation' => $r['operation'],
                     'channel'   => $r['channel'] ?? null,
-                ], $rows),
+                ], \Record\Authors::add($ctx->db, $rows)),
             ];
         }
 
@@ -87,7 +89,7 @@ class History extends Base
         if (!$rows) {
             throw new ToolError('version_not_found');
         }
-        $ver  = $rows[0];
+        $ver  = \Record\Authors::add($ctx->db, $rows)[0];
         $then = json_decode((string) $ver['content'], true) ?: [];
         $core = is_array($then['core'] ?? null) ? $then['core'] : [];
 
@@ -115,6 +117,8 @@ class History extends Base
             'id'        => $id,
             'version'   => (int) $ver['id'],
             'user_id'   => (int) $ver['userid'] ?: null,
+            'author'    => $ver['author'],
+            'author_is_key' => $ver['author_is_key'],
             'time'      => $this->time($ver['time']),
             'operation' => $ver['operation'],
             'channel'   => $ver['channel'] ?? null,

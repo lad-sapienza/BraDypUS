@@ -5,6 +5,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The history names who made a change.** Version drawer, history page, deleted records, dashboard activity
+  and the MCP `history` tool show the user name, or for changes made with an API key the label of the key
+  (they showed the user id, `0` for a key). Responses gain `author` and `author_is_key`. The history page can
+  be filtered by name or key label.
+- **An API key that appears in the history cannot be deleted** (`api_key_has_history`); it can be revoked.
+
 ## [5.38.2] - 2026-12-22
 
 ### Fixed

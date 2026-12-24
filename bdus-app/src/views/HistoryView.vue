@@ -46,7 +46,10 @@
         @change="onTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'content'">
+          <template v-if="column.key === 'user'">
+            {{ authorLabel(t, record.author, record.author_is_key, record.user) }}
+          </template>
+          <template v-else-if="column.key === 'content'">
             <span class="content-preview">{{ truncate(record.content) }}</span>
           </template>
         </template>
@@ -83,6 +86,7 @@ import AppLayout  from '@/components/AppLayout.vue'
 import { Table as ATable, Button as AButton, Input as AInput } from 'ant-design-vue'
 import { api }    from '@/api'
 import { useI18n } from '@/i18n'
+import { authorLabel } from '@/utils/author'
 
 const { t }   = useI18n()
 const toast   = useToast()
@@ -90,7 +94,7 @@ const { responseMessage } = api
 
 const columns = computed(() => [
   { title: t('history_col_time'),    dataIndex: 'time',    key: 'time',    width: 160 },
-  { title: t('history_col_user'),    dataIndex: 'user',    key: 'user',    width: 128 },
+  { title: t('history_col_user'),    dataIndex: 'user',    key: 'user',    width: 200 },
   { title: t('history_col_tb'),      dataIndex: 'tb',      key: 'tb',      width: 160 },
   { title: t('history_col_rowid'),   dataIndex: 'rowid',   key: 'rowid',   width: 80 },
   { title: t('history_col_content'), key: 'content' },

@@ -315,7 +315,8 @@ class Api extends \Bdus\Controller
     }
 
     /**
-     * POST { id } — permanently delete an API key record.
+     * POST { id } — permanently delete an API key record. A key that appears in the
+     * record history cannot be deleted (`api_key_has_history`): revoke it.
      *
      * Response: { status: 'success', code: 'ok_api_key_deleted' }
      */
@@ -337,6 +338,16 @@ class Api extends \Bdus\Controller
         }
 
         $manage = new Manage($this->db);
+
+        // The history names the author of a change after the key: a key that wrote
+        // something can be revoked, not deleted.
+        if ($manage->columnExists('bdus_versions', 'key_id')
+            && $this->db->query('SELECT id FROM bdus_versions WHERE key_id = ? LIMIT 1', [$id], 'read')
+        ) {
+            $this->returnJson(['status' => 'error', 'code' => 'api_key_has_history']);
+            return;
+        }
+
         $manage->deleteRow('bdus_api_keys', $id);
 
         $this->returnJson(['status' => 'success', 'code' => 'ok_api_key_deleted']);

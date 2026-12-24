@@ -433,19 +433,19 @@ final class Blocks
                 }
                 $values[] = (int) ($cfg['limit'] ?? 10);
                 $rows = $this->db->query(
-                    "SELECT id, userid, time, tb, rowid, operation FROM bdus_versions WHERE {$where} ORDER BY id DESC LIMIT ?",
+                    "SELECT id, userid, key_id, time, tb, rowid, operation FROM bdus_versions WHERE {$where} ORDER BY id DESC LIMIT ?",
                     $values,
                     'read'
                 ) ?: [];
-                $names = [];
+                $rows = \Record\Authors::add($this->db, $rows);
                 foreach ($rows as &$r) {
-                    $uid = (int) $r['userid'];
-                    $names[$uid] ??= $this->db->query('SELECT name FROM bdus_users WHERE id = ?', [$uid], 'read')[0]['name'] ?? null;
-                    $r['user']     = $names[$uid];
-                    $r['tb_label'] = $this->cfg->get("tables.{$r['tb']}.label") ?: $r['tb'];
-                    $r['time']     = (int) $r['time'];
-                    unset($r['userid']);
+                    $r['user']        = $r['author'];
+                    $r['user_is_key'] = $r['author_is_key'];
+                    $r['tb_label']    = $this->cfg->get("tables.{$r['tb']}.label") ?: $r['tb'];
+                    $r['time']        = (int) $r['time'];
+                    unset($r['userid'], $r['key_id'], $r['author'], $r['author_is_key']);
                 }
+                unset($r);
                 return ['available' => true, 'rows' => $rows];
         }
         return ['available' => false, 'reason' => 'block_error'];

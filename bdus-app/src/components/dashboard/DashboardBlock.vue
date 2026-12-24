@@ -72,7 +72,7 @@
         <ul v-if="data.rows.length" class="dash-activity">
           <li v-for="r in data.rows" :key="r.id">
             <a @click.prevent="openRecord(r.rowid, r.tb)">{{ r.tb_label }} #{{ r.rowid }}</a>
-            <span class="dash-muted"> · {{ r.user ?? '—' }} · {{ formatTime(r.time) }}</span>
+            <span class="dash-muted"> · {{ authorLabel(t, r.user, r.user_is_key) }} · {{ formatTime(r.time) }}</span>
           </li>
         </ul>
         <div v-else class="dash-muted">{{ t('block_no_rows') }}</div>
@@ -93,6 +93,7 @@ import {
 import ChartResult from '@/components/ChartResult.vue'
 import { api } from '@/api'
 import { useI18n } from '@/i18n'
+import { authorLabel } from '@/utils/author'
 import { resolveIcon } from '@/utils/icons'
 import { MODULES, blockTitle, savedSearchRoute } from '@/utils/dashboard'
 

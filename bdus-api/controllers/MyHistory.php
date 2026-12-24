@@ -17,7 +17,8 @@ class MyHistory extends \Bdus\Controller
    * GET ?obj=myHistory_ctrl&method=getHistory
    *     &page=1&per_page=50&tb=TABLE&user=USER
    *
-   * Response: { total: int, data: [{ id, user, time, tb, rowid, content, editsql, editvalues }] }
+   * Response: { total: int, data: [{ id, user, author, author_is_key, time, tb, rowid, content, editsql, editvalues }] }
+   * `user` filters by user id, or by part of a user name or API key label.
    */
   public function getHistory(): void
   {
@@ -40,8 +41,9 @@ class MyHistory extends \Bdus\Controller
       $values[] = $tb;
     }
     if ($user !== '') {
-      $where   .= ' AND userid LIKE ?';
-      $values[] = "%{$user}%";
+      [$userSql, $userValues] = \Record\Authors::condition($this->db, $user);
+      $where .= $userSql;
+      $values = array_merge($values, $userValues);
     }
 
     // Level Reader and above keep the whole history; below that, only what the groups let them read.
@@ -57,7 +59,7 @@ class MyHistory extends \Bdus\Controller
 
       $offset = ($page - 1) * $perPage;
       $rows   = $this->db->query(
-        "SELECT id, userid AS user, time, tb, rowid, content, editsql, editvalues
+        "SELECT id, userid AS user, time, tb, rowid, content, editsql, editvalues, key_id
            FROM {$vTb}
           WHERE {$where}
           ORDER BY id DESC
@@ -72,6 +74,9 @@ class MyHistory extends \Bdus\Controller
           $row['time'] = $d->format('Y-m-d H:i:s');
         }
       }
+
+      unset($row);
+      $rows = \Record\Authors::add($this->db, $rows, 'user');
 
       $this->returnJson(["status" => "success", "total" => $total, "data" => $rows]);
 

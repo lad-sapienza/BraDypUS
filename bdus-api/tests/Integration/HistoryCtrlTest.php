@@ -82,6 +82,41 @@ class HistoryCtrlTest extends BdusTestCase
         $this->assertSame(1, $res['total']);
     }
 
+    public function testGetHistoryNamesTheAuthorAndFiltersByName(): void
+    {
+        static::$db->query(
+            "INSERT INTO bdus_api_keys (key_hash, label, created_at) VALUES ('h', 'Field assistant', 0)",
+            [],
+            'boolean'
+        );
+        $keyId = (int) static::$db->query("SELECT id FROM bdus_api_keys WHERE key_hash = 'h'")[0]['id'];
+        static::$db->query(
+            "INSERT INTO bdus_versions (userid, time, tb, rowid, content, operation, key_id)
+             VALUES (0, ?, 'items', 3, '{}', 'update', ?)",
+            [time() + 10, $keyId],
+            'boolean'
+        );
+
+        $res = $this->callController($this->makeController('Bdus\\Controllers\\MyHistory', ['user' => 'field ass']), 'getHistory');
+        $this->assertSame(1, $res['total']);
+        $this->assertSame('Field assistant', $res['data'][0]['author']);
+        $this->assertTrue($res['data'][0]['author_is_key']);
+
+        static::$db->query(
+            "INSERT INTO bdus_users (id, name, email, password, privilege) VALUES (1, 'Ada Rossi', 'ada@example.org', 'x', 1)",
+            [],
+            'boolean'
+        );
+        $res = $this->callController($this->makeController('Bdus\\Controllers\\MyHistory', ['user' => 'rossi']), 'getHistory');
+        $this->assertSame(2, $res['total']);
+        $this->assertSame('Ada Rossi', $res['data'][0]['author']);
+        $this->assertFalse($res['data'][0]['author_is_key']);
+
+        static::$db->query('DELETE FROM bdus_versions WHERE key_id = ?', [$keyId], 'boolean');
+        static::$db->query('DELETE FROM bdus_api_keys WHERE id = ?', [$keyId], 'boolean');
+        static::$db->query('DELETE FROM bdus_users WHERE id = 1', [], 'boolean');
+    }
+
     public function testGetHistoryPaginationRespectsPerPage(): void
     {
         $ctrl = $this->makeController('Bdus\\Controllers\\MyHistory', ['page' => 1, 'per_page' => 1]);

@@ -731,7 +731,15 @@ paths:
     get:
       operationId: getHistory
       tags: [system]
-      summary: Recent edit history for the current user
+      summary: Edit history of the records, newest first
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer, maximum: 200 } }
+        - { name: tb, in: query, schema: { type: string } }
+        - name: user
+          in: query
+          description: A user id, or part of a user name or API key label
+          schema: { type: string }
       responses:
         '200':
           description: History entries
@@ -742,19 +750,20 @@ paths:
                   - $ref: '#/components/schemas/Success'
                   - type: object
                     properties:
-                      history:
+                      total: { type: integer }
+                      data:
                         type: array
                         items:
                           type: object
                           properties:
-                            tb:
-                              type: string
-                            id:
-                              type: integer
-                            action:
-                              type: string
-                            time:
-                              type: integer
+                            id:            { type: integer }
+                            user:          { type: integer, description: '0 for a change made with an API key' }
+                            author:        { type: [string, 'null'] }
+                            author_is_key: { type: boolean }
+                            time:          { type: string }
+                            tb:            { type: string }
+                            rowid:         { type: integer }
+                            content:       { type: string }
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -2047,6 +2056,8 @@ paths:
                         version_id: { type: integer }
                         rowid:      { type: integer }
                         userid:     { type: string }
+                        author:     { type: [string, 'null'] }
+                        author_is_key: { type: boolean }
                         time:       { type: string }
                         content:
                           $ref: '#/components/schemas/VersionContent'
@@ -5913,6 +5924,9 @@ paths:
       operationId: deleteApiKeyById
       tags: [api-keys]
       summary: Permanently delete an API key
+      description: |
+        A key that appears in the record history cannot be deleted (`api_key_has_history`): the history
+        names its changes after it. Revoke it instead.
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
@@ -10299,7 +10313,13 @@ components:
           description: Version entry primary key
         userid:
           type: string
-          description: ID or name of the user who triggered the snapshot
+          description: Id of the user who triggered the snapshot; 0 for a change made with an API key
+        author:
+          type: [string, 'null']
+          description: Name of the user, or label of the API key (as it is now); null when unknown
+        author_is_key:
+          type: boolean
+          description: The change was made with an API key
         time:
           type: string
           format: date-time

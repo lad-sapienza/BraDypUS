@@ -170,8 +170,8 @@ locks. On top of that:
 
 Every change is recorded in the [version history](../usage/versions) like any other,
 and shows where it came from (**interface**, **API key**, **MCP**…). A key is not a
-person: a record created through an API key has no creator and the history shows no
-user. That is why writing is off by default; deleted records stay in the history and an
+person: a record created through an API key has no creator, and the history names the
+change after the label of the key. That is why writing is off by default; deleted records stay in the history and an
 administrator can restore them.
 
 ## Limits

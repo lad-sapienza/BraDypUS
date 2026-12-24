@@ -2084,7 +2084,7 @@ class Record extends \Bdus\Controller
     try {
       // Most-recent delete snapshot per rowid, only for rows absent from the table.
       $rows = $this->db->query(
-        "SELECT v.id, v.rowid, v.userid, v.time, v.content
+        "SELECT v.id, v.rowid, v.userid, v.key_id, v.time, v.content
          FROM bdus_versions v
          WHERE v.tb = ?
            AND v.operation = 'delete'
@@ -2096,6 +2096,7 @@ class Record extends \Bdus\Controller
          ORDER BY v.time DESC",
         [$tb]
       ) ?: [];
+      $rows = \Record\Authors::add($this->db, $rows);
 
       $deleted = array_map(function (array $row): array {
         $d = new \DateTime();
@@ -2104,6 +2105,8 @@ class Record extends \Bdus\Controller
           'version_id' => (int)$row['id'],
           'rowid'      => (int)$row['rowid'],
           'userid'     => $row['userid'],
+          'author'        => $row['author'],
+          'author_is_key' => $row['author_is_key'],
           'time'       => $d->format('Y-m-d H:i:s'),
           'content'    => json_decode($row['content'], true) ?? ['core' => [], 'plugins' => []],
         ];
@@ -2124,7 +2127,7 @@ class Record extends \Bdus\Controller
    *
    * GET /api/record/{tb}/{id}/versions
    *
-   * Response: { versions: [{ id, userid, time, operation }, …] }
+   * Response: { versions: [{ id, userid, author, author_is_key, time, operation, channel }, …] }
    * Ordered newest-first.
    */
   public function getVersions(): void
@@ -2162,8 +2165,8 @@ class Record extends \Bdus\Controller
       // `channel` is there from M053 on; the snapshot itself is served by getVersionDiff().
       $rows = array_map(fn($r) => array_intersect_key(
         $r,
-        array_flip(['id', 'userid', 'time', 'operation', 'channel'])
-      ), $rows);
+        array_flip(['id', 'userid', 'author', 'author_is_key', 'time', 'operation', 'channel'])
+      ), \Record\Authors::add($this->db, $rows));
 
       foreach ($rows as &$row) {
         if ($row['time']) {
@@ -2223,7 +2226,7 @@ class Record extends \Bdus\Controller
         return;
       }
 
-      $ver     = $rows[0];
+      $ver     = \Record\Authors::add($this->db, $rows)[0];
       $tb      = $ver['tb'];
       $rid     = (int)$ver['rowid'];
 
@@ -2268,6 +2271,9 @@ class Record extends \Bdus\Controller
         'version' => [
           'id'        => (int)$ver['id'],
           'userid'    => $ver['userid'],
+          'author'        => $ver['author'],
+          'author_is_key' => $ver['author_is_key'],
+          'channel'       => $ver['channel'] ?? null,
           'time'      => $ver['time'],
           'operation' => $ver['operation'],
           'content'   => $content,

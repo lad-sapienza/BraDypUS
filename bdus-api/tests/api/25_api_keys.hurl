@@ -120,21 +120,40 @@ jsonpath "$.status" == "success"
 jsonpath "$.code"   == "ok_api_key_deleted"
 
 
-# ── 25i. Delete the second key ──────────────────────────────────────
+# ── 25i. The second key wrote a record (25e-bis): the history names it ─
 DELETE {{base_url}}/{{app_name}}/api/api-key/{{api_key_id2}}
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.status" == "success"
-jsonpath "$.code"   == "ok_api_key_deleted"
+jsonpath "$.status" == "error"
+jsonpath "$.code"   == "api_key_has_history"
 
 
-# ── 25j. List empty again ────────────────────────────────────────────
+# ── 25i-bis. It can still be revoked ─────────────────────────────────
+POST {{base_url}}/{{app_name}}/api/api-key/{{api_key_id2}}/revoke
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.code" == "ok_api_key_revoked"
+
+
+# ── 25j. Only the key with history is left ───────────────────────────
 GET {{base_url}}/{{app_name}}/api/api-keys
 Authorization: Bearer {{jwt}}
 HTTP 200
 [Asserts]
-jsonpath "$.keys" isEmpty
+jsonpath "$.keys" count == 1
+jsonpath "$.keys[0].id" == {{api_key_id2}}
+
+
+# ── 25j-bis. The history shows the label of the key ──────────────────
+GET {{base_url}}/{{app_name}}/api/history?user=CI%20edit
+Authorization: Bearer {{jwt}}
+HTTP 200
+[Asserts]
+jsonpath "$.total" >= 1
+jsonpath "$.data[0].author" == "CI edit key"
+jsonpath "$.data[0].author_is_key" == true
 
 
 # ── 25k. Missing label → parameter_missing ──────────────────────────

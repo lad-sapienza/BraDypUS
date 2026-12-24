@@ -32,7 +32,7 @@
           </span>
           <span class="vd-meta">
             <span class="vd-time">{{ v.time }}</span>
-            <span class="vd-user">{{ v.userid }}<template v-if="v.channel"> · {{ channelLabel(v.channel) }}</template></span>
+            <span class="vd-user">{{ authorLabel(t, v.author, v.author_is_key, v.userid) }}<template v-if="v.channel"> · {{ channelLabel(v.channel) }}</template></span>
           </span>
           <!-- The entry of a creation holds no earlier state: nothing to compare or restore -->
           <RightOutlined v-if="v.operation !== 'create'" class="vd-arrow" />
@@ -56,7 +56,7 @@
           {{ t(`version_op_${selectedVersion.operation}`) }}
         </span>
         <span class="vd-time">{{ selectedVersion.time }}</span>
-        <span class="vd-user">{{ selectedVersion.userid }}<template v-if="selectedVersion.channel"> · {{ channelLabel(selectedVersion.channel) }}</template></span>
+        <span class="vd-user">{{ authorLabel(t, selectedVersion.author, selectedVersion.author_is_key, selectedVersion.userid) }}<template v-if="selectedVersion.channel"> · {{ channelLabel(selectedVersion.channel) }}</template></span>
       </div>
 
       <!-- Diff loading -->
@@ -190,6 +190,7 @@ import {
 } from 'ant-design-vue'
 import { api }         from '@/api'
 import { useI18n }     from '@/i18n'
+import { authorLabel } from '@/utils/author'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()

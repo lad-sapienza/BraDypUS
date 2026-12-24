@@ -25,6 +25,10 @@ Each entry shows:
 - **Operation badge** — `creation`, `update`, `delete` or `restore`
 - **Timestamp** — when the change was made
 - **User** — who made the change, followed by the **channel** it came from: the interface, an API key, an AI assistant (MCP), a data import or the command line. Entries saved before the channel was recorded show none.
+  <Badge type="tip" text="v5.38.3" /> A change made with an API key is shown under the **label of the key**,
+  marked *(API key)*. The label names the key, not a person: give each person or assistant a key of their own to
+  tell them apart. Renaming a key renames its past changes too, so do not hand a key over to someone else.
+  A key that appears in the history can be revoked but not deleted.
 
 A **creation** entry <Badge type="tip" text="next release" /> records who created the
 record and when. It holds no earlier state, so it cannot be opened, compared or restored.

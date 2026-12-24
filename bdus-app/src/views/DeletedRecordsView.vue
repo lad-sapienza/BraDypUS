@@ -61,6 +61,9 @@
           <template v-if="column.key === 'preview'">
             <span class="row-preview">{{ rowPreview(record) }}</span>
           </template>
+          <template v-else-if="column.key === 'userid'">
+            {{ authorLabel(t, record.author, record.author_is_key, record.userid) }}
+          </template>
           <template v-else-if="column.key === 'actions'">
             <AButton
               type="text"
@@ -118,6 +121,7 @@ import AppLayout      from '@/components/AppLayout.vue'
 import { Table as ATable, Button as AButton, Select as ASelect, Alert as AAlert, Spin as ASpin, Modal as AModal } from 'ant-design-vue'
 import { api }         from '@/api'
 import { useI18n }     from '@/i18n'
+import { authorLabel } from '@/utils/author'
 import { useTables }   from '@/composables/useTables'
 
 const { t }    = useI18n()
@@ -130,7 +134,7 @@ const columns = computed(() => [
   { title: t('deleted_col_id'),      dataIndex: 'rowid',  key: 'rowid',   width: 80 },
   { title: t('deleted_col_preview'), key: 'preview' },
   { title: t('deleted_col_time'),    dataIndex: 'time',   key: 'time',    width: 176 },
-  { title: t('deleted_col_user'),    dataIndex: 'userid', key: 'userid',  width: 128 },
+  { title: t('deleted_col_user'),    dataIndex: 'userid', key: 'userid',  width: 200 },
   { title: t('deleted_col_actions'), key: 'actions',      width: 128, fixed: 'right' },
 ])
 

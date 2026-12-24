@@ -161,4 +161,24 @@ class ApiCtrlTest extends BdusTestCase
         $this->assertSame('parameter_missing', $res['code']);
         $this->assertSame('id', $res['detail']);
     }
+
+    public function testDeleteKeyWithHistoryIsRefused(): void
+    {
+        $create = $this->makeController('Bdus\\Controllers\\Api', [], ['label' => 'Has history']);
+        $id     = $this->callController($create, 'createKey')['id'];
+        static::$db->query(
+            "INSERT INTO bdus_versions (userid, time, tb, rowid, content, operation, key_id)
+             VALUES (0, ?, 'items', 1, '{}', 'update', ?)",
+            [time(), $id],
+            'boolean'
+        );
+
+        $res = $this->callController($this->makeController('Bdus\\Controllers\\Api', [], ['id' => $id]), 'deleteKey');
+
+        $this->assertSame('api_key_has_history', $res['code']);
+        $list = $this->callController($this->makeController('Bdus\\Controllers\\Api'), 'listKeys');
+        $this->assertContains($id, array_column($list['keys'], 'id'));
+
+        static::$db->query('DELETE FROM bdus_versions WHERE key_id = ?', [$id], 'boolean');
+    }
 }

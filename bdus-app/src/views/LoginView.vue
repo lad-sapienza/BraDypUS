@@ -1,5 +1,6 @@
 <template>
   <div class="login-wrapper">
+    <SeasonalEffect />
     <button class="dark-toggle" :title="t(`${NEXT_MODE[themeMode]}_mode`)" @click="toggleDark">
       <component :is="modeIcon" />
     </button>
@@ -303,6 +304,7 @@ import { api } from '@/api'
 import { useI18n } from '@/i18n'
 import { useDarkMode, NEXT_MODE } from '@/composables/useDarkMode'
 import { resolveIcon } from '@/utils/icons'
+import SeasonalEffect from '@/seasonal/SeasonalEffect.vue'
 import { Select as ASelect, Input, Button as AButton, Alert as AAlert, Tag as ATag } from 'ant-design-vue'
 
 const AInput         = Input

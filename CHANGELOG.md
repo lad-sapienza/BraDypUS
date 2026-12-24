@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Snow on the login page** from 1 December to 15 January. It does not take clicks and stays off when the
+  system asks for reduced motion.
+
 ### Changed
 
 - **The history names who made a change.** Version drawer, history page, deleted records, dashboard activity

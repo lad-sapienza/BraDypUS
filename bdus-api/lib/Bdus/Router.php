@@ -367,6 +367,25 @@ class Router
     ];
 
     /**
+     * Routes at level 'read' that write something: closed to a read-only API key, together
+     * with every route above 'read'. Mcp::handle is not here: it is one route for all tools,
+     * and the server refuses the ones that write.
+     */
+    public const READ_LEVEL_WRITES = [
+        'Bdus\\Controllers\\Dashboard::materialise',
+        'Bdus\\Controllers\\Dashboard::createBlock',
+        'Bdus\\Controllers\\Dashboard::updateBlock',
+        'Bdus\\Controllers\\Dashboard::deleteBlock',
+        'Bdus\\Controllers\\Dashboard::reorder',
+        'Bdus\\Controllers\\Dashboard::saveMine',
+    ];
+
+    public static function readOnlyKeyMayReach(string $ctrl, string $method, string $required): bool
+    {
+        return $required === 'read' && !in_array($ctrl . '::' . $method, self::READ_LEVEL_WRITES, true);
+    }
+
+    /**
      * Routes that accept the session cookie instead of the Authorization header, and only
      * for GET requests: the ones that send a file to a browser tag (`<img>`, a link, a PDF
      * viewer) which cannot add a header. Never list a route that changes anything: the cookie

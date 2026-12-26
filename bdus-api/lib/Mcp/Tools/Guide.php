@@ -41,8 +41,8 @@ class Guide extends Base
             ],
             'may' => [
                 'read'   => true,
-                'write'  => $ctx->settings['write'],
-                'delete' => $ctx->settings['delete'],
+                'write'  => $ctx->settings['write'] && !$ctx->access->isReadOnly(),
+                'delete' => $ctx->settings['delete'] && !$ctx->access->isReadOnly(),
             ],
             'conventions'         => self::CONVENTIONS,
             'administrator_notes' => $ctx->settings['guide'] !== '' ? $ctx->settings['guide'] : null,

@@ -48,7 +48,12 @@ class Api extends \Bdus\Controller
             // groups table missing (migration pending): no group names
         }
 
-        $result = array_map(function (array $r) use ($groups): array {
+        $users = [];
+        foreach ($this->db->query('SELECT id, name FROM bdus_users', [], 'read') ?: [] as $u) {
+            $users[(int) $u['id']] = $u['name'];
+        }
+
+        $result = array_map(function (array $r) use ($groups, $users): array {
             unset($r['key_hash']);
             $r['disabled_at'] = $r['disabled_at'] ?? null;   // column added by M055
             $r['legacy_privilege'] = isset($r['legacy_privilege']) ? (int) $r['legacy_privilege'] : null;   // M058
@@ -57,6 +62,9 @@ class Api extends \Bdus\Controller
             $r['is_active']   = !$r['is_revoked'] && !$r['is_disabled'];
             $r['group_id']   = !empty($r['group_id']) ? (int) $r['group_id'] : null;
             $r['group_name'] = $r['group_id'] ? ($groups[$r['group_id']] ?? null) : null;
+            $r['user_id']    = !empty($r['user_id']) ? (int) $r['user_id'] : null;   // M069
+            $r['user_name']  = $r['user_id'] ? ($users[$r['user_id']] ?? null) : null;
+            $r['read_only']  = !empty($r['read_only']);
             return $r;
         }, $rows);
 
@@ -64,7 +72,10 @@ class Api extends \Bdus\Controller
     }
 
     /**
-     * POST { label } — create a new API key and return the plain-text key ONCE.
+     * POST { label, privilege?, group_id?, user_id?, read_only? } — create a new API key and
+     * return the plain-text key ONCE. With `user_id` the key belongs to that user: it has their
+     * level and groups (no `privilege` or `group_id` of its own) and is read-only unless
+     * `read_only` is false.
      *
      * Response: { status: 'success', code: 'ok_api_key_created', id, label, key }
      */
@@ -93,7 +104,20 @@ class Api extends \Bdus\Controller
         $groupId = isset($this->post['group_id']) && $this->post['group_id'] !== ''
             ? (int) $this->post['group_id']
             : null;
-        if ($code = $this->checkAccess($privilege, $groupId)) {
+
+        $userId = !empty($this->post['user_id']) ? (int) $this->post['user_id'] : null;
+        if ($userId) {
+            // Stored as "no access of its own" (see Auth\ApiKeyAuth): the rights are the user's.
+            $code = isset($this->post['privilege']) || $groupId !== null
+                ? 'invalid_for_user_key'
+                : $this->checkKeyUser($userId);
+            $privilege = \Auth\Authorization::ENTER;
+        } else {
+            $code = $this->checkAccess($privilege, $groupId);
+        }
+        $readOnly = filter_var($this->post['read_only'] ?? (bool) $userId, FILTER_VALIDATE_BOOLEAN);
+
+        if ($code) {
             $this->returnJson(['status' => 'error', 'code' => $code]);
             return;
         }
@@ -103,6 +127,10 @@ class Api extends \Bdus\Controller
         $keyHash  = hash('sha256', $plainKey);
 
         $manage = new Manage($this->db);
+        if (($userId || $readOnly) && !$manage->columnExists('bdus_api_keys', 'user_id')) {
+            $this->returnJson(['status' => 'error', 'code' => 'error_saved']); // migration pending
+            return;
+        }
         $row    = [
             'key_hash'   => $keyHash,
             'label'      => $label,
@@ -113,6 +141,12 @@ class Api extends \Bdus\Controller
         if ($groupId !== null) {
             $row['group_id'] = $groupId; // column added by M046
         }
+        if ($userId) {
+            $row['user_id'] = $userId; // columns added by M069
+        }
+        if ($readOnly) {
+            $row['read_only'] = 1;
+        }
         $id     = $manage->addRow('bdus_api_keys', $row);
 
         $this->returnJson([
@@ -122,6 +156,8 @@ class Api extends \Bdus\Controller
             'label'     => $label,
             'privilege' => $privilege,
             'group_id'  => $groupId,
+            'user_id'   => $userId,
+            'read_only' => $readOnly,
             'key'       => $plainKey, // shown ONCE — never stored in plain text
         ]);
     }
@@ -155,6 +191,22 @@ class Api extends \Bdus\Controller
         return null;
     }
 
+    /**
+     * May the current principal give a key to user $userId (or change one they have)? Not for
+     * someone who cannot enter the application, nor for someone more privileged than themselves:
+     * what the key writes is signed with that user's name.
+     *
+     * @return string|null  the error code, or null
+     */
+    private function checkKeyUser(int $userId): ?string
+    {
+        $user = $this->db->query('SELECT privilege FROM bdus_users WHERE id = ?', [$userId], 'read')[0] ?? null;
+        if (!$user || (int) $user['privilege'] > \Auth\Authorization::ENTER) {
+            return 'user_not_found';
+        }
+        return (int) $user['privilege'] < (int) \Auth\CurrentUser::privilege() ? 'not_enough_privilege' : null;
+    }
+
     /** The key row, or the error code to answer with (a revoked key is final: nothing changes it). */
     private function editableKey(): array|string
     {
@@ -171,12 +223,13 @@ class Api extends \Bdus\Controller
     }
 
     /**
-     * PUT { label?, privilege?, group_id? } — change a key without recreating it. Only what is
+     * PUT { label?, privilege?, group_id?, read_only? } — change a key without recreating it. Only what is
      * sent changes (group_id null or '' removes the group); the result must follow the rules of
      * creation. Takes effect on the key's next request: rights are read from the table each time.
-     * A revoked key cannot be edited.
+     * A revoked key cannot be edited. A key that belongs to a user takes `label` and
+     * `read_only` only, and the user cannot be changed (the history names the key).
      *
-     * Response: { status: 'success', code: 'ok_api_key_updated', id, label, privilege, group_id }
+     * Response: { status: 'success', code: 'ok_api_key_updated', id, label, privilege, group_id, read_only }
      */
     public function editKey(): void
     {
@@ -203,10 +256,23 @@ class Api extends \Bdus\Controller
         if (array_key_exists('group_id', $this->post)) {
             $groupId = $this->post['group_id'] === null || $this->post['group_id'] === '' ? null : (int) $this->post['group_id'];
         }
-        if ($code = $this->checkAccess($privilege, $groupId)) {
+        $userId = !empty($key['user_id']) ? (int) $key['user_id'] : null;
+        if (array_key_exists('user_id', $this->post)) {
+            $code = 'invalid_for_user_key';
+        } elseif ($userId) {
+            $code = array_key_exists('privilege', $this->post) || array_key_exists('group_id', $this->post)
+                ? 'invalid_for_user_key'
+                : $this->checkKeyUser($userId);
+        } else {
+            $code = $this->checkAccess($privilege, $groupId);
+        }
+        if ($code) {
             $this->returnJson(['status' => 'error', 'code' => $code]);
             return;
         }
+        $readOnly = array_key_exists('read_only', $this->post)
+            ? filter_var($this->post['read_only'], FILTER_VALIDATE_BOOLEAN)
+            : !empty($key['read_only']);
 
         try {
             $this->db->query(
@@ -214,6 +280,13 @@ class Api extends \Bdus\Controller
                 [$label, $privilege, $groupId, (int) $key['id']],
                 'boolean'
             );
+            if (array_key_exists('read_only', $this->post)) {
+                $this->db->query(
+                    'UPDATE bdus_api_keys SET read_only = ? WHERE id = ?',
+                    [(int) $readOnly, (int) $key['id']],
+                    'boolean'
+                );
+            }
         } catch (\Throwable $e) {
             $this->log?->error($e);
             $this->returnJson(['status' => 'error', 'code' => 'error_saved']);
@@ -227,6 +300,7 @@ class Api extends \Bdus\Controller
         $this->returnJson([
             'status' => 'success', 'code' => 'ok_api_key_updated',
             'id' => (int) $key['id'], 'label' => $label, 'privilege' => $privilege, 'group_id' => $groupId,
+            'read_only' => $readOnly,
         ]);
     }
 

@@ -132,13 +132,23 @@ class User extends \Bdus\Controller
 		}
 		$id = (int) $id;
 
-		if (!$this->mayManageUser($id)) {
+		if (!$this->mayManageUser($id) || (\Auth\CurrentUser::isApiKey() && $id === \Auth\CurrentUser::id())) {
 			$this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
 			return;
 		}
 
 		try {
 			$sys_manager = new Manage($this->db);
+
+			// The user's API keys are revoked first (kept: the history names them). A database
+			// may give the same id to a later user, who must not inherit them.
+			if ($sys_manager->columnExists('bdus_api_keys', 'user_id')) {
+				$this->db->query(
+					'UPDATE bdus_api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+					[time(), $id],
+					'boolean'
+				);
+			}
 
 			$ret = $sys_manager->deleteRow('bdus_users', $id);
 
@@ -226,6 +236,12 @@ class User extends \Bdus\Controller
 		$isAdmin   = \Auth\Authorization::can('admin');
 		$isNewUser = empty($data['id']);
 		$isOwnUser = !$isNewUser && (int)$data['id'] === \Auth\CurrentUser::id();
+
+		// A key acts for its user on the data, never on the user's own account.
+		if ($isOwnUser && \Auth\CurrentUser::isApiKey()) {
+			$this->returnJson(['status' => 'error', 'code' => 'not_enough_privilege']);
+			return;
+		}
 
 		// Only admins can create new users or edit other users.
 		if (!$isAdmin && ($isNewUser || !$isOwnUser)) {

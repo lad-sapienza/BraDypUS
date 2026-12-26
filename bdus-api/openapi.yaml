@@ -5814,6 +5814,19 @@ paths:
                     Optional group whose rules scope the key to tables and rows.
                     Required with privilege 39, not allowed with 10. Errors:
                     `group_required`, `group_not_found`, `invalid_privilege`.
+                user_id:
+                  type: integer
+                  description: >
+                    The key belongs to this user: it has their level, groups and identity, read at
+                    every request. A super admin's key acts as an admin. Not together with
+                    `privilege` or `group_id` (`invalid_for_user_key`); the user must be able to
+                    enter the application (`user_not_found`) and not be more privileged than the
+                    caller (`not_enough_privilege`). Needs migration M069.
+                read_only:
+                  type: boolean
+                  description: >
+                    The key may not write anything (`403 key_read_only`). Default true with
+                    `user_id`, false without.
       responses:
         '200':
           description: Key created — the raw key is returned only once
@@ -5894,7 +5907,9 @@ paths:
         the rules of creation (a level-39 key needs a group, an admin key takes none, the group must
         exist): `invalid_privilege`, `group_required`, `group_not_found`. The change applies from the
         key's next request: rights are read from the table at every request. A revoked key cannot be
-        edited (`api_key_revoked`); an unknown id answers `not_found`. Admin only.
+        edited (`api_key_revoked`); an unknown id answers `not_found`. A key that belongs to a user
+        takes `label` and `read_only` only (`invalid_for_user_key`), and its user cannot be changed.
+        Admin only.
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
@@ -5911,6 +5926,8 @@ paths:
                   enum: [10, 25, 30, 39]
                 group_id:
                   type: [integer, "null"]
+                read_only:
+                  type: boolean
       responses:
         '200':
           description: The key as saved (`ok_api_key_updated`), or an error code
@@ -10283,6 +10300,13 @@ components:
           description: Group whose rules scope the key; null = the tier alone decides.
         group_name:
           type: [string, "null"]
+        user_id:
+          type: [integer, "null"]
+          description: User the key belongs to (M069); level and group of the key are then unused.
+        user_name:
+          type: [string, "null"]
+        read_only:
+          type: boolean
         is_active:
           type: boolean
           description: Neither revoked nor disabled.

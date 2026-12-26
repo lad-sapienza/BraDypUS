@@ -18,7 +18,8 @@ class CurrentUser
     /**
      * Populate from JWT claims, a user array, or an API key record.
      * Expected keys: id, name, email, privilege, app
-     * API key sets: id=0, name, privilege, is_api_key=true
+     * API key sets: id=0, name, privilege, is_api_key=true, key_id, read_only; a key
+     * that belongs to a user has the user's id, name, email and privilege instead.
      */
     public static function set(array $data): void
     {
@@ -56,10 +57,16 @@ class CurrentUser
     }
 
     /**
-     * Returns true when the current principal is an API key (not a human user).
+     * Returns true when the request came with an API key, with or without a user.
      */
     public static function isApiKey(): bool
     {
         return !empty(self::$data['is_api_key']);
+    }
+
+    /** Returns true for an API key that may not write anything (M069). */
+    public static function isReadOnly(): bool
+    {
+        return !empty(self::$data['read_only']);
     }
 }

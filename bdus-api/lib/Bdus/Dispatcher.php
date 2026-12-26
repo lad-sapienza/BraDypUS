@@ -148,11 +148,20 @@ class Dispatcher
                 if (\Auth\CurrentUser::isApiKey() && !$optionalAuth && !Router::apiKeyMayReach(
                     $obj, $method, $required,
                     \Auth\CurrentUser::privilege(),
-                    \Auth\CurrentUser::get('group_id') ? (int) \Auth\CurrentUser::get('group_id') : null
+                    // for the routes, a user's groups open what a key's own group opens
+                    \Auth\CurrentUser::get('has_groups') || \Auth\CurrentUser::get('group_id') ? 1 : null
                 )) {
                     http_response_code(403);
                     header('Content-Type: application/json');
                     echo json_encode(['status' => 'error', 'code' => 'not_enough_privilege'], JSON_UNESCAPED_UNICODE);
+                    return;
+                }
+
+                if (\Auth\CurrentUser::isApiKey() && !$optionalAuth && \Auth\CurrentUser::isReadOnly()
+                    && !Router::readOnlyKeyMayReach($obj, $method, $required)) {
+                    http_response_code(403);
+                    header('Content-Type: application/json');
+                    echo json_encode(['status' => 'error', 'code' => 'key_read_only'], JSON_UNESCAPED_UNICODE);
                     return;
                 }
             }

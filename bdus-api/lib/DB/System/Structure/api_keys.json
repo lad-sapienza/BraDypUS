@@ -10,7 +10,9 @@
         { "name": "privilege",    "type": "INTEGER",            "notnull": false, "default": 30 },
         { "name": "group_id",     "type": "INTEGER",            "notnull": false },
         { "name": "disabled_at",  "type": "INTEGER",            "notnull": false },
-        { "name": "legacy_privilege", "type": "INTEGER",        "notnull": false }
+        { "name": "legacy_privilege", "type": "INTEGER",        "notnull": false },
+        { "name": "user_id",      "type": "INTEGER",            "notnull": false },
+        { "name": "read_only",    "type": "INTEGER",            "notnull": false, "default": 0 }
     ],
     "indexes": [
         { "name": "api_keys_hash_idx", "columns": ["key_hash"], "unique": true }

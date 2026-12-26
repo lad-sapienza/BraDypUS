@@ -208,6 +208,10 @@ class Authorization
         // 'off' locks everyone out except super admins (login is still allowed to super admins).
         $locked = $app_status === 'off' && $user_priv > 1;
 
+        if (CurrentUser::isReadOnly() && !in_array($privilege, ['enter', 'read', 'preview'], true)) {
+            return false;
+        }
+
         return match ($privilege) {
             'enter'                 => !$locked && $user_priv <= self::ENTER,
             'read', 'preview'       => !$locked && $user_priv < 31,

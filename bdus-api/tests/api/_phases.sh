@@ -566,6 +566,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "76"; then
+    header "Phase 76 — API keys that belong to a user (M069)"
+    run_phase "User keys" "76_user_keys.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   if should_run "70"; then
     header "Phase 70 — projects/ is not served as files (except files/ and geodata/)"
     run_phase "Static access" "70_static_access.hurl" \

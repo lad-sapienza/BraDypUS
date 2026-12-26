@@ -286,6 +286,9 @@ class Server
                 throw new ToolError('invalid_parameters', 'arguments');
             }
             $needs = $tool->needs();
+            if ($needs !== null && $this->ctx->access->isReadOnly()) {
+                throw new ToolError('key_read_only');
+            }
             if ($needs !== null && empty($this->ctx->settings[$needs])) {
                 throw new ToolError("mcp_{$needs}_disabled");
             }

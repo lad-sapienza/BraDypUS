@@ -92,7 +92,7 @@ class Access
 
     /**
      * @param int            $tier     Global privilege tier of the principal
-     * @param int            $userId   User id (0 for API keys)
+     * @param int            $userId   User id (0 for an API key without a user)
      * @param int[]|\Closure $groupIds Groups the principal belongs to, or a closure
      *                                 returning them (called at most once, and only
      *                                 when rules are actually needed — admins never load them)
@@ -103,7 +103,8 @@ class Access
         private readonly int $tier,
         private readonly int $userId,
         private array|\Closure $groupIds = [],
-        private readonly ?int $keyId = null
+        private readonly ?int $keyId = null,
+        private readonly bool $readOnly = false
     ) {}
 
     /**
@@ -119,7 +120,8 @@ class Access
         $tier   = CurrentUser::privilege() ?? PHP_INT_MAX;
         $userId = (int) CurrentUser::id();
 
-        if (CurrentUser::isApiKey()) {
+        // A key that belongs to a user has the user's groups; the others have their own.
+        if (CurrentUser::isApiKey() && !$userId) {
             $groupId  = CurrentUser::get('group_id');
             $groupIds = $groupId ? [(int) $groupId] : [];
         } else {
@@ -128,10 +130,16 @@ class Access
 
         $keyId = CurrentUser::isApiKey() && CurrentUser::get('key_id') ? (int) CurrentUser::get('key_id') : null;
 
-        return new self($db, $cfg, $tier, $userId, $groupIds, $keyId);
+        return new self($db, $cfg, $tier, $userId, $groupIds, $keyId, CurrentUser::isReadOnly());
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
+
+    /** True for a read-only API key: no row of any table may be written, by anybody's rights. */
+    public function isReadOnly(): bool
+    {
+        return $this->readOnly;
+    }
 
     /** True for admins and super admins, who bypass rules and locks. */
     public function isAdmin(): bool
@@ -148,7 +156,8 @@ class Access
      */
     public function can(string $action, string $table, bool $includeOwn = true): bool
     {
-        if (!in_array($action, self::ACTIONS, true) || !$this->isConfigured($table)) {
+        if (!in_array($action, self::ACTIONS, true) || !$this->isConfigured($table)
+            || ($this->readOnly && $action !== 'read')) {
             return false;
         }
         if ($this->isAdmin()) {
@@ -245,7 +254,7 @@ class Access
     /** rowCondition() for the tables that are only judged by their own tier and rules. */
     private function directRowCondition(string $action, string $table): array
     {
-        if (!in_array($action, self::ACTIONS, true)) {
+        if (!in_array($action, self::ACTIONS, true) || ($this->readOnly && $action !== 'read')) {
             return ['1=0', []];
         }
         if ($this->isAdmin()) {
@@ -370,7 +379,7 @@ class Access
      */
     public function canAnyTable(string $action): bool
     {
-        if (!in_array($action, self::ACTIONS, true)) {
+        if (!in_array($action, self::ACTIONS, true) || ($this->readOnly && $action !== 'read')) {
             return false;
         }
         if ($this->isAdmin()) {

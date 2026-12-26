@@ -13,6 +13,10 @@
  * On success, populates CurrentUser with the key's privilege level and sets
  * `is_api_key = true` so the rest of the stack can distinguish key auth from
  * JWT auth.  Plain-text keys are never stored; only SHA-256 hashes.
+ *
+ * A key may belong to a user (M069, `user_id`): level, groups and identity are
+ * then the user's, read at every request. Signing the user out everywhere or
+ * changing the password does not touch the key: the two are separate channels.
  */
 
 namespace Auth;
@@ -38,10 +42,13 @@ class ApiKeyAuth
 
         $keyHash = hash('sha256', $key);
 
-        // Newest shape first. `disabled_at` is added by M055 and `group_id` by M046: until a
-        // migration has run, keys keep working on what the table has. A table that does
+        // Newest shape first. `user_id`/`read_only` are added by M069, `disabled_at` by M055 and
+        // `group_id` by M046: until a migration has run, keys keep working on what the table has. A table that does
         // not exist yet (migrations not run) means no key.
+        // A key with a user is stored with level 39 and no group, so that a fallback to an
+        // older shape can only give it less than it has, never more.
         $queries = [
+            'SELECT id, label, privilege, group_id, user_id, read_only FROM bdus_api_keys WHERE key_hash = ? AND revoked_at IS NULL AND disabled_at IS NULL LIMIT 1',
             'SELECT id, label, privilege, group_id FROM bdus_api_keys WHERE key_hash = ? AND revoked_at IS NULL AND disabled_at IS NULL LIMIT 1',
             'SELECT id, label, privilege, group_id FROM bdus_api_keys WHERE key_hash = ? AND revoked_at IS NULL LIMIT 1',
             'SELECT id, label, privilege FROM bdus_api_keys WHERE key_hash = ? AND revoked_at IS NULL LIMIT 1',
@@ -82,19 +89,59 @@ class ApiKeyAuth
             ? (int) $row['privilege']
             : Authorization::READ;
 
+        $principal = [
+            'key_id'     => (int) $row['id'],
+            'is_api_key' => true,
+            'read_only'  => !empty($row['read_only']),
+        ];
+
+        if (!empty($row['user_id'])) {
+            $user = self::keyUser($db, (int) $row['user_id']);
+            if ($user === null) {
+                return false;
+            }
+            CurrentUser::set($principal + $user);
+            return true;
+        }
+
         // Populate CurrentUser so all existing privilege checks work unchanged.
-        // id=0 is intentional — API keys have no user identity.
-        CurrentUser::set([
+        // id=0 is intentional — a key without a user has no user identity.
+        CurrentUser::set($principal + [
             'id'         => 0,
             'name'       => 'API Key: ' . ($row['label'] ?? 'unknown'),
-            'key_id'     => (int) $row['id'],
             'privilege'  => $privilege,
-            'is_api_key' => true,
             // Group whose rules scope this key (bdus_group_rules); null = tier only.
             'group_id'   => !empty($row['group_id']) ? (int) $row['group_id'] : null,
         ]);
 
         return true;
+    }
+
+    /**
+     * The identity a key takes from its user, or null when the key must be refused: the user
+     * is gone, waiting for approval, or cannot be read. A super admin's key acts as an admin:
+     * no key reaches the super admin's operations.
+     */
+    private static function keyUser(DBInterface $db, int $userId): ?array
+    {
+        try {
+            $user = $db->query('SELECT id, name, email, privilege FROM bdus_users WHERE id = ?', [$userId], 'read')[0] ?? null;
+            $level = (int) ($user['privilege'] ?? 0);
+            if (!$user || $level < Authorization::SUPERADM || $level > Authorization::ENTER) {
+                return null;
+            }
+            $groups = $db->query('SELECT 1 AS x FROM bdus_user_groups WHERE user_id = ? LIMIT 1', [$userId], 'read');
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return [
+            'id'         => (int) $user['id'],
+            'name'       => $user['name'],
+            'email'      => $user['email'],
+            'privilege'  => max($level, Authorization::ADM),
+            'has_groups' => !empty($groups),
+        ];
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────

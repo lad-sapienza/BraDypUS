@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.40.0] - 2026-12-26
+
 ### Changed
 
 - **`select` and `multi_select` fields now refuse values outside their vocabulary or fixed list** (`not_in_list`),

@@ -5,6 +5,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.40.0] - 2026-12-26
+
+### Changed
+
+- **`select` and `multi_select` fields now refuse values outside their vocabulary or fixed list** (`not_in_list`),
+  through the REST API and MCP as the form already did. `combo_select` stays free text. A value a record already
+  holds stays accepted, and a list with no entries refuses nothing. Lists taken from a column or from a lookup
+  table, and the CSV import, behave as before. API clients that send other values now get `validation_failed`.
+
+### Fixed
+
+- A field that does not exist no longer hides the other validation errors: they are all reported at once.
+- MCP `schema`: `can` follows the application's write and delete switches, not only the user's rights.
+- The MCP guide says how a `multi_select` value is written (`;` between values).
+
 ## [5.39.0] - 2026-12-26
 
 ### Added

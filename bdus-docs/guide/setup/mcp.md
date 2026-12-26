@@ -59,7 +59,7 @@ links are saved together with the record, all or none. Links to files are not pa
 ## Who sees what
 
 An assistant connects with an **[API key](../api/)** (`Authorization: Bearer <key>`;
-logging in with a user account, as claude.ai connectors do, is not available yet). It
+signing in with a user account, through OAuth, is not available). It
 sees exactly what that key sees through the REST API, no more:
 
 - the **tables and rows** its level and its [group](./groups)'s rules allow; a table it
@@ -124,8 +124,12 @@ Two things the rules do **not** hide:
    }
    ```
 
-   Clients that can only connect through a sign-in page (OAuth), such as claude.ai
-   connectors, cannot reach BraDypUS yet.
+   In **Claude** (web, desktop, mobile) add a
+   [custom connector](https://claude.com/docs/connectors/building/authentication) with the
+   same address, no sign-in, and a request header named `Authorization` with the value
+   `Bearer <your API key>`. The connector belongs to your Claude account, which keeps the
+   key; your server must be reachable from the internet over HTTPS. Clients that can only
+   connect through a sign-in page (OAuth) cannot reach BraDypUS.
 4. **Try it.** Ask the assistant to describe the database, then to count the records of
    a table. If it answers with the right tables, the permissions are as you meant.
 

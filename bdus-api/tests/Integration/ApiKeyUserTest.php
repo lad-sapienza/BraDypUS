@@ -262,6 +262,23 @@ class ApiKeyUserTest extends BdusTestCase
         $this->assertSame('not_enough_privilege', $delete['code']);
     }
 
+    public function testHistoryNamesUserAndKey(): void
+    {
+        [$id] = $this->create(['user_id' => self::USER]);
+        [$bare] = $this->create(['label' => 'script', 'privilege' => 30]);
+
+        $rows = \Record\Authors::add(static::$db, [
+            ['userid' => self::USER, 'key_id' => $id],
+            ['userid' => 0, 'key_id' => $bare],
+            ['userid' => self::USER, 'key_id' => null],
+        ]);
+
+        $this->assertSame(
+            [['user50 (phone)', false], ['script', true], ['user50', false]],
+            array_map(fn($r) => [$r['author'], $r['author_is_key']], $rows)
+        );
+    }
+
     public function testMigrationIsIdempotent(): void
     {
         $manage = new Manage(static::$db);

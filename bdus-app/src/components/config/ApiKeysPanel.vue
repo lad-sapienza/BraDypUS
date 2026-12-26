@@ -19,7 +19,19 @@
             style="flex: 1; min-width: 200px"
             @keydown.enter="createKey"
           />
+          <!-- A key may belong to a user: then level and groups are theirs -->
           <ASelect
+            v-model:value="newUser"
+            :options="userOptions"
+            show-search
+            allow-clear
+            option-filter-prop="label"
+            :placeholder="t('api_key_user_optional')"
+            style="min-width: 14rem"
+          />
+          <ACheckbox v-if="newUser" v-model:checked="newReadOnly">{{ t('api_key_read_only') }}</ACheckbox>
+          <ASelect
+            v-if="!newUser"
             v-model:value="newPrivilege"
             :options="privilegeOptions"
             :placeholder="t('privilege')"
@@ -28,7 +40,7 @@
           />
           <!-- A group scopes the key to tables and rows; level Enter has nothing without one -->
           <ASelect
-            v-if="newPrivilege !== PRIV_ADMIN"
+            v-if="!newUser && newPrivilege !== PRIV_ADMIN"
             v-model:value="newGroup"
             :options="groupOptions"
             show-search
@@ -37,12 +49,17 @@
             :allow-clear="newPrivilege !== PRIV_ENTER"
             style="min-width: 14rem"
           />
-          <small v-if="isDataLevel(newPrivilege)" class="hint">{{ t('grp_key_level_deprecated_hint') }}</small>
-          <AButton :loading="creating" :disabled="newPrivilege === PRIV_ENTER && !newGroup" @click="createKey">
+          <small v-if="!newUser && isDataLevel(newPrivilege)" class="hint">{{ t('grp_key_level_deprecated_hint') }}</small>
+          <AButton :loading="creating" :disabled="!newUser && newPrivilege === PRIV_ENTER && !newGroup" @click="createKey">
             <template #icon><PlusOutlined /></template>
             {{ t('create_api_key') }}
           </AButton>
         </div>
+
+        <template v-if="newUser">
+          <p class="hint">{{ t('api_key_user_hint') }}</p>
+          <AAlert v-if="isAdminUser(newUser)" type="warning" show-icon :message="t('api_key_admin_warning')" />
+        </template>
 
         <!-- New key shown once after creation -->
         <AAlert v-if="newKey" type="warning" :closable="false" show-icon class="new-key-box">
@@ -86,6 +103,14 @@
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'created_at'">{{ formatDate(record.created_at) }}</template>
             <template v-else-if="column.key === 'last_used_at'">{{ record.last_used_at ? formatDate(record.last_used_at) : '—' }}</template>
+            <template v-else-if="column.key === 'user'">
+              <template v-if="record.user_id">{{ record.user_name ?? `#${record.user_id}` }}</template>
+              <span v-else>—</span>
+            </template>
+            <template v-else-if="column.key === 'privilege' && record.user_id">
+              <ATag>{{ t('api_key_user_rights') }}</ATag>
+              <ATag v-if="record.read_only" color="green">{{ t('api_key_read_only') }}</ATag>
+            </template>
             <template v-else-if="column.key === 'privilege'">
               <ATag :color="severityToTagColor(privilegeSeverity(record.privilege))">
                 {{ privilegeLabel(record.privilege) }}
@@ -160,7 +185,8 @@
           <span>{{ t('api_key_label') }}</span>
           <AInput v-model:value="edit.label" @keydown.enter="saveEdit" />
         </label>
-        <label class="edit-field">
+        <ACheckbox v-if="edit.user" v-model:checked="edit.readOnly">{{ t('api_key_read_only') }}</ACheckbox>
+        <label v-if="!edit.user" class="edit-field">
           <span>{{ t('privilege') }}</span>
           <ASelect
             v-model:value="edit.privilege"
@@ -169,7 +195,7 @@
           />
         </label>
         <!-- Same rules as when a key is created -->
-        <label v-if="edit.privilege !== PRIV_ADMIN" class="edit-field">
+        <label v-if="!edit.user && edit.privilege !== PRIV_ADMIN" class="edit-field">
           <span>{{ t('grp_key_group') }}</span>
           <ASelect
             v-model:value="edit.group"
@@ -180,7 +206,7 @@
             :allow-clear="edit.privilege !== PRIV_ENTER"
           />
         </label>
-        <small v-if="isDataLevel(edit.privilege)" class="hint">{{ t('grp_key_level_deprecated_hint') }}</small>
+        <small v-if="!edit.user && isDataLevel(edit.privilege)" class="hint">{{ t('grp_key_level_deprecated_hint') }}</small>
         <small class="hint">{{ t('api_key_edit_hint') }}</small>
       </div>
     </AModal>
@@ -190,7 +216,7 @@
 <script setup>
 import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, LoadingOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined, StopOutlined, SwapOutlined, UndoOutlined } from '@ant-design/icons-vue'
 import { ref, computed, onMounted } from 'vue'
-import { Table as ATable, Button as AButton, Input as AInput, Select as ASelect, Alert as AAlert, Tag as ATag, Modal as AModal } from 'ant-design-vue'
+import { Table as ATable, Button as AButton, Input as AInput, Select as ASelect, Alert as AAlert, Tag as ATag, Modal as AModal, Checkbox as ACheckbox } from 'ant-design-vue'
 import { useToast, useConfirm } from '@/composables/useNotify'
 import { useI18n }  from '@/i18n'
 import { api }      from '@/api'
@@ -242,10 +268,24 @@ function onPrivilegeChange(value) {
   if (value === PRIV_ADMIN) newGroup.value = null   // an admin key bypasses the rules
 }
 
+// ── Users (a key may belong to one) ───────────────────────────────────────
+const PRIV_PENDING = 40
+const users       = ref([])
+const newUser     = ref(null)
+const newReadOnly = ref(true)
+
+// Who can enter the application and is not above the caller (the server checks both again)
+const userOptions = computed(() => users.value
+  .filter(u => u.editable && u.privilege_value < PRIV_PENDING)
+  .map(u => ({ value: u.id, label: `${u.name} (${u.email})` })))
+
+const isAdminUser = id => users.value.some(u => u.id === id && u.privilege_value <= PRIV_ADMIN)
+
 const columns = computed(() => [
   { title: t('label'),       dataIndex: 'label',        key: 'label' },
   { title: t('created_at'),  dataIndex: 'created_at',   key: 'created_at' },
   { title: t('last_used'),   dataIndex: 'last_used_at', key: 'last_used_at' },
+  { title: t('api_key_user'), key: 'user' },
   { title: t('privilege'),   dataIndex: 'privilege',    key: 'privilege' },
   { title: t('grp_key_group'), key: 'group' },
   { title: t('status'),      dataIndex: 'is_active',    key: 'is_active' },
@@ -285,8 +325,9 @@ async function createKey() {
   creating.value = true
   newKey.value   = null
   try {
-    const body = { label, privilege: newPrivilege.value }
-    if (newGroup.value) body.group_id = newGroup.value
+    const body = newUser.value
+      ? { label, user_id: newUser.value, read_only: newReadOnly.value }
+      : { label, privilege: newPrivilege.value, ...(newGroup.value ? { group_id: newGroup.value } : {}) }
     const res = await api.post('/api/api-keys', body)
     if (res.status === 'error') {
       toast.add({ severity: 'error', summary: t(res.code) || res.code, life: 5000 })
@@ -296,6 +337,8 @@ async function createKey() {
     newLabel.value    = ''
     newPrivilege.value = PRIV_READ
     newGroup.value     = null
+    newUser.value      = null
+    newReadOnly.value  = true
     toast.add({ severity: 'success', summary: t('ok_api_key_created'), life: 4000 })
     await load()
   } catch (e) {
@@ -309,15 +352,18 @@ async function createKey() {
 
 const editOpen   = ref(false)
 const editSaving = ref(false)
-const edit       = ref({ id: null, label: '', privilege: PRIV_READ, group: null })
+const edit       = ref({ id: null, label: '', privilege: PRIV_READ, group: null, user: null, readOnly: false })
 
 // The rules of creation: Enter needs a group, an admin key takes none.
 const editValid = computed(() =>
-  edit.value.label.trim() !== '' && (edit.value.privilege !== PRIV_ENTER || !!edit.value.group)
+  edit.value.label.trim() !== '' && (!!edit.value.user || edit.value.privilege !== PRIV_ENTER || !!edit.value.group)
 )
 
 function openEdit(record) {
-  edit.value = { id: record.id, label: record.label, privilege: record.privilege, group: record.group_id ?? null }
+  edit.value = {
+    id: record.id, label: record.label, privilege: record.privilege, group: record.group_id ?? null,
+    user: record.user_id ?? null, readOnly: !!record.read_only,
+  }
   editOpen.value = true
 }
 
@@ -330,11 +376,9 @@ async function saveEdit() {
   editSaving.value = true
   try {
     const e = edit.value
-    const res = await api.put(`/api/api-key/${e.id}`, {
-      label:     e.label.trim(),
-      privilege: e.privilege,
-      group_id:  e.privilege === PRIV_ADMIN ? null : (e.group ?? null),
-    })
+    const res = await api.put(`/api/api-key/${e.id}`, e.user
+      ? { label: e.label.trim(), read_only: e.readOnly }
+      : { label: e.label.trim(), privilege: e.privilege, group_id: e.privilege === PRIV_ADMIN ? null : (e.group ?? null) })
     if (res.status === 'error') {
       toast.add({ severity: 'error', summary: api.responseMessage(res, t) || t('error_saved'), life: 5000 })
       return
@@ -425,6 +469,7 @@ async function copyKey() {
 
 onMounted(async () => {
   try { groups.value = await groupsApi.listGroups() } catch { groups.value = [] }
+  try { users.value = (await api.get('/api/users')).users ?? [] } catch { users.value = [] }
   await load()
 })
 </script>

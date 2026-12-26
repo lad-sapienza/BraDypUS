@@ -15,13 +15,14 @@ use SQL\Like;
 /**
  * Who made the changes of the history, by name. A row of bdus_versions holds the
  * id of the user; a change made with an API key has user 0 and the id of the key
- * (`key_id`, M053), and is shown under the label of the key.
+ * (`key_id`, M053), and is shown under the label of the key. A key that belongs to
+ * a user (M069) records both: the change is shown as "User name (key label)".
  */
 final class Authors
 {
     /**
-     * Adds to every row `author` (user name or key label, null when unknown) and
-     * `author_is_key`. A label is read as it is now: renaming a key renames its
+     * Adds to every row `author` (user name, key label, or "user (key label)"; null when
+     * unknown) and `author_is_key`, true when only a key names the author. A label is read as it is now: renaming a key renames its
      * past changes.
      *
      * @param array  $rows     rows of bdus_versions, with `key_id` when there is one
@@ -34,7 +35,15 @@ final class Authors
 
         foreach ($rows as &$row) {
             $keyId = (int) ($row['key_id'] ?? 0);
-            $row['author']        = $keyId ? ($keys[$keyId] ?? null) : ($users[(int) ($row[$userCol] ?? 0)] ?? null);
+            $user  = $users[(int) ($row[$userCol] ?? 0)] ?? null;
+            $key   = $keyId ? ($keys[$keyId] ?? null) : null;
+
+            if ($keyId && $user !== null) {
+                $row['author']        = $key === null ? $user : "{$user} ({$key})";
+                $row['author_is_key'] = false;
+                continue;
+            }
+            $row['author']        = $keyId ? $key : $user;
             $row['author_is_key'] = $keyId > 0;
         }
         unset($row);

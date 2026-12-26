@@ -10340,10 +10340,12 @@ components:
           description: Id of the user who triggered the snapshot; 0 for a change made with an API key
         author:
           type: [string, 'null']
-          description: Name of the user, or label of the API key (as it is now); null when unknown
+          description: >
+            Name of the user; label of the API key (as it is now) for a key without a user;
+            "User name (key label)" for a key that belongs to a user; null when unknown
         author_is_key:
           type: boolean
-          description: The change was made with an API key
+          description: Only an API key names the author
         time:
           type: string
           format: date-time

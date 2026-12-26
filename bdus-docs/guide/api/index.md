@@ -81,7 +81,7 @@ Through the API (administrators only; see the [API reference](/api-reference/)).
 this release need the minor update that adds the `disabled_at` column
 ([Updating](../install/update)) before keys can be disabled.
 
-#### A key that belongs to a user <Badge type="tip" text="next release" />
+#### A key that belongs to a user <Badge type="tip" text="v5.39.0" />
 
 When creating a key you can choose a **user**. The key then has no level or group of its
 own: it takes the user's, read again at every request, and what it writes is signed with

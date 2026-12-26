@@ -297,7 +297,7 @@ reads only what the group allows. Create it at level **Enter** and pick the grou
 (Config → API Keys). A request the rules refuse gets HTTP `403`.
 
 A key can instead [belong to a user](../api/#a-key-that-belongs-to-a-user): it then
-follows that user's groups, and their [group attributes](#attributes-and-pinned-values). <Badge type="tip" text="next release" />
+follows that user's groups, and their [group attributes](#attributes-and-pinned-values). <Badge type="tip" text="v5.39.0" />
 
 ## Record layouts
 

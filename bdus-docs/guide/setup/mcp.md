@@ -74,7 +74,7 @@ collaborator: create a [group](./groups) with the rules you want (for example re
 on two tables, or only the records of one site), then an API key at level **Enter** with
 that group. Use **one key per assistant or person**, so that you can revoke it alone.
 
-You can instead give the key to a **user** ([how](../api/#a-key-that-belongs-to-a-user)): <Badge type="tip" text="next release" />
+You can instead give the key to a **user** ([how](../api/#a-key-that-belongs-to-a-user)): <Badge type="tip" text="v5.39.0" />
 the assistant then has that person's level and groups, and the records it creates have them
 as creator. Such a key is **read-only** until you untick the box, and switching it off leaves
 the person's access to the web interface untouched.
@@ -127,8 +127,8 @@ Two things the rules do **not** hide:
    In **Claude** (web, desktop, mobile) add a
    [custom connector](https://claude.com/docs/connectors/building/authentication) with the
    same address, no sign-in, and a request header named `Authorization` with the value
-   `Bearer <your API key>`. The connector belongs to your Claude account, which keeps the
-   key; your server must be reachable from the internet over HTTPS. Clients that can only
+   `Bearer <your API key>`. Add it once: it belongs to your Claude account, which keeps the
+   key, and works in the phone app too; your server must be reachable from the internet over HTTPS. Clients that can only
    connect through a sign-in page (OAuth) cannot reach BraDypUS.
 4. **Try it.** Ask the assistant to describe the database, then to count the records of
    a table. If it answers with the right tables, the permissions are as you meant.

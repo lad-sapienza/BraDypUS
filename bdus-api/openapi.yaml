@@ -1154,7 +1154,9 @@ paths:
         `rule`): a field that is not a field of the table (`unknown_field`), a
         plugin table that is not a plugin of the table (`unknown_plugin`), a value
         that is not a plain value (`invalid_type`), a lookup id that does not exist
-        in the table it points to (`fk_not_found`), and, **on create**, a required
+        in the table it points to (`fk_not_found`), a value of a `select` or `multi_select`
+        field that is not in its vocabulary or fixed list (`not_in_list`; `multi_select`
+        values are separated by `;`, and what the record already holds stays accepted), and, **on create**, a required
         field (`required` / `not_empty`) left out altogether, plugin rows included.
         An empty value (`''`) for a numeric, boolean, date or timestamp field is stored
         as `NULL` (since 5.29.3), also where the configuration declares the column TEXT but the

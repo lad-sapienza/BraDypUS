@@ -59,7 +59,7 @@ class Schema extends Base
             'label'       => $ctx->cfg->get("tables.{$tb}.label") ?: $tb,
             'description' => $ctx->cfg->get("tables.{$tb}.description") ?: null,
             'key_field'   => $schema['id_field'],
-            'can'         => \Auth\Authorization::tableAbilities($tb),
+            'can'         => $this->abilities($ctx, $tb),
             'is_view'     => $isView ?: null,
             'writable'    => $isView ? (($ctx->cfg->get("tables.{$tb}.view_writable") ?: 'none') !== 'none') : null,
             'features'    => $this->features($schema),
@@ -69,6 +69,16 @@ class Schema extends Base
             'fields'      => $this->compact($schema['fields']),
             'plugins'     => $plugins,
         ], fn($v) => $v !== null);
+    }
+
+    /** What the principal may do on the table through MCP: its rights and the application's switches. */
+    private function abilities(Context $ctx, string $tb): array
+    {
+        $can = \Auth\Authorization::tableAbilities($tb);
+        foreach (['create' => 'write', 'update' => 'write', 'delete' => 'delete'] as $action => $switch) {
+            $can[$action] = $can[$action] && !empty($ctx->settings[$switch]);
+        }
+        return $can;
     }
 
     /** Non-plugin tables the principal may read, in configuration order. */
@@ -83,7 +93,7 @@ class Schema extends Base
                 'table'       => $name,
                 'label'       => $label ?: $name,
                 'description' => $ctx->cfg->get("tables.{$name}.description") ?: null,
-                'can'         => \Auth\Authorization::tableAbilities($name),
+                'can'         => $this->abilities($ctx, $name),
                 'plugins'     => array_values($ctx->cfg->get("tables.{$name}.plugin") ?: []) ?: null,
             ], fn($v) => $v !== null);
         }

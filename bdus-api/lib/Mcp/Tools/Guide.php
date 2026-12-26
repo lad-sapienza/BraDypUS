@@ -59,6 +59,8 @@ class Guide extends Base
     - Every record has a numeric `id` (the only stable reference) and each table has a key field
       (`id_field`) people use to name records, e.g. a context number. Key fields are not guaranteed
       unique: use `resolve` to turn a name into ids and check the matches.
+    - A `multi_select` field holds several values in one string, separated by `;`. `select` and
+      `multi_select` accept only listed values; `combo_select` also takes free text.
     - A lookup field stores the `id` of a record of another table; rows carry its readable label
       next to it as `@field`.
     - Plugin tables hold the repeatable rows that belong to a record (finds of a context, samples,

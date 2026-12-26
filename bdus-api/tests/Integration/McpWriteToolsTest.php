@@ -116,6 +116,86 @@ class McpWriteToolsTest extends BdusTestCase
         $this->assertSame('record_not_found', $res['results'][4]['code']);
     }
 
+    public function testSelectTakesOnlyTheValuesOfItsList(): void
+    {
+        $res = $this->tool('records_validate', ['table' => 'items', 'records' => [
+            ['core' => ['name' => 'Bad vocabulary', 'category' => 'nope']],
+            ['core' => ['name' => 'Bad static', 'lang_code' => 'xx']],
+            ['core' => ['name' => 'Good', 'category' => 'Cat-B', 'lang_code' => 'fr']],
+            ['core' => ['name' => 'Empty', 'category' => '']],
+        ]]);
+        $this->assertSame('not_in_list', $res['results'][0]['errors'][0]['rule']);
+        $this->assertSame('not_in_list', $res['results'][1]['errors'][0]['rule']);
+        $this->assertTrue($res['results'][2]['ok']);
+        $this->assertTrue($res['results'][3]['ok']);
+    }
+
+    public function testStoredValueOutsideTheListDoesNotBlockAnUpdate(): void
+    {
+        static::$db->query("UPDATE items SET category = 'Legacy' WHERE id = 1", [], 'boolean');
+        $res = $this->tool('records_validate', ['table' => 'items', 'records' => [
+            ['id' => 1, 'core' => ['category' => 'Legacy', 'name' => 'Renamed']],
+            ['id' => 2, 'core' => ['category' => 'Legacy']],
+        ]]);
+        $this->assertTrue($res['results'][0]['ok'], json_encode($res));
+        $this->assertSame('not_in_list', $res['results'][1]['errors'][0]['rule']);
+    }
+
+    public function testMultiSelectChecksEachNewValue(): void
+    {
+        static::$db->query("UPDATE items SET description = 'Old;Cat-A' WHERE id = 1", [], 'boolean');
+        $validator = new \Record\Validator(static::$db, static::$cfg);
+        $method    = new \ReflectionMethod($validator, 'listErrors');
+        $rules     = fn(string $value, ?int $id): array => array_column($method->invoke(
+            $validator,
+            'description',
+            $value,
+            ['type' => 'multi_select', 'vocabulary_set' => 'test_cat'],
+            'items',
+            $id
+        ), 'rule');
+
+        $this->assertSame([], $rules('Cat-A;Cat-C', null));
+        $this->assertSame(['not_in_list'], $rules('Cat-A;nope', null));
+        $this->assertSame([], $rules('Old;Cat-B', 1));
+        $this->assertSame(['not_in_list'], $rules('Old;nope', 1));
+    }
+
+    public function testComboSelectAndAnEmptyListRefuseNothing(): void
+    {
+        $validator = new \Record\Validator(static::$db, static::$cfg);
+        $method    = new \ReflectionMethod($validator, 'listErrors');
+        foreach ([
+            ['type' => 'combo_select', 'vocabulary_set' => 'test_cat'],
+            ['type' => 'select', 'vocabulary_set' => 'no_such_set'],
+        ] as $cfg) {
+            $this->assertSame([], $method->invoke($validator, 'category', 'free', $cfg, 'items', null));
+        }
+    }
+
+    public function testUnknownFieldDoesNotHideTheOtherErrors(): void
+    {
+        $res = $this->tool('records_validate', ['table' => 'items', 'records' => [
+            ['core' => ['name' => 'X', 'cat_ref' => 99999, 'category' => 'nope', 'no_such_field' => 'x']],
+            ['id' => 1, 'core' => ['no_such_field' => 'x']],
+        ]]);
+        $this->assertEqualsCanonicalizing(
+            ['unknown_field', 'fk_not_found', 'not_in_list'],
+            array_column($res['results'][0]['errors'], 'rule')
+        );
+        $this->assertSame(['unknown_field'], array_column($res['results'][1]['errors'], 'rule'));
+        $this->assertNull($res['validation_token']);
+    }
+
+    public function testSchemaAbilitiesFollowTheApplicationSwitches(): void
+    {
+        $off = $this->tool('schema', ['table' => 'items'], ['write' => true, 'delete' => false]);
+        $this->assertSame(['create' => true, 'read' => true, 'update' => true, 'delete' => false], $off['can']);
+
+        $list = $this->tool('schema', [], ['write' => false, 'delete' => false]);
+        $this->assertSame(['create' => false, 'read' => true, 'update' => false, 'delete' => false], $list['tables'][0]['can']);
+    }
+
     public function testValidateOfAnUpdateShowsTheStoredValues(): void
     {
         $res = $this->tool('records_validate', ['table' => 'items', 'records' => [

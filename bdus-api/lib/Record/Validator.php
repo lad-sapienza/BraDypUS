@@ -53,8 +53,10 @@ class Validator
 
   /**
    * Shape of a saveRecord payload: what the client may name and with which
-   * kind of values. Cleans $plgs in place (a new plugin row never carries its
-   * own `id_link`: the server links it to the record being saved).
+   * kind of values. Cleans $core and $plgs in place: unknown fields and plugins
+   * are reported and removed (so the rest can still be validated; the caller must
+   * not write when an error is returned), and a new plugin row never carries its
+   * own `id_link`: the server links it to the record being saved.
    *
    * @param  mixed $core
    * @param  mixed $plgs
@@ -80,6 +82,7 @@ class Validator
         unset($core[$fld]);
         $this->ignored[] = "{$tb}.{$fld}";
       } elseif (!is_string($fld) || !in_array($fld, $coreNames, true)) {
+        unset($core[$fld]);
         $errors[] = ['field' => (string) $fld, 'label' => (string) $fld, 'rule' => 'unknown_field'];
       } elseif (is_array($val) || is_object($val)) {
         $errors[] = ['field' => $fld, 'label' => $fld, 'rule' => 'invalid_type'];
@@ -89,6 +92,7 @@ class Validator
     $plugins = $this->cfg->get("tables.{$tb}.plugin") ?: [];
     foreach ($plgs as $plgTb => $rows) {
       if (!is_string($plgTb) || !in_array($plgTb, $plugins, true) || !is_array($rows)) {
+        unset($plgs[$plgTb]);
         $errors[] = ['field' => (string) $plgTb, 'label' => (string) $plgTb, 'rule' => 'unknown_plugin'];
         continue;
       }
@@ -106,6 +110,7 @@ class Validator
             unset($plgs[$plgTb][$i]['fields'][$fld]);
             $this->ignored[] = "{$plgTb}.{$fld}";
           } elseif (!is_string($fld) || !in_array($fld, $plgNames, true)) {
+            unset($plgs[$plgTb][$i]['fields'][$fld]);
             $errors[] = ['field' => $plgTb . '.' . $fld, 'label' => $plgTb . '.' . $fld, 'rule' => 'unknown_field'];
           } elseif (is_array($val) || is_object($val)) {
             $errors[] = ['field' => $plgTb . '.' . $fld, 'label' => $fld, 'rule' => 'invalid_type'];
@@ -143,7 +148,8 @@ class Validator
       }
       $errors = array_merge(
         $errors,
-        $this->validateFieldValue($fldName, $value, $fieldMap[$fldName], $tb, $id)
+        $this->validateFieldValue($fldName, $value, $fieldMap[$fldName], $tb, $id),
+        $this->listErrors($fldName, $value, $fieldMap[$fldName], $tb, $id)
       );
     }
 
@@ -169,7 +175,8 @@ class Validator
           }
           $errors = array_merge(
             $errors,
-            $this->validateFieldValue($fldName, $value, $plgMap[$fldName], $plgTb, null, empty($row['id']))
+            $this->validateFieldValue($fldName, $value, $plgMap[$fldName], $plgTb, null, empty($row['id'])),
+            $this->listErrors($fldName, $value, $plgMap[$fldName], $plgTb, empty($row['id']) ? null : (int) $row['id'])
           );
         }
         // A new plugin row is held to the same rule (never `id_link`: the server sets it).
@@ -225,6 +232,63 @@ class Validator
       return false;
     }
     return !empty($this->db->query("SELECT 1 FROM {$target} WHERE id = ? LIMIT 1", [(int) $value], 'read'));
+  }
+
+  /**
+   * A `select` or `multi_select` fed by a vocabulary or a static list takes only the values of
+   * the list (`combo_select` is free text with suggestions). A list with no entries refuses
+   * nothing. What record $id already holds stays accepted, so old data does not block a save.
+   *
+   * @return array  error objects, like validateFieldValue()
+   */
+  private function listErrors(string $fld, mixed $value, array $cfg, string $tb, ?int $id): array
+  {
+    $type = $cfg['type'] ?? 'text';
+    if (($type !== 'select' && $type !== 'multi_select') || !is_scalar($value) || $value === '' || $value === false) {
+      return [];
+    }
+    $allowed = $this->listValues($cfg);
+    if (!$allowed || in_array((string) $value, $allowed, true)) {
+      return [];
+    }
+
+    $stored = null;
+    if ($id) {
+      $cur    = $this->db->query("SELECT {$fld} AS v FROM {$tb} WHERE id = ?", [$id], 'read');
+      $stored = isset($cur[0]['v']) ? (string) $cur[0]['v'] : null;
+    }
+    if ((string) $value === $stored) {
+      return [];
+    }
+
+    // multi_select stores its values joined by `;`
+    if ($type === 'multi_select') {
+      $held = $stored === null ? [] : array_map('trim', explode(';', $stored));
+      $new  = array_diff(
+        array_filter(array_map('trim', explode(';', (string) $value)), fn($v) => $v !== ''),
+        array_map('trim', $allowed),
+        $held
+      );
+      if (!$new) {
+        return [];
+      }
+    }
+
+    return [['field' => $fld, 'label' => $cfg['label'] ?? $fld, 'rule' => 'not_in_list']];
+  }
+
+  /** @return string[] the values of the field's vocabulary or static list; empty when it has neither */
+  private function listValues(array $cfg): array
+  {
+    $source = \Config\FieldSources::effective($cfg);
+    if ($source === 'vocabulary_set') {
+      $rows = $this->db->query('SELECT def FROM bdus_vocabularies WHERE voc = ?', [$cfg['vocabulary_set']], 'read') ?: [];
+      return array_map(fn($r) => (string) $r['def'], $rows);
+    }
+    if ($source === null && !empty($cfg['dic'])) {
+      return array_map('strval', array_values((array) $cfg['dic']));
+    }
+    return [];
   }
 
   /** Is $value what the record $id already holds in $fld? (Always false for a new record.) */

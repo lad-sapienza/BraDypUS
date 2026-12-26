@@ -329,7 +329,9 @@ goes through it and gets the same rules, in this order:
 4. the values a group rule pins — `Access::enforceValues()`;
 5. validation — `Record\Validator::validatePayload()`: `required`, `int`,
    `real`, `email`, `min` / `max`, `max_length`, `pattern`, `no_dupl`,
-   `valid_wkt`, and the existence of a lookup target (`fk_not_found`); an empty value
+   `valid_wkt`, the existence of a lookup target (`fk_not_found`), and that `select` / `multi_select` values
+   are in their vocabulary or static list (`not_in_list`, stored values stay accepted; `combo_select` is
+   free). Unknown field names do not stop the check: every error is returned at once. An empty value
    for a numeric / boolean / date column whose database column is `NOT NULL` without a
    default is `required` too;
 6. the write: `Record\Edit` → `persist()` for an update; for a **new** record

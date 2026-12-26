@@ -77,6 +77,10 @@ Min / Max value and Regex pattern need no check: they apply as soon as they are 
 | `slider` | Integer within a min/max range |
 | `user` | A user of the application: the column holds the user's id, people see the name (see below) |
 
+A `select` or `multi_select` with a vocabulary or a fixed list accepts only its values, also through the
+API and AI assistants; `multi_select` stores them separated by `;`. A value a record already holds does not
+block saving it. `combo_select` accepts any text. The CSV import does not apply this check. <Badge type="tip" text="next release" />
+
 ### Special characters strip <Badge type="tip" text="v5.25.0" />
 
 For `long_text` and `md` fields, **Special characters strip** shows buttons under the editor: a click

@@ -18,7 +18,7 @@ Content-Type: application/json
   "plugins": {
     "crud_test_plg": [
       { "id": null, "_isNew": true, "_delete": false, "fields": { "tipo_misura": "Peso", "valore": 10, "note_plg": "a" } },
-      { "id": null, "_isNew": true, "_delete": false, "fields": { "tipo_misura": "Altezza", "valore": 20, "note_plg": "b" } }
+      { "id": null, "_isNew": true, "_delete": false, "fields": { "tipo_misura": "Lunghezza", "valore": 20, "note_plg": "b" } }
     ]
   }
 }

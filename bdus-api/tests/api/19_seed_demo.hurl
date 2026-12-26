@@ -604,6 +604,12 @@ HTTP 200
 POST {{base_url}}/{{app_name}}/api/vocabularies
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
+{ "voc": "materiale_classe", "def": "Ceramica depurata" }
+HTTP 200
+
+POST {{base_url}}/{{app_name}}/api/vocabularies
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
 { "voc": "materiale_classe", "def": "Metallo ferroso" }
 HTTP 200
 
@@ -792,7 +798,7 @@ Content-Type: application/json
     "nome": "Edificio A",
     "tipo": "Edificio",
     "sito_id": {{sito_urbano}},
-    "cronologia": "Romano,Tardo Antico",
+    "cronologia": "Romano;Tardo Antico",
     "descrizione": "Edificio pubblico con pavimento in opus sectile."
   },
   "plugins": {}
@@ -888,7 +894,7 @@ Content-Type: application/json
     "nome": "Necropoli di fondazione",
     "tipo": "Area esterna",
     "sito_id": {{sito_rurale}},
-    "cronologia": "Ferro,Greco-Ellenistico",
+    "cronologia": "Ferro;Greco-Ellenistico",
     "descrizione": "Sepolture a fossa e a cassone della prima età del Ferro."
   },
   "plugins": {}

@@ -328,7 +328,10 @@ class Save
     if ($this->validator->ignored) {
       $this->log?->warning("Save {$tb}: ignored fields that are database columns but not in the configuration: " . implode(', ', $this->validator->ignored));
     }
-    if ($shape !== null) {
+    // Unknown names alone do not stop here: they were removed, and the other fields are
+    // validated too, so that the answer reports every error at once. Nothing is written.
+    $unknown = $shape['errors'] ?? [];
+    if ($shape !== null && (!$unknown || array_diff(array_column($unknown, 'rule'), ['unknown_field', 'unknown_plugin']))) {
       return $shape;
     }
 
@@ -354,13 +357,13 @@ class Save
     if (!$isPlugin && is_array($core)) {
       $enforced = $this->access->enforceValues($id ? 'update' : 'create', $tb, $core, $id);
       if ($enforced === null) {
-        return ['status' => 'error', 'code' => 'value_not_allowed'];
+        return $shape ?? ['status' => 'error', 'code' => 'value_not_allowed'];
       }
       $core = $enforced;
     }
 
     // Server-side validation — runs before any DB write
-    $validationErrors = $this->validator->validatePayload($tb, $id, $core, $plgs);
+    $validationErrors = array_merge($unknown, $this->validator->validatePayload($tb, $id, $core, $plgs));
     if (!empty($validationErrors)) {
       return [
         'status' => 'error',

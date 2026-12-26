@@ -296,6 +296,9 @@ An [API key](../api/#api-keys-with-a-group) can belong to a group, so that it
 reads only what the group allows. Create it at level **Enter** and pick the group
 (Config → API Keys). A request the rules refuse gets HTTP `403`.
 
+A key can instead [belong to a user](../api/#a-key-that-belongs-to-a-user): it then
+follows that user's groups, and their [group attributes](#attributes-and-pinned-values). <Badge type="tip" text="next release" />
+
 ## Record layouts
 
 A group can also decide **which record layout** (template) its members see on a

@@ -87,7 +87,8 @@ index.php
               │     │     (BAD_KEY_IP limit → 429; Auth\RateLimiter, per key/address → 429)
               │     ├── human user: token_version + privilege re-read from DB
               │     │     (revoked token → 401 token_invalidated)
-              │     └── API key below required tier → 403 not_enough_privilege
+              │     ├── API key below required tier → 403 not_enough_privilege
+              │     └── read-only key on a writing route → 403 key_read_only
               ├── method_exists + is_a($obj, Bdus\Controller) checks
               ├── new $obj($get, $post, $request)
               ├── inject DB · logger · Config

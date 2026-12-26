@@ -5,6 +5,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **API keys that belong to a user.** A key can be given to a user: it has their level and groups, and what
+  it writes carries their name (history: *User name (key label)*). It is **read-only** unless you untick the
+  box. Revoking it leaves the person's web access untouched; a pending or deleted user stops the key too.
+  Signing a user out or changing their password does **not** stop their keys. An administrator's key has
+  administrator powers (a super administrator's counts as administrator).
+- `POST /api/api-keys` takes `user_id` and `read_only`; a read-only key gets `403 key_read_only` on writes.
+  Migration **M069** (minor upgrade, existing keys unchanged).
+
 ## [5.38.3] - 2026-12-24
 
 ### Added

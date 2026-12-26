@@ -81,6 +81,35 @@ Through the API (administrators only; see the [API reference](/api-reference/)).
 this release need the minor update that adds the `disabled_at` column
 ([Updating](../install/update)) before keys can be disabled.
 
+#### A key that belongs to a user <Badge type="tip" text="next release" />
+
+When creating a key you can choose a **user**. The key then has no level or group of its
+own: it takes the user's, read again at every request, and what it writes is signed with
+the user's name (the record's creator, and the history as *User name (key label)*).
+
+The web interface and the key are **two separate channels**:
+
+| You do this | The person in the web interface | Their key |
+|---|---|---|
+| Disable or revoke the key | still works | refused (`401`) |
+| Set the user to *Pending*, or delete the user | refused | refused (deleting also revokes their keys) |
+| Change the user's level or groups | changes | changes in the same way |
+| *Invalidate session*, or a password change | signed out | **still works**: revoke the key too if it may have leaked |
+
+- **Read only** is ticked by default: the key cannot write anything, through REST or through
+  an assistant (`403 key_read_only`), whatever the user may do. Untick it to let the key write.
+- An **administrator's** key has administrator powers: give it only if that is what you want.
+  A super administrator's key counts as administrator: no key reaches the super admin's operations.
+- A key cannot change its user's name, email or password, and cannot be exchanged for a
+  session.
+- A level **Enter** user's key reaches the same *data* endpoints as a
+  [key with a group](#api-keys-with-a-group); charts and saved items follow the user's level.
+- The user of a key cannot be changed: revoke it and create another.
+
+Through the API: `POST /{app}/api/api-keys` with `label`, `user_id` and optionally
+`read_only` (no `privilege` or `group_id`). You cannot create a key for someone more
+privileged than you.
+
 #### AI assistants <Badge type="tip" text="next release" />
 
 An API key can also be given to an AI assistant through the MCP endpoint

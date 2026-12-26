@@ -28,6 +28,7 @@ Each entry shows:
   <Badge type="tip" text="v5.38.3" /> A change made with an API key is shown under the **label of the key**,
   marked *(API key)*. The label names the key, not a person: give each person or assistant a key of their own to
   tell them apart. Renaming a key renames its past changes too, so do not hand a key over to someone else.
+  A key that [belongs to a user](../api/#a-key-that-belongs-to-a-user) is shown as *User name (key label)*.
   A key that appears in the history can be revoked but not deleted.
 
 A **creation** entry <Badge type="tip" text="next release" /> records who created the

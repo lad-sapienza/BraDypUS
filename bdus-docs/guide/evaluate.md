@@ -46,7 +46,8 @@ versions of every record, files, maps and print templates on top of them.
 - You would like an **AI assistant** to answer questions about the data, draft reports
   from counts and breakdowns, or help enter records from a description. BraDypUS offers
   an optional, off-by-default [MCP endpoint](/guide/setup/mcp): the assistant sees and
-  changes only what its API key and group allow, writes are checked like in the interface
+  changes only what its API key allows (a key can belong to a user, with that person's groups,
+  and be read-only), writes are checked like in the interface
   and need your confirmation, and every change is in the history. It can also read and
   change the Zotero references and the manual links between records. Everything it reads goes
   to the provider of the model, so do not connect data you may not share with it.

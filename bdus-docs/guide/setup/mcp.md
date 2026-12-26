@@ -74,6 +74,11 @@ collaborator: create a [group](./groups) with the rules you want (for example re
 on two tables, or only the records of one site), then an API key at level **Enter** with
 that group. Use **one key per assistant or person**, so that you can revoke it alone.
 
+You can instead give the key to a **user** ([how](../api/#a-key-that-belongs-to-a-user)): <Badge type="tip" text="next release" />
+the assistant then has that person's level and groups, and the records it creates have them
+as creator. Such a key is **read-only** until you untick the box, and switching it off leaves
+the person's access to the web interface untouched.
+
 Two things the rules do **not** hide:
 
 - A **column** the group may read is readable. To keep a column out, give the key a
@@ -86,8 +91,9 @@ Two things the rules do **not** hide:
 
 ## Setting it up
 
-1. **Make the key.** Create the group and the API key as above (**Users → Groups**,
-   **Config → API Keys**). Copy the key when it is shown: it is not shown again.
+1. **Make the key.** In **Config → API Keys**, either choose the **user** it belongs to
+   (untick *Read only* if the assistant must write), or create a group (**Users → Groups**)
+   and a key at level **Enter** with it. Copy the key when it is shown: it is not shown again.
 2. **Switch MCP on.** **Config → MCP (AI assistants)** (super admin). Everything starts
    **off**:
 
@@ -169,10 +175,11 @@ locks. On top of that:
    `resolve` and shows you the match first, because a key field is not always unique.
 
 Every change is recorded in the [version history](../usage/versions) like any other,
-and shows where it came from (**interface**, **API key**, **MCP**…). A key is not a
-person: a record created through an API key has no creator, and the history names the
-change after the label of the key. That is why writing is off by default; deleted records stay in the history and an
-administrator can restore them.
+and shows where it came from (**interface**, **API key**, **MCP**…). With a key that
+belongs to a user, the record's creator is that user and the history shows *User name
+(key label)*. A key without a user is not a person: a record it creates has no creator, and
+the history names the change after the label of the key. Writing is off by default;
+deleted records stay in the history and an administrator can restore them.
 
 ## Limits
 
@@ -194,8 +201,8 @@ administrator can restore them.
   confirm.
 - Do not combine a BraDypUS connection with servers you do not trust in the same
   session: one could ask the assistant to pass it what it read from the other.
-- Rotate or revoke the key when a person leaves or a laptop is lost
-  (**Config → API Keys**).
+- Revoke the key when a laptop or a phone is lost (**Config → API Keys**). Signing the
+  person out or changing their password does not stop it.
 
 ## When something does not work
 

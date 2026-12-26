@@ -194,10 +194,10 @@ See [Widget API](./widget-api) for the full documentation.
 ## System utilities
 
 ### `api` — API key management
-`GET/POST /api/api-keys` · revoke / delete
+`GET/POST /api/api-keys` · edit / disable / enable / revoke / delete
 
 Admin CRUD for `bdus_api_keys`. Keys are stored as SHA-256 hashes;
-the plain-text key is shown only once at creation.
+the plain-text key is shown only once at creation. A key may belong to a user (`user_id`) and be `read_only`.
 
 ### `backup` — Database backups
 `GET/POST /api/backups` · download / restore / delete

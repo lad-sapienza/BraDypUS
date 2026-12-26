@@ -158,6 +158,9 @@ gets HTTP 200 with `{"status":"error","code":"not_enough_privilege"}`. Rule and
 lock table names are the names in the configuration, so they apply to a
 [SQL view registered as a table](/guide/setup/views) exactly as to a table.
 
+Since M069 a key may belong to a user and take their level and groups instead: see
+[Keys that belong to a user](./groups-permissions#keys-that-belong-to-a-user-m069).
+
 ### Privilege constants
 
 | Constant | Value | Meaning |

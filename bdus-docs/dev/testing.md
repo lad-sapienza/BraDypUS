@@ -280,6 +280,7 @@ ID record) che le fasi successive consumano. Tutte sono gestite da
 | 50 | `50_group_variables.hurl` | Variabili di gruppo e valori imposti dal server |
 | 51 | `51_groups_declared_behaviour.hurl` | I gruppi di sistema fanno ciò che dichiarano |
 | 52 | `52_group_layouts.hurl` | Layout del record per gruppo (non è un permesso) |
+| 76 | `76_user_keys.hurl` | Chiavi API legate a un utente: sola lettura, due canali, nessuna sessione |
 | 66 | `66_file_links_filter.hurl` | Tabella file come le altre: filtro virtuale `links` (orfani, collegato a tabella), righe arricchite, `ids_only`, config del builder |
 
 ### Fasi di seed (run con `--seed`)

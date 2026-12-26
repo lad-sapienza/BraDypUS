@@ -169,7 +169,8 @@ same validation, same history. Three rules are added for a client that is a mode
 
 Every change is recorded in `bdus_versions` with `channel = 'mcp'`
 (`Controllers\Mcp` calls `Auth\Channel::set('mcp')`) and, for an API key, its
-`key_id`. With an API key there is no user: `creator` is null and `userid` 0.
+`key_id`. With a key without a user `creator` is null and `userid` 0; a key that belongs to a user records
+both.
 
 Plugin tables are refused as the `table` of a write: their rows are written
 inside their record, in `plugins`. The tool describes `{ "fields": { … } }` as "add a row"
@@ -356,8 +357,10 @@ Taken on 2026-11-15, checked against v5.23.1.
   `GET /api/records/{tb}`). Sensitive columns are kept out with a SQL view and a group whose rules give
   access to the view and not to the table (as for field-level visibility). `schema` and `records_read`
   never return a table or a row the REST API would not: tested, not assumed.
-- **Existing API keys, no new key type.** A key has no user (`creator` null, `bdus_versions.userid` 0), so
-  writes through MCP are off by default.
+- **Existing API keys, no new key type.** A key may belong to a user (M069): `creator` and
+  `bdus_versions.userid` are then theirs, and a read-only key gets `key_read_only` from the write tools
+  (`guide` reports writing as off). A key without a user has `creator` null and `userid` 0. Writes through MCP
+  are off by default.
 - **Paths under `/{app}/api/`**, so the nginx and router rules need no change.
 - **Writes take numeric ids, never human keys.** `id_field` is not guaranteed unique (only `no_dupl`
   enforces it), so an upsert by key could silently update the wrong record or create a duplicate; `resolve`
@@ -382,7 +385,8 @@ Taken on 2026-11-15, checked against v5.23.1.
 
 ## Not built: OAuth authorization server
 
-Access today is by API key only. The designed next step, for when keys without a user are not enough:
+Access today is by API key only. A key can belong to a user, which covers identity, groups and history; the
+designed next step, for when people must sign in without being handed a key:
 an OAuth 2.1 authorization server inside each application, so that a token stands for a **real user**
 (creator, versions, groups and row rules work without exceptions).
 

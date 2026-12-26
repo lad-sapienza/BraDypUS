@@ -194,6 +194,27 @@ group **and** the route is listed in `Router::GROUP_KEY_ROUTES` — the data rou
 whose controllers check table and row. A refusal to a key is HTTP 403
 (`Controller::returnJson`); people keep the usual 200 with an error code.
 
+### Keys that belong to a user (M069)
+
+`bdus_api_keys.user_id` and `read_only`. `ApiKeyAuth` then puts the **user** in
+`CurrentUser` (id, name, email, level read from `bdus_users`, `has_groups`) with
+`is_api_key`, `key_id` and `read_only`; a user above level Enter or missing refuses the key.
+
+- **Fail closed.** The row is stored with level 39 and no group, so `attempt()`'s fallback
+  to an older query shape yields a key with no rights.
+- **Cap.** The level is `max(user, ADM)`: no key reaches `super_admin` routes.
+- **`Access`** loads the user's groups (`userId > 0`), so rules, `$CURRENT_USER` and
+  `$GROUP.<key>` behave as for the person.
+- **Read only** is enforced three times: `Dispatcher` refuses routes above `read` and
+  `Router::READ_LEVEL_WRITES`; `Access` and `Authorization::can()` deny every write;
+  `Mcp\Server` refuses write tools. **A new route at level `read` that writes must be
+  added to `READ_LEVEL_WRITES`.**
+- **Own account.** `CurrentUser::id()` is now the user's, so an "is it me" check passes for a
+  key: `User::saveUserData()` and `deleteOne()` refuse their own user to a key. Any new
+  self-service endpoint must do the same (`CurrentUser::isApiKey()`).
+- `token_version` does not apply to keys. `User::deleteOne()` revokes the user's keys first
+  (ids can be reused).
+
 ## REST (admin only)
 
 Groups: `GET/POST /api/groups`, `GET/PUT/DELETE /api/group/{id}`,
@@ -204,7 +225,8 @@ Record layouts: `PUT /api/group/{id}/layouts` (see below).
 Group attributes: `attrs` on `POST /api/groups` and `PUT /api/group/{id}` (left out on
 update = unchanged).
 Locks: `GET/POST /api/locks`, `PUT/DELETE /api/lock/{id}`.
-Keys: `POST /api/api-keys` takes `group_id` (required with privilege 39).
+Keys: `POST /api/api-keys` takes `group_id` (required with privilege 39), or `user_id`
+with `read_only`.
 See `openapi.yaml`; the interface is `components/users/` in `bdus-app`.
 
 What the interface needs to know comes with existing endpoints: `can` per table in

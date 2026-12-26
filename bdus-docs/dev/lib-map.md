@@ -121,10 +121,12 @@ Auth\CurrentUser::id()              // int|null
 Auth\CurrentUser::privilege()       // int|null  (1=superadmin … 40=readonly)
 Auth\CurrentUser::isAuthenticated() // bool
 Auth\CurrentUser::isApiKey()        // bool (false for JWT users)
+Auth\CurrentUser::isReadOnly()      // bool (a read-only API key)
 ```
 
 **`ApiKeyAuth`** handles `Authorization: Bearer {key}` auth (the `?api_key=` query-string form was removed: it ended up in access logs).
-Plain-text keys are never stored — only SHA-256 hashes in `bdus_api_keys`.
+Plain-text keys are never stored — only SHA-256 hashes in `bdus_api_keys`. A key with a
+`user_id` authenticates as that user ([details](./groups-permissions#keys-that-belong-to-a-user-m069)).
 
 ---
 

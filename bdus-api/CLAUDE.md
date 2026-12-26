@@ -52,7 +52,10 @@ method. See `bdus-docs/dev/architecture.md` for the full trace.
 - **Auth:** `Authorization: Bearer <JWT>` (per-app secret in
   `projects/{app}/.jwt_secret`) or an API key (hash in `bdus_api_keys`; `Authorization: Bearer` header only, never the query string). The
   Dispatcher re-reads `privilege` and `token_version` from `bdus_users`, so the
-  JWT value is never trusted alone. No PHP sessions.
+  JWT value is never trusted alone. No PHP sessions. An API key may belong to a user
+  (M069): `CurrentUser::id()` is then theirs while `isApiKey()` stays true, so endpoints on the
+  caller's own account must refuse keys; a new `read`-level route that writes goes in
+  `Router::READ_LEVEL_WRITES`.
 
 - **MCP:** `POST /{app}/api/mcp` (`Bdus\Controllers\Mcp` → `Mcp\Server` → `Mcp\Tools\*`) answers with
   HTTP status codes and JSON-RPC bodies, **not** the `status`/`code` envelope. Off per application

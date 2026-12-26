@@ -245,12 +245,11 @@ if [[ "$NO_DOCKER" == false ]]; then
     pass "Docker daemon is running"
   fi
 
-  # Stop any leftover test container
+  # Start from scratch. Always remove the volumes, not only when a container is
+  # still there: a `down` without --volumes leaves the test app behind, and the
+  # create-app phase then fails because its name is taken.
   header "Test container (project: ${COMPOSE_PROJECT}, port: 8081, db: ${DB_ENGINE})"
-  if docker compose -p "$COMPOSE_PROJECT" "${COMPOSE_FILES[@]}" ps -q 2>/dev/null | grep -q .; then
-    warn "Leftover container found — stopping"
-    docker compose -p "$COMPOSE_PROJECT" "${COMPOSE_FILES[@]}" down --volumes --remove-orphans 2>/dev/null || true
-  fi
+  docker compose -p "$COMPOSE_PROJECT" "${COMPOSE_FILES[@]}" down --volumes --remove-orphans 2>/dev/null || true
 
   info "Building and starting test container…"
   docker compose -p "$COMPOSE_PROJECT" "${COMPOSE_FILES[@]}" up -d --build

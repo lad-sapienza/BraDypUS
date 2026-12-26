@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.39.0] - 2026-12-26
+
 ### Added
 
 - **API keys that belong to a user.** A key can be given to a user: it has their level and groups, and what
@@ -14,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator powers (a super administrator's counts as administrator).
 - `POST /api/api-keys` takes `user_id` and `read_only`; a read-only key gets `403 key_read_only` on writes.
   Migration **M069** (minor upgrade, existing keys unchanged).
+
+### Documentation
+
+- **Claude connects to the MCP endpoint without OAuth**: a custom connector with an `Authorization` request
+  header works on the web, desktop and phone. The guides said it could not.
 
 ## [5.38.3] - 2026-12-24
 

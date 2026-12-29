@@ -52,6 +52,9 @@ administrator tells them the password.
 
 ## Forgot password <Badge type="tip" text="v5.6.0" />
 
+The link in the email points to the server's own name, or to one of the application's
+[CORS origins](../deploy/#cross-origin-access-cors): an interface hosted elsewhere must be listed there.
+
 The **Forgot password?** link only appears when the instance has email
 sending configured (see [Deploy → environment variables](/guide/deploy/)) —
 on an installation that hasn't set this up, the link is hidden rather than

@@ -75,6 +75,38 @@ class Cors
     }
 
     /**
+     * The address for a link sent by email, such as a password reset: the link carries a
+     * secret, so the caller's Origin header, which anybody can write, is used only when it
+     * is the server's own name or one of the application's CORS origins.
+     *
+     * The port of the server's own name is not compared: a proxy may pass the name without
+     * it. Nothing here protects against a forged Host header on a web server that answers
+     * to any name.
+     *
+     * @param string   $origin Origin header of the request, '' when there is none
+     * @param string   $host   Host header: `name` or `name:port`
+     * @param string[] $listed the application's CORS origins
+     */
+    public static function linkOrigin(string $origin, string $host, bool $https, array $listed): string
+    {
+        $own = ($https ? 'https' : 'http') . '://' . $host;
+        try {
+            $origin = self::normalize([$origin])[0] ?? null;
+        } catch (\InvalidArgumentException) {
+            return $own;
+        }
+        if ($origin === null) {
+            return $own;
+        }
+        if (in_array($origin, $listed, true)) {
+            return $origin;
+        }
+        $sameName = parse_url($origin, PHP_URL_HOST) === strtolower((string) parse_url($own, PHP_URL_HOST));
+        // never downgrade a link to plain HTTP on a server reached over HTTPS
+        return $sameName && (!$https || str_starts_with($origin, 'https://')) ? $origin : $own;
+    }
+
+    /**
      * Checks and normalises a list of origins (an array, or one string with
      * spaces, commas or new lines). An origin is `http(s)://host[:port]`, as a
      * browser writes it: no path, no wildcard.

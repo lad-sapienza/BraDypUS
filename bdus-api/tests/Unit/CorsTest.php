@@ -77,6 +77,20 @@ class CorsTest extends TestCase
         $this->assertFalse($this->allows(null, '/api/new-app', 'https://any.example'));
     }
 
+    public function testAnEmailedLinkDoesNotGoWhereTheCallerSays(): void
+    {
+        $link = fn(string $origin, bool $https = true) => Cors::linkOrigin($origin, 'db.example', $https, ['https://front.example']);
+
+        foreach (['https://evil.example', 'https://db.example.evil.example', 'https://db.example@evil.example', 'null', ''] as $forged) {
+            $this->assertSame('https://db.example', $link($forged), $forged);
+        }
+        $this->assertSame('https://front.example', $link('https://front.example'));
+        $this->assertSame('https://db.example', $link('http://db.example'), 'no downgrade to plain HTTP');
+        // a proxy that passes the name without the port must not lose it from the link
+        $this->assertSame('https://db.example:8443', $link('https://db.example:8443'));
+        $this->assertSame('http://db.example:8081', $link('http://db.example:8081', false));
+    }
+
     public function testNormalize(): void
     {
         $this->assertSame(

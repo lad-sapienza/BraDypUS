@@ -434,27 +434,22 @@ class Login extends \Bdus\Controller
 	}
 
 	/**
-	 * Best-effort origin of the SPA making this request, used to build
-	 * absolute links in emails. Prefers the Origin header (set by the
-	 * browser on the fetch() that hit this endpoint — exactly where the
-	 * SPA is being served from); falls back to reconstructing from
-	 * X-Forwarded-Proto/Host the same way OAuth::externalScheme() does,
-	 * for the rare client that omits Origin on a same-origin POST.
+	 * Where the interface is, to build absolute links in emails. The Origin header says it
+	 * (the browser sets it on the request that asked for the email), but whoever asks can
+	 * write anything there: see Http\Cors::linkOrigin() for what is believed.
 	 */
 	private function frontendOrigin(): string
 	{
-		$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-		if ($origin !== '') {
-			return rtrim($origin, '/');
-		}
+		$fwd   = strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')[0] ?? ''));
+		$https = $fwd === 'https'
+			|| ($fwd !== 'http' && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
 
-		$fwd    = strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')[0] ?? ''));
-		$scheme = in_array($fwd, ['http', 'https'], true)
-			? $fwd
-			: ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http');
-		$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-
-		return "{$scheme}://{$host}";
+		return \Http\Cors::linkOrigin(
+			(string) ($_SERVER['HTTP_ORIGIN'] ?? ''),
+			(string) ($_SERVER['HTTP_HOST'] ?? 'localhost'),
+			$https,
+			\Config\AppSettings::getCorsOrigins($this->db)
+		);
 	}
 
 	/**

@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Google/ORCID login sent the access token to any address asked for.** A crafted link could take over the
   account of whoever signed in through it, on applications with OAuth configured. The return address must now be
   the API's own host or one of the application's CORS origins (`origin_not_allowed` otherwise).
+- **The password-reset email could link to any site.** The link was built on the request's `Origin` header, so
+  anybody could have a genuine email sent to a user with a link to their own site, carrying the reset code.
+  `Origin` is now used only when it is the server's own name or one of the application's CORS origins.
 
 ### Fixed
 

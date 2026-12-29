@@ -4,6 +4,8 @@ namespace Tests\Integration;
 
 use Auth\ApiKeyAuth;
 use Auth\CurrentUser;
+use Auth\RateLimiter;
+use Bdus\Dispatcher;
 use Tests\Support\BdusTestCase;
 
 /**
@@ -155,5 +157,96 @@ class ApiKeyGroupTest extends BdusTestCase
         $this->callController($this->makeController('Bdus\\Controllers\\Record', ['tb' => 'tags']), 'getRecords');
 
         $this->assertSame(200, http_response_code());
+    }
+
+    // ── Chart counts by GET ───────────────────────────────────────────────────
+
+    public function testScopedKeyCountsByGetAsByPost(): void
+    {
+        $this->actAsScopedKey();
+        $definition = ['tb' => 'items', 'type' => 'bar', 'x_field' => 'status', 'y_field' => 'id', 'y_function' => 'COUNT'];
+
+        $post = $this->callController($this->makeController('Bdus\\Controllers\\Chart', [], ['definition' => $definition]), 'getData');
+        $get  = $this->callController($this->makeController('Bdus\\Controllers\\Chart', ['definition' => json_encode($definition)]), 'getData');
+
+        $this->assertSame($post, $get);
+        // only the rows the group may read
+        $this->assertSame(['active'], $get['labels']);
+        $this->assertEquals([3], $get['data']);
+    }
+
+    public function testScopedKeyCannotCountAForbiddenTableByGet(): void
+    {
+        $this->actAsScopedKey();
+        $definition = json_encode(['tb' => 'tags', 'type' => 'metric', 'field' => 'id', 'function' => 'COUNT']);
+
+        $res = $this->callController($this->makeController('Bdus\\Controllers\\Chart', ['definition' => $definition]), 'getData');
+
+        $this->assertSame('not_enough_privilege', $res['code']);
+        $this->assertArrayNotHasKey('value', $res);
+    }
+
+    /** Through the Dispatcher: a GET count leaves the write budget of the key alone, a POST spends it. */
+    public function testChartCountByGetIsARead(): void
+    {
+        $key        = $this->createKey(['label' => 'site', 'privilege' => 39, 'group_id' => $this->group]);
+        $definition = json_encode(['tb' => 'items', 'type' => 'metric', 'field' => 'id', 'function' => 'COUNT']);
+        $route      = ['obj' => 'Bdus\\Controllers\\Chart', 'method' => 'getData'];
+        $dir        = sys_get_temp_dir() . '/bdus_rate_' . uniqid() . '/';
+        $saved      = getenv('BRADYPUS_RATE_KEY_WRITE');
+        $method     = $_SERVER['REQUEST_METHOD'] ?? null;
+
+        $send = function (string $verb, array $get, array $post) use ($key): array {
+            $_SERVER['REQUEST_METHOD']     = $verb;
+            $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $key['key'];
+            CurrentUser::set([]);
+            ob_start();
+            (new Dispatcher(static::$db, static::$log))->dispatch($get, $post, []);
+            $body = (string) ob_get_clean();
+            $res  = json_decode($body, true);
+            $this->assertIsArray($res, $body);
+            $this->assertSame('success', $res['status'], $body);
+            return $res;
+        };
+        $writesSpent = fn(): bool => RateLimiter::blocked('KEY_WRITE', (string) CurrentUser::get('key_id')) > 0;
+
+        // The Dispatcher loads the configuration from projects/{APP}/, which tests do not have.
+        $project = MAIN_DIR . 'projects/' . APP . '/';
+        $created = !is_dir($project) && mkdir($project, 0775, true);
+
+        try {
+            if ($created) {
+                copy(__DIR__ . '/../fixtures/cfg/config.json', $project . 'config.json');
+            }
+            RateLimiter::setDir($dir);
+            putenv('BRADYPUS_RATE_KEY_WRITE=1');
+
+            foreach ([1, 2, 3] as $n) {
+                $res = $send('GET', $route + ['definition' => $definition], []);
+                $this->assertEquals(3, $res['value'], "GET $n");
+            }
+            $this->assertFalse($writesSpent());
+
+            $this->assertEquals(3, $send('POST', $route, ['definition' => $definition])['value']);
+            $this->assertTrue($writesSpent());
+        } finally {
+            RateLimiter::setDir(null);
+            putenv($saved === false ? 'BRADYPUS_RATE_KEY_WRITE' : "BRADYPUS_RATE_KEY_WRITE=$saved");
+            \Auth\Authorization::setAccessProvider(null);
+            \Auth\Authorization::setReadOnlyTables([]);
+            \Auth\Authorization::setAppStatus('on');
+            \Template\Loader::setDb(null);
+            if ($method === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $method;
+            }
+            array_map('unlink', glob($dir . '*') ?: []);
+            @rmdir($dir);
+            if ($created) {
+                @unlink($project . 'config.json');
+                @rmdir($project);
+            }
+        }
     }
 }

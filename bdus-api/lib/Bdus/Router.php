@@ -708,6 +708,7 @@ class Router
             // ── Charts ────────────────────────────────────────────────────────
             $r->addRoute('GET',    '/api/charts',                  ['Bdus\\Controllers\\Chart', 'listCharts']);
             $r->addRoute('POST',   '/api/charts',                  ['Bdus\\Controllers\\Chart', 'saveChart']);
+            $r->addRoute('GET',    '/api/chart/data',              ['Bdus\\Controllers\\Chart', 'getData']);
             $r->addRoute('POST',   '/api/chart/data',              ['Bdus\\Controllers\\Chart', 'getData']);
             $r->addRoute('POST',   '/api/chart/{id:\d+}',          ['Bdus\\Controllers\\Chart', 'updateChart']);
             $r->addRoute('POST',   '/api/chart/{id:\d+}/share',    ['Bdus\\Controllers\\Chart', 'shareChart']);

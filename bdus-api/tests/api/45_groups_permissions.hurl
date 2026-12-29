@@ -155,6 +155,26 @@ HTTP 200
 jsonpath "$.status" == "success"
 
 
+# Counts by GET follow the same rules: the group's rows only, no other table
+GET {{base_url}}/{{app_name}}/api/chart/data
+Authorization: Bearer {{scoped_key}}
+[QueryStringParams]
+definition: {"tb":"crud_test","type":"metric","field":"id","function":"COUNT"}
+HTTP 200
+[Asserts]
+jsonpath "$.value" == 1
+
+
+GET {{base_url}}/{{app_name}}/api/chart/data
+Authorization: Bearer {{scoped_key}}
+[QueryStringParams]
+definition: {"tb":"siti","type":"metric","field":"id","function":"COUNT"}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "not_enough_privilege"
+jsonpath "$.value" not exists
+
+
 # A record outside the scope, another table, a write, the admin API: all 403
 GET {{base_url}}/{{app_name}}/api/record/crud_test/{{rec_draft}}
 Authorization: Bearer {{scoped_key}}

@@ -155,7 +155,7 @@ and the [internals](./database-actions).
 ## Visualisation & analysis
 
 ### `chart` — Charts
-`GET/POST /api/charts` · `POST /api/chart/data` · share / unshare / delete
+`GET/POST /api/charts` · `GET/POST /api/chart/data` · share / unshare / delete
 
 Manages user-defined charts stored in `bdus_charts`.
 `getData()` executes the chart query and returns the result set for the

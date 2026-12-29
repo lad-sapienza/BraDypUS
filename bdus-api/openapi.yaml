@@ -4544,6 +4544,33 @@ paths:
           $ref: '#/components/responses/Forbidden'
 
   /api/chart/data:
+    get:
+      operationId: getChartData
+      tags: [charts]
+      summary: Compute chart data (read-only form)
+      description: |
+        Same query, permissions, answer and errors as the `POST` form, with
+        `definition` sent as URL-encoded JSON. For API keys it counts against
+        the read limit, not the write limit: use it for counts shown on public
+        pages. Very long definitions can exceed the web server's URL limit;
+        send those with `POST`.
+      parameters:
+        - name: definition
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartDefinition'
+      responses:
+        '200':
+          description: Chart data ready for rendering, as for `POST`
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: postChartData
       tags: [charts]

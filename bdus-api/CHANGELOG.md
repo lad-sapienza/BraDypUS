@@ -5,6 +5,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/chart/data?definition=JSON`: the same counts and permissions as the `POST` form. For API keys it
+  counts against the read limit instead of the write limit, so a public site no longer spends its 60 writes per
+  minute on counts. `POST` is unchanged.
+
 ## [5.40.0] - 2026-12-26
 
 ### Changed

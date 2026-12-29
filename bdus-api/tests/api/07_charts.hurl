@@ -52,6 +52,18 @@ jsonpath "$.status" == "success"
 jsonpath "$.data"   isCollection
 
 
+# ── 7c-bis. The same definition by GET (read-only form) ─────────────
+GET {{base_url}}/{{app_name}}/api/chart/data
+Authorization: Bearer {{jwt}}
+[QueryStringParams]
+definition: {"tb":"crud_test","type":"pie","x_field":"periodo","y_field":"id","y_function":"COUNT"}
+HTTP 200
+[Asserts]
+jsonpath "$.status" == "success"
+jsonpath "$.type"   == "pie"
+jsonpath "$.data"   isCollection
+
+
 # ── 7d. List charts — should have 1 now ─────────────────────────────
 GET {{base_url}}/{{app_name}}/api/charts
 Authorization: Bearer {{jwt}}

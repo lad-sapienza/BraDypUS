@@ -115,7 +115,7 @@ class Record extends \Bdus\Controller
 
     // ── JSON filter (Directus-style) — highest priority ───────────────────────
     // GET  ?filter[status][_eq]=active  (bracket notation — PHP parses to array)
-    // GET  ?filter=BASE64_JSON          (base64 string — decoded below)
+    // GET  ?filter=JSON                 (URL-encoded JSON string — decoded below)
     // POST { "filter": { "status": { "_eq": "active" } } }
     $filterRaw = $this->get['filter'] ?? $this->post['filter'] ?? null;
     if (is_string($filterRaw)) {

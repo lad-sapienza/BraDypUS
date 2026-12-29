@@ -374,14 +374,15 @@ To get "how many records for each value of a field" (a status page, a menu with 
 request per value. Ask the chart endpoint for a grouped count, which a key with a group can call on the
 tables it may read:
 
-```http
-POST /{app}/api/chart/data
-Content-Type: application/json
-
-{ "definition": { "tb": "works", "type": "bar", "x_field": "status",
-                  "y_field": "id", "y_function": "COUNT",
-                  "filter": { "filter": { "published": { "_eq": "yes" } } } } }
+```bash
+curl -G https://example.org/{app}/api/chart/data \
+  -H "Authorization: Bearer bdus_<key>" \
+  --data-urlencode 'definition={"tb":"works","type":"bar","x_field":"status","y_field":"id","y_function":"COUNT","filter":{"filter":{"published":{"_eq":"yes"}}}}'
 ```
+
+`definition` is the URL-encoded JSON. The same definition can be sent as a body with
+`POST /{app}/api/chart/data`, with the same answer and permissions, but for an API key a `POST`
+uses up the [write limit](#request-limits), so prefer `GET`.
 
 ```json
 { "status": "success", "type": "bar", "labels": ["open", "closed"], "data": [12, 30] }

@@ -14,7 +14,11 @@ class Chart extends \Bdus\Controller
     // ── v5 methods ────────────────────────────────────────────────────────────
 
     /**
+     * GET  ?definition=JSON
      * POST { definition: { tb, type, ... } }
+     *
+     * Both forms do the same and write nothing. GET counts as a read for the
+     * rate limits of API keys, POST as a write.
      *
      * Runs a chart query without saving. Returns formatted result ready for
      * rendering by vue-chartjs.
@@ -24,7 +28,7 @@ class Chart extends \Bdus\Controller
      */
     public function getData(): void
     {
-        $definition = $this->post['definition'] ?? null;
+        $definition = $this->post['definition'] ?? $this->get['definition'] ?? null;
 
         if (is_string($definition)) {
             $definition = json_decode($definition, true);

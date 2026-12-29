@@ -187,6 +187,42 @@ class AppSettings
         }
     }
 
+    // ── CORS ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Origins whose pages may call this application from a browser (see
+     * Http\Cors). Empty until M070 has been applied and a list is saved.
+     *
+     * @return string[]
+     */
+    public static function getCorsOrigins(DBInterface $db): array
+    {
+        try {
+            $rows = $db->query('SELECT cors_origins FROM ' . self::TABLE . ' WHERE id = ?', [self::ROW_ID], 'read');
+            return array_values(array_filter(explode(' ', (string) ($rows[0]['cors_origins'] ?? ''))));
+        } catch (\Throwable) {
+            return []; // column not yet added by M070
+        }
+    }
+
+    /**
+     * Persists the origins; they must already be normalised (Http\Cors::normalize()).
+     * Returns false until M070 has been applied.
+     */
+    public static function saveCorsOrigins(DBInterface $db, array $origins): bool
+    {
+        try {
+            $db->query(
+                'UPDATE ' . self::TABLE . ' SET cors_origins = ? WHERE id = ?',
+                [$origins ? implode(' ', $origins) : null, self::ROW_ID],
+                'boolean'
+            );
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     // ── Char maps ─────────────────────────────────────────────────────────────
 
     /**

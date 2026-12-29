@@ -66,6 +66,16 @@
             </small>
           </div>
         </div>
+        <div class="cfg-form-field">
+          <label for="cfg-cors-origins">{{ t('cors_origins') }}</label>
+          <ATextarea
+            id="cfg-cors-origins"
+            v-model:value="form.cors_origins"
+            :rows="3"
+            placeholder="https://example.org"
+          />
+          <small class="cfg-hint">{{ t('cors_origins_hint') }}</small>
+        </div>
       </section>
 
       <!-- ── OAuth2 / SSO ────────────────────────────────────────── -->
@@ -264,6 +274,8 @@ async function load() {
     const res = await api.get('/api/config/app')
     if (res.status === 'error') throw new Error(t(res.code))
     form.value          = { ...res.main }
+    // One origin per line in the box; the server answers with a list and accepts either.
+    form.value.cors_origins = (res.main.cors_origins ?? []).join('\n')
     // Normalise so every provider always has both fields, even when config.json
     // has no "oauth" section at all yet (fresh app) or only lists one provider.
     const oauth = res.main.oauth ?? {}
@@ -292,8 +304,10 @@ async function save() {
     if (res.status === 'success') snapshot()
     toast.add({
       severity: res.status === 'success' ? 'success' : 'error',
-      summary:  t('saved'),
-      detail:   api.responseMessage(res, t),
+      summary:  t(res.status === 'success' ? 'saved' : 'error'),
+      detail:   res.code === 'invalid_cors_origin'
+        ? `${t(res.code)}: ${res.detail}`
+        : api.responseMessage(res, t),
       life: 4000
     })
   } catch (e) {

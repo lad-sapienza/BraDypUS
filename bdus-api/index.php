@@ -10,24 +10,15 @@ header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
-// Must run before ob_start() so that header() and exit work unconditionally.
-$_cors_raw = getenv('BRADYPUS_CORS_ORIGIN') ?: '';
-if ($_cors_raw !== '') {
-    $_cors_allowed = array_filter(array_map('trim', explode(' ', $_cors_raw)));
-    $_cors_origin  = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if (in_array($_cors_origin, $_cors_allowed, true)) {
-        header('Access-Control-Allow-Origin: '    . $_cors_origin);
-        header('Access-Control-Allow-Credentials: true');
-        header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-        header('Access-Control-Allow-Headers: Authorization, Content-Type, Accept');
-        header('Vary: Origin');
-    }
-    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-        http_response_code(204);
-        exit;
-    }
+// One allow-list per application, see Http\Cors. Runs before ob_start() so that
+// header() and exit work unconditionally.
+// Nothing may be printed: a PHP notice would end up in the response and stop the headers.
+ini_set('display_errors', '0');
+require_once __DIR__ . '/vendor/autoload.php';
+if (\Http\Cors::handle(__DIR__ . '/')) {
+    http_response_code(204);
+    exit;
 }
-unset($_cors_raw, $_cors_allowed, $_cors_origin);
 
 // ── Last-resort error safety net ─────────────────────────────────────────────
 //

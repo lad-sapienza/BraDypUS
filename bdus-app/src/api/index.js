@@ -31,7 +31,7 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
 /**
  * Same origin: the browser sends the cookie by itself. Another origin: it must be asked to
- * (and the backend must list this origin in BRADYPUS_CORS_ORIGIN and use SameSite=None).
+ * (and the application must list this origin among its CORS origins, with SameSite=None).
  */
 const CREDENTIALS = (() => {
   try {

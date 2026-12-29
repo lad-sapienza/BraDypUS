@@ -309,7 +309,7 @@ sheet entry". `Mcp\Prompts` is the store: validation on write, order, rendering.
   counted. People signed in with a JWT are not limited.
 - A request body over 1 MB (`Server::MAX_BODY`) is refused with `413` before it is parsed.
 - `Origin`, when a browser sends it, must be the host itself or one of
-  `BRADYPUS_CORS_ORIGIN`; otherwise `403`.
+  the application's CORS origins; otherwise `403`.
 
 ## Tests
 

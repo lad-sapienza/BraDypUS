@@ -53,7 +53,7 @@ Browser / Vue frontend
   │  HTTP request (all paths rewritten to index.php by .htaccess / nginx)
   ▼
 index.php
-  ├─ CORS preflight handling (env BRADYPUS_CORS_ORIGIN)
+  ├─ CORS headers and preflight (Http\Cors, per application)
   ├─ registers a last-resort handler: any fatal error → JSON envelope
   ├─ ob_start()
   ├─ require lib/bootstrap.php
@@ -261,15 +261,11 @@ is included in `debug` only when `BRADYPUS_DEBUG=1`.
 
 ## CORS
 
-CORS is handled at the very top of `index.php`, before any class is loaded:
-
-```bash
-BRADYPUS_CORS_ORIGIN=https://myapp.github.io https://localhost:5173
-```
-
-When the request `Origin` matches an allowed origin, the `Access-Control-Allow-*`
-headers are emitted; preflight `OPTIONS` requests are answered with `204`.
-Leave it unset when frontend and backend share the same origin.
+`index.php` calls `Http\Cors::handle()` before anything else. The allow-list belongs to the application named in
+the URL (`bdus_cfg_app.cors_origins`, M070), so the request's database is opened to read it, only when an `Origin`
+header is present. When the origin is listed the `Access-Control-Allow-*` headers are sent; every preflight
+`OPTIONS` is answered with `204`. The public `GET`s without an application answer any origin. There is no
+instance-wide variable.
 
 ---
 
@@ -278,7 +274,6 @@ Leave it unset when frontend and backend share the same origin.
 | Variable | Default | Effect |
 |---|---|---|
 | `BRADYPUS_DEBUG` | `0` | `1` enables verbose errors and file logging (`logs/error.log`) |
-| `BRADYPUS_CORS_ORIGIN` | `''` | Space-separated list of allowed origins (sent with `Access-Control-Allow-Credentials: true`; methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`) |
 | `BRADYPUS_COOKIE_SAMESITE` | `Lax` | `SameSite` of the session cookie (`Auth\SessionCookie`): `Lax`, `Strict`, `None` (HTTPS only, else `Lax`) |
 | `BRADYPUS_ALLOW_NEW_APP` | `0` | `1` enables the "Create new application" wizard |
 | `BRADYPUS_TRUSTED_PROXIES` | `''` (Compose files: private ranges) | Comma-separated IPs / IPv4 CIDRs of reverse proxies; only then `X-Forwarded-For` is read (`Auth\ClientIp`) |

@@ -5,6 +5,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- **CORS is set per application; `BRADYPUS_CORS_ORIGIN` is gone.** Its value is not copied. If a front-end on
+  another site used it: update, run the database upgrade, then add the origin to each application in
+  **Config → App settings** or with `php bin/cors-origins.php <app> <origin>`. The public reads without an
+  application (`/api/auth/apps`, `/api/info`, `/api/new-app/status`) now answer any origin.
+
 ### Added
 
 - `GET /api/chart/data?definition=JSON`: the same counts and permissions as the `POST` form. For API keys it

@@ -572,6 +572,12 @@ run_tests() {
       --variable "jwt=${JWT}"
   fi
 
+  if should_run "77"; then
+    header "Phase 77 — CORS per application (M070)"
+    run_phase "CORS" "77_cors.hurl" \
+      --variable "jwt=${JWT}"
+  fi
+
   if should_run "70"; then
     header "Phase 70 — projects/ is not served as files (except files/ and geodata/)"
     run_phase "Static access" "70_static_access.hurl" \

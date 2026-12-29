@@ -20,7 +20,6 @@ services:
     environment:
       - BRADYPUS_DEBUG=1
       - BRADYPUS_ALLOW_NEW_APP=1
-      - BRADYPUS_CORS_ORIGIN=http://localhost:5173
       # The suite makes hundreds of API-key calls from one address within a minute:
       # rate limits (Auth\RateLimiter) are covered by PHPUnit, off here.
       - BRADYPUS_RATE_KEY_WRITE=0

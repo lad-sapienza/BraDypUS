@@ -17,7 +17,8 @@
         { "name": "mcp_enabled",    "type": "INTEGER",              "notnull": false, "default": 0 },
         { "name": "mcp_write",      "type": "INTEGER",              "notnull": false, "default": 0 },
         { "name": "mcp_delete",     "type": "INTEGER",              "notnull": false, "default": 0 },
-        { "name": "mcp_guide",      "type": "TEXT",                 "notnull": false, "default": null }
+        { "name": "mcp_guide",      "type": "TEXT",                 "notnull": false, "default": null },
+        { "name": "cors_origins",   "type": "TEXT",                 "notnull": false, "default": null }
     ],
     "indexes": [],
     "relations": []

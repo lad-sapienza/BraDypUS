@@ -60,8 +60,8 @@ class Mcp extends \Bdus\Controller
 
     /**
      * A browser names the page it calls from in `Origin`; other clients send
-     * none. An origin is accepted when it is this host or one listed in
-     * BRADYPUS_CORS_ORIGIN.
+     * none. An origin is accepted when it is this host or one listed in the
+     * application's CORS origins.
      */
     private function originAllowed(array $headers): bool
     {
@@ -69,8 +69,7 @@ class Mcp extends \Bdus\Controller
         if ($origin === '') {
             return true;
         }
-        $allowed = array_filter(array_map('trim', explode(' ', (string) getenv('BRADYPUS_CORS_ORIGIN'))));
-        if (in_array($origin, $allowed, true)) {
+        if (in_array($origin, \Config\AppSettings::getCorsOrigins($this->db), true)) {
             return true;
         }
         $host = parse_url($origin, PHP_URL_HOST);

@@ -801,6 +801,28 @@ class Config extends \Bdus\Controller
     if (!$this->requireSuperAdmin()) return;
     $data = $this->post;
     try {
+      // Checked first: a bad value must not leave the rest half saved.
+      $corsOrigins = null;
+      if (array_key_exists('cors_origins', $data)) {
+        try {
+          $corsOrigins = \Http\Cors::normalize($data['cors_origins'] ?? []);
+        } catch (\InvalidArgumentException $e) {
+          $this->returnJson(['status' => 'error', 'code' => 'invalid_cors_origin', 'detail' => $e->getMessage()]);
+          return;
+        }
+      }
+      if ($corsOrigins !== null) {
+        // Before M070 the form sends an empty list: only a real one is an error then.
+        if (!\Config\AppSettings::saveCorsOrigins($this->db, $corsOrigins) && $corsOrigins) {
+          $this->returnJson(['status' => 'error', 'code' => 'error_cfg_data_updated', 'detail' => 'cors_origins']);
+          return;
+        }
+        unset($data['cors_origins']);
+        if ($data === []) {
+          $this->returnJson(['status' => 'success', 'code' => 'ok_cfg_data_updated']);
+          return;
+        }
+      }
       // Persist color/allow_self_registration to DB (AppSettings); keep them
       // out of the YAML config, same reasoning as status/max_image_size.
       $appSettingsData = array_intersect_key($data, array_flip(['color', 'allow_self_registration']));
@@ -1812,6 +1834,7 @@ class Config extends \Bdus\Controller
           'allow_self_registration' => (bool) ($appSettings['allow_self_registration'] ?? false),
           'mail_configured'         => \Mail\Mailer::isConfigured(),
           'mcp'                     => \Config\AppSettings::getMcp($this->db),
+          'cors_origins'            => \Config\AppSettings::getCorsOrigins($this->db),
           // Every preset the application serves, the built-in `thumb` included even when nothing is
           // stored for it, each with who may be sent it and whether it is served
           'imagePresets'            => array_values(array_map(

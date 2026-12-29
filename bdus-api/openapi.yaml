@@ -3142,6 +3142,11 @@ paths:
         `mcp` (`{ enabled, write, delete, guide }`) holds the MCP settings; sent
         alone, only those are changed. Everything is off by default.
 
+        `cors_origins` (an array, or one string with spaces, commas or new lines) lists the
+        origins, `http(s)://host[:port]`, whose pages may call this application from a browser;
+        empty by default, returned by `GET` as an array. A value that is not an origin answers
+        `invalid_cors_origin`.
+
         Only the settings present in the body are written; the others keep their value. The
         **Config → Images** panel sends just `maxImageSize`, `imageConvert`, `imageFormat`
         (`webp`|`jpg`), `imageQuality` (1–100), `imageDpi` and `imagePresets` (the whole array of

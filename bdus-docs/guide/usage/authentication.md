@@ -100,7 +100,7 @@ expires, when you sign out, when your password changes and when an administrator
 API keys and the MCP endpoint keep using the header; the cookie is for people in a browser.
 
 If the front-end is served from **another site** than the API (a separate domain), set
-`BRADYPUS_CORS_ORIGIN` to that site (a space-separated allow-list, never `*`) and
+add that site to the application's [CORS origins](../deploy/#cross-origin-access-cors) (never `*`) and set
 `BRADYPUS_COOKIE_SAMESITE=None`: the cookie is then sent cross-site, which browsers only accept over
 **HTTPS** (on plain HTTP the server falls back to `Lax` rather than issue a cookie that would be dropped).
 See the [deploy guide](../deploy/#environment-variables).

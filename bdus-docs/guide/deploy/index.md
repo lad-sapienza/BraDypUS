@@ -45,8 +45,7 @@ Set these in `docker-compose.prod.yml` or via a `.env` file:
 |---|---|---|
 | `BRADYPUS_DEBUG` | `0` | Set to `1` only for debugging |
 | `BRADYPUS_ALLOW_NEW_APP` | `0` | Set to `1` temporarily to create the first app |
-| `BRADYPUS_CORS_ORIGIN` | — | Space-separated allowed origins for cross-origin API access (credentials are allowed for exactly these origins, never `*`) |
-| `BRADYPUS_COOKIE_SAMESITE` | `Lax` | `SameSite` of the session cookie that lets the browser show protected files: `Lax`, `Strict`, or `None` for a front-end on another site (needs HTTPS and `BRADYPUS_CORS_ORIGIN`; over plain HTTP it falls back to `Lax`). Behind a TLS-terminating proxy list the proxy in `BRADYPUS_TRUSTED_PROXIES` so `X-Forwarded-Proto: https` is believed |
+| `BRADYPUS_COOKIE_SAMESITE` | `Lax` | `SameSite` of the session cookie that lets the browser show protected files: `Lax`, `Strict`, or `None` for a front-end on another site (needs HTTPS and the site among the application's [CORS origins](#cross-origin-access-cors); over plain HTTP it falls back to `Lax`). Behind a TLS-terminating proxy list the proxy in `BRADYPUS_TRUSTED_PROXIES` so `X-Forwarded-Proto: https` is believed |
 | `BRADYPUS_TRUSTED_PROXIES` | private ranges in the two-container Compose files (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`); empty in `bradypus-single.yml`; unset otherwise | Comma-separated IPs/IPv4 CIDRs of the proxies in front of the API. Only then `X-Forwarded-For` is read, to tell clients apart for rate limits |
 | `BRADYPUS_ACCENT_INSENSITIVE` | `0` | Set to `1` to ignore accents in text search (`Σερηνε` finds `Σερῆνε`, `perche` finds `perché`). SQLite needs PHP `intl` (in the official image), PostgreSQL the `unaccent` extension; see [Accents, case and indexes](/guide/setup/text-search) |
 | `BRADYPUS_RATE_KEY_WRITE` | `60` | API-key writes per key per minute (`0` = off) |
@@ -58,6 +57,30 @@ Set these in `docker-compose.prod.yml` or via a `.env` file:
 | `RESEND_API_KEY` | — | API key for [Resend](https://resend.com), used to send password-reset and self-registration emails. One key covers every application on this instance. Leave unset to keep those features reported as unavailable instead of failing silently — see [Login & authentication](/guide/usage/authentication). |
 | `MAIL_FROM_ADDRESS` | — | Sender address for those emails. Must be on a domain verified in your Resend account. |
 | `MAIL_FROM_NAME` | `BraDypUS` | Sender display name. |
+
+### Cross-origin access (CORS) <Badge type="tip" text="next release" />
+
+A browser page on **another site** can call an application only if that site is in the application's own list:
+**Config → App settings → Allowed origins (CORS)**, one per line, such as `https://example.org`. The list is
+empty by default, applies to that application alone and takes effect at once. The bundled interface does not
+need it, and neither do scripts and servers that call the API outside a browser.
+
+Without any list, the public reads that come before an application is chosen (`/api/auth/apps`, `/api/info`,
+`/api/new-app/status`) answer any origin, so that an interface hosted elsewhere can show its login page.
+
+If no interface runs on the API's own host, set the first origin from the command line:
+
+```bash
+docker compose exec api php bin/cors-origins.php myapp https://front.example.org
+```
+
+With the single image the service is not called `api`: use its name from your Compose file. The command without
+origins shows the list; `--clear` empties it.
+
+::: warning Upgrading
+`BRADYPUS_CORS_ORIGIN` is no longer read and its value is not copied. If you used it, apply the database upgrade
+and add the origins to each application that needs them (`php bin/upgrade-app.php --all`, then the command above).
+:::
 
 ## File uploads <Badge type="tip" text="v5.4.5" />
 

@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts against the read limit instead of the write limit, so a public site no longer spends its 60 writes per
   minute on counts. `POST` is unchanged.
 
+### Fixed
+
+- API-key limits (reads, writes, rows written through MCP) are counted per application. Keys with the same
+  number in two applications of one instance used to share one budget. Limits by client address still cover
+  the whole instance.
+
 ## [5.40.0] - 2026-12-26
 
 ### Changed

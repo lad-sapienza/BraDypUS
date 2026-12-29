@@ -208,7 +208,7 @@ class ApiKeyGroupTest extends BdusTestCase
             $this->assertSame('success', $res['status'], $body);
             return $res;
         };
-        $writesSpent = fn(): bool => RateLimiter::blocked('KEY_WRITE', (string) CurrentUser::get('key_id')) > 0;
+        $writesSpent = fn(): bool => RateLimiter::blocked('KEY_WRITE', RateLimiter::keyBucket((int) CurrentUser::get('key_id'))) > 0;
 
         // The Dispatcher loads the configuration from projects/{APP}/, which tests do not have.
         $project = MAIN_DIR . 'projects/' . APP . '/';

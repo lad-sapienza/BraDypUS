@@ -47,6 +47,16 @@ class RateLimiter
     }
 
     /**
+     * Bucket of one API key. Key ids restart in every application while the
+     * counters are shared by the whole instance, so the application is part of
+     * the name. Limits by client address stay instance-wide on purpose.
+     */
+    public static function keyBucket(int $keyId, ?string $app = null): string
+    {
+        return ($app ?? (defined('APP') ? APP : '')) . '|' . $keyId;
+    }
+
+    /**
      * Counts $weight hits (one request, or the rows it touches) on $bucket for
      * the named limit. A refused call is not counted: the budget left stays usable
      * by a smaller call.

@@ -62,7 +62,7 @@ abstract class Base implements Tool
         if ($keyId === null) {
             return;
         }
-        if ($wait = \Auth\RateLimiter::hit('MCP_WRITE_ROWS', (string) $keyId, $rows)) {
+        if ($wait = \Auth\RateLimiter::hit('MCP_WRITE_ROWS', \Auth\RateLimiter::keyBucket((int) $keyId), $rows)) {
             throw new ToolError('too_many_requests', [
                 'retry_after' => $wait,
                 'note'        => 'This key has written too many records in the last hour. Nothing was changed.',

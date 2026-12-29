@@ -102,7 +102,7 @@ class Dispatcher
                         $isWrite = \Mcp\Server::isWriteCall((string) file_get_contents('php://input'));
                     }
                     $keyId   = (int) \Auth\CurrentUser::get('key_id');
-                    $wait    = \Auth\RateLimiter::hit($isWrite ? 'KEY_WRITE' : 'KEY_READ', (string) $keyId)
+                    $wait    = \Auth\RateLimiter::hit($isWrite ? 'KEY_WRITE' : 'KEY_READ', \Auth\RateLimiter::keyBucket($keyId))
                             ?: \Auth\RateLimiter::hit('KEY_IP', \Auth\ClientIp::get());
                     if ($wait) {
                         $this->tooManyRequests($wait);

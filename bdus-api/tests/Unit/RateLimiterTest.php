@@ -68,6 +68,15 @@ class RateLimiterTest extends TestCase
         $this->assertSame(0, RateLimiter::hit('KEY_WRITE', 'k2'));
     }
 
+    public function testSameKeyIdInTwoApplicationsHasTwoBudgets(): void
+    {
+        for ($i = 0; $i < 3; $i++) {
+            RateLimiter::hit('KEY_WRITE', RateLimiter::keyBucket(1, 'first'));
+        }
+        $this->assertGreaterThan(0, RateLimiter::blocked('KEY_WRITE', RateLimiter::keyBucket(1, 'first')));
+        $this->assertSame(0, RateLimiter::hit('KEY_WRITE', RateLimiter::keyBucket(1, 'second')));
+    }
+
     public function testBlockedDoesNotCount(): void
     {
         for ($i = 0; $i < 10; $i++) {

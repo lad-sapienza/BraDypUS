@@ -93,6 +93,13 @@ class OAuth extends \Bdus\Controller
             return;
         }
 
+        $origin = $this->trustedOrigin($origin, $provider);
+        if ($origin === null) {
+            http_response_code(400);
+            $this->returnJson(['status' => 'error', 'text' => 'origin_not_allowed']);
+            return;
+        }
+
         $creds = $this->getCredentials($provider);
         if (!$creds) {
             http_response_code(503);
@@ -135,7 +142,13 @@ class OAuth extends \Bdus\Controller
             return;
         }
 
-        $origin = $stateData['origin'];
+        // Checked here, not only in redirect(): the state is signed, but anybody can ask for one,
+        // and on that request the caller chooses the headers. This request is the user's browser.
+        $origin = $this->trustedOrigin((string) $stateData['origin'], $provider);
+        if ($origin === null) {
+            $this->redirectError('invalid_state', '');
+            return;
+        }
 
         $creds = $this->getCredentials($provider);
         if (!$creds) {
@@ -571,6 +584,29 @@ class OAuth extends \Bdus\Controller
              . http_build_query(['error' => $code, 'app' => APP] + $extra);
         header("Location: {$url}", true, 302);
         exit;
+    }
+
+    /**
+     * The token travels to this address, so only two kinds are accepted: the host that serves
+     * this API (the one the provider calls back) and the application's CORS origins.
+     *
+     * @return ?string the origin in its normal form, null when it is not to be trusted
+     */
+    private function trustedOrigin(string $origin, string $provider): ?string
+    {
+        preg_match('#^https?://[^/]+#', $this->callbackUrl($provider, APP), $m);
+        try {
+            $origin = \Http\Cors::normalize([$origin])[0] ?? null;
+            $own    = \Http\Cors::normalize([$m[0] ?? ''])[0] ?? null;
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+        if ($origin === null) {
+            return null;
+        }
+        return $origin === $own || in_array($origin, \Config\AppSettings::getCorsOrigins($this->db), true)
+            ? $origin
+            : null;
     }
 
     private function callbackUrl(string $provider, string $app): string

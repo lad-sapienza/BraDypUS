@@ -454,7 +454,10 @@ paths:
           schema:
             type: string
             format: uri
-          description: Frontend origin for the post-callback redirect (e.g. https://myapp.example.com)
+          description: |
+            Frontend origin for the post-callback redirect (e.g. https://myapp.example.com). It must be
+            the host that serves the API or one of the application's CORS origins; anything else answers
+            `400` with `origin_not_allowed`.
           example: https://myapp.example.com
       responses:
         '200':

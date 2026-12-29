@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Compose files pass `BRADYPUS_RATE_*` and `BRADYPUS_API_MAX_ROWS` to the container: set in `.env`, they used
   to be ignored.
 
+### Security
+
+- **Google/ORCID login sent the access token to any address asked for.** A crafted link could take over the
+  account of whoever signed in through it, on applications with OAuth configured. The return address must now be
+  the API's own host or one of the application's CORS origins (`origin_not_allowed` otherwise).
+
 ### Fixed
 
 - API-key limits (reads, writes, rows written through MCP) are counted per application. Keys with the same

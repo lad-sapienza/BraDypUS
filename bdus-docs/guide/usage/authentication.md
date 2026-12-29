@@ -104,6 +104,10 @@ add that site to the application's [CORS origins](../deploy/#cross-origin-access
 **HTTPS** the cookie is then sent cross-site as `SameSite=None` (on plain HTTP it stays `Lax`).
 See the [deploy guide](../deploy/#cross-origin-access-cors).
 
+After a Google or ORCID sign-in the browser is sent back only to the host that serves the API or to one of
+the application's [CORS origins](../deploy/#cross-origin-access-cors): a front-end on another address must be
+listed there.
+
 ## Too many failed attempts <Badge type="tip" text="v5.5.0" />
 
 After 5 consecutive failed login attempts, an account is locked for 15

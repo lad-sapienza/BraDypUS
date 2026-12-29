@@ -86,6 +86,56 @@ class OAuthCtrlTest extends BdusTestCase
 
     // ── redirect() ───────────────────────────────────────────────────────────
 
+    /** Seeds Google credentials and asks for the authorisation URL for $origin. */
+    private function askFor(string $origin): array
+    {
+        file_put_contents($this->configFile, json_encode([
+            'name'  => 'test',
+            'oauth' => ['google' => ['client_id' => 'fake', 'client_secret' => 'fake']],
+        ]));
+        return $this->callController(
+            $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'google', 'origin' => $origin]),
+            'redirect'
+        );
+    }
+
+    public function testRedirectRefusesAnOriginTheApplicationDoesNotKnow(): void
+    {
+        foreach (['https://evil.example', 'http://localhost.evil.example', 'http://localhost@evil.example', 'http://localhost/path'] as $origin) {
+            $this->assertSame('origin_not_allowed', $this->askFor($origin)['text'] ?? null, $origin);
+        }
+    }
+
+    public function testRedirectAcceptsAListedOrigin(): void
+    {
+        if (!\Config\AppSettings::isAvailable(static::$db)) {
+            static::$db->query("INSERT INTO bdus_cfg_app (id, status, max_image_size) VALUES (1, 'on', 0)", [], 'boolean');
+        }
+        \Config\AppSettings::saveCorsOrigins(static::$db, ['https://front.example']);
+        try {
+            $this->assertSame('success', $this->askFor('https://front.example')['status']);
+        } finally {
+            \Config\AppSettings::saveCorsOrigins(static::$db, []);
+        }
+    }
+
+    /** A state can be obtained by anybody: the callback checks the origin again. */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    public function testCallbackDoesNotSendAnythingToAnUnknownOrigin(): void
+    {
+        $ctrl  = $this->makeController('Bdus\\Controllers\\OAuth', []);
+        $build = new \ReflectionMethod($ctrl, 'buildState');
+        $state = $build->invoke($ctrl, APP, 'https://evil.example');
+
+        $res = $this->callController(
+            $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'google', 'code' => 'x', 'state' => $state]),
+            'callback'
+        );
+
+        $this->assertSame('invalid_state', $res['text'] ?? null);
+    }
+
+
     public function testRedirectRejectsUnsupportedProvider(): void
     {
         $ctrl = $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'twitter', 'origin' => 'http://localhost']);
@@ -147,7 +197,7 @@ class OAuthCtrlTest extends BdusTestCase
             ],
         ]));
 
-        $ctrl = $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'google', 'origin' => 'http://localhost:5173']);
+        $ctrl = $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'google', 'origin' => 'http://localhost']);
         $res  = $this->callController($ctrl, 'redirect');
 
         $this->assertSame('success', $res['status']);
@@ -231,7 +281,8 @@ class OAuthCtrlTest extends BdusTestCase
             ],
         ]));
 
-        $ctrl = $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'google', 'origin' => 'http://localhost']);
+        $ctrl = $this->makeController('Bdus\\Controllers\\OAuth', ['provider' => 'google', // the page is served by the same host, on the scheme the proxy reports
+            'origin' => (str_starts_with($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '', 'https') ? 'https' : 'http') . '://localhost']);
         $res  = $this->callController($ctrl, 'redirect');
 
         $this->assertSame('success', $res['status']);

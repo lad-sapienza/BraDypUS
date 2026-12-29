@@ -36,7 +36,7 @@ like any table and custom fields.
   `GET`/`HEAD` on the file routes**; every other route keeps requiring `Authorization: Bearer`, which
   removes the CSRF surface of cookie auth by construction. API keys and MCP keep the header. The cookie
   follows `token_version` revocation. A cross-origin deployment is supported
-  (`BRADYPUS_COOKIE_SAMESITE`, HTTPS only, CORS with the application's explicit list of origins, never `*`).
+  (`SameSite=None`, HTTPS only, set by itself when the application lists other origins; CORS with the application's explicit list of origins, never `*`).
 - **Deleting a record asks about its files**: those linked only to it are listed (with a preview) and
   the user chooses, per file, to delete or keep them (an orphan). Without the `files` parameter the API
   keeps the files and reports the orphans created; this replaced the old silent purge.

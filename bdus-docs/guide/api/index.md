@@ -363,7 +363,7 @@ same level are joined with `AND`; use `_and` / `_or` (arrays of conditions) to n
 **Case and accents.** Every text operator in the table (`_contains`, `_icontains`, `_starts_with`,
 `_ends_with` and their negations) ignores case on every engine (PostgreSQL uses `ILIKE`), so there is no
 separate case-insensitive variant: `_starts_with` already is one. Accents are ignored only when the
-administrator switches on `BRADYPUS_ACCENT_INSENSITIVE` (and, on PostgreSQL, installs the `unaccent`
+administrator switches on **Ignore accents** for the application (and, on PostgreSQL, installs the `unaccent`
 extension): then the same operators and the search box find `perche` for `perché`. See
 [Accents, case and indexes in text search](../setup/text-search). `_eq`, `_in` and the comparison
 operators are always exact.

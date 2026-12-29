@@ -78,6 +78,16 @@
         </div>
       </section>
 
+      <!-- ── Text search ─────────────────────────────────────────── -->
+      <section class="cfg-section">
+        <div class="cfg-section-title">{{ t('text_search') }}</div>
+        <div class="cfg-form-field">
+          <label for="cfg-accent-insensitive">{{ t('accent_insensitive') }}</label>
+          <ASwitch id="cfg-accent-insensitive" class="cfg-switch" v-model:checked="form.accent_insensitive" />
+          <small class="cfg-hint">{{ t('accent_insensitive_hint') }}</small>
+        </div>
+      </section>
+
       <!-- ── OAuth2 / SSO ────────────────────────────────────────── -->
       <section class="cfg-section">
         <div class="cfg-section-title">{{ t('oauth_sso') }}</div>

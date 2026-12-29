@@ -11,12 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another site used it: update, run the database upgrade, then add the origin to each application in
   **Config → App settings** or with `php bin/cors-origins.php <app> <origin>`. The public reads without an
   application (`/api/auth/apps`, `/api/info`, `/api/new-app/status`) now answer any origin.
+- **`BRADYPUS_COOKIE_SAMESITE` is gone.** The session cookie is `SameSite=None` over HTTPS for an application that
+  lists CORS origins, `Lax` otherwise. `Strict` can no longer be asked for.
 
 ### Added
 
 - `GET /api/chart/data?definition=JSON`: the same counts and permissions as the `POST` form. For API keys it
   counts against the read limit instead of the write limit, so a public site no longer spends its 60 writes per
   minute on counts. `POST` is unchanged.
+
+### Changed
+
+- **Accent-insensitive search is a setting of each application** (Config → App settings), not the variable
+  `BRADYPUS_ACCENT_INSENSITIVE`. The database upgrade copies the variable's value into every application; until
+  then the variable still applies. Applications created afterwards start with it off.
+- The Compose files pass `BRADYPUS_RATE_*` and `BRADYPUS_API_MAX_ROWS` to the container: set in `.env`, they used
+  to be ignored.
 
 ### Fixed
 

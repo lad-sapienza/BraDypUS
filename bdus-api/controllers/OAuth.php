@@ -173,7 +173,7 @@ class OAuth extends \Bdus\Controller
             }
 
             $token = \JWT\JwtManager::generate($user, APP);
-            \Auth\SessionCookie::issue(APP, $token);
+            \Auth\SessionCookie::issue(APP, $token, $this->db);
             $this->log->info("OAuth2 login via {$provider} for user {$user['id']}");
 
             $this->redirectSuccess($token, APP, $origin);
@@ -238,7 +238,7 @@ class OAuth extends \Bdus\Controller
         }
 
         $token = \JWT\JwtManager::generate($user, APP);
-        \Auth\SessionCookie::issue(APP, $token);
+        \Auth\SessionCookie::issue(APP, $token, $this->db);
         $this->log->info("OAuth2 identity ({$identity['provider']}) linked to user {$user['id']}");
         $this->returnJson(['status' => 'success', 'code' => 'ok', 'token' => $token]);
     }

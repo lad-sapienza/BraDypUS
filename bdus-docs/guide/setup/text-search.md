@@ -7,16 +7,20 @@ title: Accents, case and indexes in text search
 Text search (the box in the query bar, the **contains / starts with / ends with**
 operators of **Filters**, the record and file pickers) is a `LIKE '%text%'`
 comparison on the database. What it ignores depends on the engine and, on large tables,
-it scans every row. Accent folding is **off by default** and can be switched on for the
-whole installation (below). This page says what to expect on each engine and what to do
+it scans every row. Accent folding is **off by default** and can be switched on for each
+application (below). This page says what to expect on each engine and what to do
 when it is not enough.
 
 ## Ignoring accents on every engine <Badge type="tip" text="v5.26.0" />
 
-Set the environment variable `BRADYPUS_ACCENT_INSENSITIVE=1` and the box in the query
+Switch on **Config → App settings → Ignore accents** <Badge type="tip" text="next release" /> and the box in the query
 bar and the **contains / starts with / ends with** operators of **Filters** ignore
 accents and case, whatever the script: `Σερηνε` finds `Σερῆνε`, `perche` finds `perché`.
 Equality (`is`) stays exact.
+
+The setting belongs to one application and applies from the next request. It replaces the environment variable
+`BRADYPUS_ACCENT_INSENSITIVE` of earlier versions: the database upgrade copies its value into every application,
+after which the variable is no longer used.
 
 | Engine | How | What it needs |
 |---|---|---|

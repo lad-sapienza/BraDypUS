@@ -39,6 +39,14 @@ services:
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-}
       - MAIL_FROM_NAME=${MAIL_FROM_NAME:-BraDypUS}
+      # Limits: passed only when set in the shell or in .env; the defaults are in the code.
+      - BRADYPUS_RATE_KEY_WRITE
+      - BRADYPUS_RATE_KEY_READ
+      - BRADYPUS_RATE_KEY_IP
+      - BRADYPUS_RATE_BAD_KEY_IP
+      - BRADYPUS_RATE_LOGIN_IP
+      - BRADYPUS_RATE_MCP_WRITE_ROWS
+      - BRADYPUS_API_MAX_ROWS
     volumes:
       - projects_data:/var/www/html/projects
     networks:

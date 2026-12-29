@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace SQL;
 
 /**
- * Accent-insensitive text search (#82), switched on with the environment variable
- * BRADYPUS_ACCENT_INSENSITIVE (1 / true / on). Off by default: comparing through a function
+ * Accent-insensitive text search (#82), a setting of each application
+ * (`bdus_cfg_app.accent_insensitive`, M071). Off by default: comparing through a function
  * defeats indexes and costs time on large tables, so it is opt-in.
  *
  *  - SQLite     : the user function `bdus_fold()` (Unicode decomposition, combining marks
@@ -28,8 +28,25 @@ final class Fold
     /** @var array<string,bool> engine => folding available on the current connection */
     private static array $active = [];
 
-    /** True when the environment asks for accent-insensitive search. */
-    public static function requested(): bool
+    /**
+     * True when the application of this connection asks for accent-insensitive search.
+     *
+     * Until M071 has added the column, the environment variable that the setting replaces
+     * still answers, so that searches do not change between an update and its database
+     * upgrade. The migration copies its value.
+     */
+    public static function requested(\PDO $pdo): bool
+    {
+        try {
+            $st = $pdo->query('SELECT accent_insensitive FROM bdus_cfg_app WHERE id = 1');
+            return $st !== false && (bool) $st->fetchColumn();
+        } catch (\Throwable) {
+            return self::legacyEnv();
+        }
+    }
+
+    /** BRADYPUS_ACCENT_INSENSITIVE, read only by requested() before M071 and by M071. */
+    public static function legacyEnv(): bool
     {
         $v = getenv('BRADYPUS_ACCENT_INSENSITIVE');
         return $v !== false && in_array(strtolower(trim($v)), ['1', 'true', 'on', 'yes'], true);
@@ -39,7 +56,7 @@ final class Fold
     public static function register(\PDO $pdo, string $engine): void
     {
         self::$active[$engine] = false;
-        if (!self::requested()) {
+        if (!self::requested($pdo)) {
             return;
         }
         try {

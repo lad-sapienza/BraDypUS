@@ -223,6 +223,30 @@ class AppSettings
         }
     }
 
+    // ── Text search ───────────────────────────────────────────────────────────
+
+    /** Do the text searches of this application ignore accents? False until M071. */
+    public static function getAccentInsensitive(DBInterface $db): bool
+    {
+        try {
+            $rows = $db->query('SELECT accent_insensitive FROM ' . self::TABLE . ' WHERE id = ?', [self::ROW_ID], 'read');
+            return !empty($rows[0]['accent_insensitive']);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** Applies from the next request. Returns false until M071 has been applied. */
+    public static function saveAccentInsensitive(DBInterface $db, bool $on): bool
+    {
+        try {
+            $db->query('UPDATE ' . self::TABLE . ' SET accent_insensitive = ? WHERE id = ?', [$on ? 1 : 0, self::ROW_ID], 'boolean');
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     // ── Char maps ─────────────────────────────────────────────────────────────
 
     /**

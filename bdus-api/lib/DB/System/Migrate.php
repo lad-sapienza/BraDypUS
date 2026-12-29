@@ -79,6 +79,7 @@ use DB\System\Migrations\M067_CreatorFieldsAsUser;
 use DB\System\Migrations\M068_LapSupersededBy;
 use DB\System\Migrations\M069_AddUserToApiKeys;
 use DB\System\Migrations\M070_AddCorsOriginsToCfgApp;
+use DB\System\Migrations\M071_AddAccentInsensitiveToCfgApp;
 use Monolog\Logger;
 
 /**
@@ -195,6 +196,7 @@ class Migrate
         M068_LapSupersededBy::class,
         M069_AddUserToApiKeys::class,
         M070_AddCorsOriginsToCfgApp::class,
+        M071_AddAccentInsensitiveToCfgApp::class,
     ];
 
     /**

@@ -3147,6 +3147,8 @@ paths:
         empty by default, returned by `GET` as an array. A value that is not an origin answers
         `invalid_cors_origin`.
 
+        `accent_insensitive` (boolean) makes the text searches of the application ignore accents; off by default.
+
         Only the settings present in the body are written; the others keep their value. The
         **Config → Images** panel sends just `maxImageSize`, `imageConvert`, `imageFormat`
         (`webp`|`jpg`), `imageQuality` (1–100), `imageDpi` and `imagePresets` (the whole array of
@@ -8956,7 +8958,7 @@ components:
       in: cookie
       name: bdus_s_{app}
       description: >
-        Session cookie set at login (`HttpOnly`, `SameSite=Lax` by default, `Secure` over HTTPS) for people in a
+        Session cookie set at login (`HttpOnly`, `SameSite=Lax`, or `None` over HTTPS when the application lists CORS origins; `Secure` over HTTPS) for people in a
         browser. It carries the same signed token as `bearerAuth`, and is accepted **only for `GET` requests
         that read a file** (`GET /{app}/api/file/{uuid}`): so that `<img>`, links and PDF viewers can load
         protected files, where no header can be attached. It never authenticates anything else, and ends

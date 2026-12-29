@@ -823,6 +823,19 @@ class Config extends \Bdus\Controller
           return;
         }
       }
+      if (array_key_exists('accent_insensitive', $data)) {
+        $accents = filter_var($data['accent_insensitive'], FILTER_VALIDATE_BOOLEAN);
+        // Before M071 the form sends "off": only switching it on is an error then.
+        if (!\Config\AppSettings::saveAccentInsensitive($this->db, $accents) && $accents) {
+          $this->returnJson(['status' => 'error', 'code' => 'error_cfg_data_updated', 'detail' => 'accent_insensitive']);
+          return;
+        }
+        unset($data['accent_insensitive']);
+        if ($data === []) {
+          $this->returnJson(['status' => 'success', 'code' => 'ok_cfg_data_updated']);
+          return;
+        }
+      }
       // Persist color/allow_self_registration to DB (AppSettings); keep them
       // out of the YAML config, same reasoning as status/max_image_size.
       $appSettingsData = array_intersect_key($data, array_flip(['color', 'allow_self_registration']));
@@ -1835,6 +1848,7 @@ class Config extends \Bdus\Controller
           'mail_configured'         => \Mail\Mailer::isConfigured(),
           'mcp'                     => \Config\AppSettings::getMcp($this->db),
           'cors_origins'            => \Config\AppSettings::getCorsOrigins($this->db),
+          'accent_insensitive'      => \Config\AppSettings::getAccentInsensitive($this->db),
           // Every preset the application serves, the built-in `thumb` included even when nothing is
           // stored for it, each with who may be sent it and whether it is served
           'imagePresets'            => array_values(array_map(

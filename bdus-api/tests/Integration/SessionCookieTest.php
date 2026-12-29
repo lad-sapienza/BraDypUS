@@ -45,7 +45,7 @@ class SessionCookieTest extends TestCase
 
     public function testDefaultsAreLaxAndNotSecureOverPlainHttp(): void
     {
-        $this->assertSame(['secure' => false, 'samesite' => 'Lax'], SessionCookie::attributes([], '', ''));
+        $this->assertSame(['secure' => false, 'samesite' => 'Lax'], SessionCookie::attributes([], false, ''));
     }
 
     public function testHttpsIsDetectedDirectlyAndThroughATrustedProxyOnly(): void
@@ -60,18 +60,16 @@ class SessionCookieTest extends TestCase
         $this->assertFalse(SessionCookie::isHttps($proxied, '192.168.1.1'), 'another proxy is trusted, not this one');
     }
 
-    public function testSameSiteFromTheEnvironmentWithSafeFallbacks(): void
+    public function testSameSiteFollowsTheOriginsOfTheApplication(): void
     {
         $https = ['HTTPS' => 'on'];
-        $this->assertSame('Strict', SessionCookie::attributes($https, 'strict', '')['samesite']);
-        $this->assertSame('Lax',    SessionCookie::attributes($https, 'garbage', '')['samesite']);
-        $this->assertSame('None',   SessionCookie::attributes($https, 'None', '')['samesite'], 'cross-site front-end, over HTTPS');
-        $this->assertTrue(SessionCookie::attributes($https, 'None', '')['secure']);
+        $this->assertSame(['secure' => true, 'samesite' => 'Lax'], SessionCookie::attributes($https, false, ''));
+        $this->assertSame(['secure' => true, 'samesite' => 'None'], SessionCookie::attributes($https, true, ''));
     }
 
     public function testSameSiteNoneIsNeverUsedOverPlainHttp(): void
     {
-        $a = SessionCookie::attributes([], 'None', '');
+        $a = SessionCookie::attributes([], true, '');
         $this->assertSame('Lax', $a['samesite'], 'browsers drop SameSite=None without Secure: do not issue a dead cookie');
         $this->assertFalse($a['secure']);
     }

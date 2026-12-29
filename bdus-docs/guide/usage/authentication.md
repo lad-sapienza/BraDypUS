@@ -91,7 +91,7 @@ the privilege. Both you and every admin get a confirmation email.
 ## Session cookie (files in the browser) <Badge type="tip" text="v5.30.0" />
 
 A browser cannot attach an `Authorization` header to an `<img>`, a link or a PDF viewer, so signing in
-also sets a **session cookie** (`bdus_s_{app}`: `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax`). The server
+also sets a **session cookie** (`bdus_s_{app}`: `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax` unless the application lists other origins). The server
 accepts it **only for reading a file** (`GET /{app}/api/file/{uuid}`) and for nothing else: every other
 request, and every request that changes anything, still needs the `Authorization` header, which another
 website cannot make your browser send. The cookie carries the same signed token, so it ends when the token
@@ -100,10 +100,9 @@ expires, when you sign out, when your password changes and when an administrator
 API keys and the MCP endpoint keep using the header; the cookie is for people in a browser.
 
 If the front-end is served from **another site** than the API (a separate domain), set
-add that site to the application's [CORS origins](../deploy/#cross-origin-access-cors) (never `*`) and set
-`BRADYPUS_COOKIE_SAMESITE=None`: the cookie is then sent cross-site, which browsers only accept over
-**HTTPS** (on plain HTTP the server falls back to `Lax` rather than issue a cookie that would be dropped).
-See the [deploy guide](../deploy/#environment-variables).
+add that site to the application's [CORS origins](../deploy/#cross-origin-access-cors) (never `*`): over
+**HTTPS** the cookie is then sent cross-site as `SameSite=None` (on plain HTTP it stays `Lax`).
+See the [deploy guide](../deploy/#cross-origin-access-cors).
 
 ## Too many failed attempts <Badge type="tip" text="v5.5.0" />
 

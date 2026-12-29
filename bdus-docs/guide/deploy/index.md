@@ -39,21 +39,23 @@ Nginx container serving the pre-built `dist/` files.
 
 ### Environment variables
 
-Set these in `docker-compose.prod.yml` or via a `.env` file:
+Set these in `docker-compose.prod.yml` or via a `.env` file next to it, then run `docker compose up -d` to
+recreate the container (`docker compose restart` does not apply a change). The limits (`BRADYPUS_RATE_*`,
+`BRADYPUS_API_MAX_ROWS`) reach the container only with a Compose file of this version or later: download it
+again if yours is older.
 
 | Variable | Default | Description |
 |---|---|---|
 | `BRADYPUS_DEBUG` | `0` | Set to `1` only for debugging |
 | `BRADYPUS_ALLOW_NEW_APP` | `0` | Set to `1` temporarily to create the first app |
-| `BRADYPUS_COOKIE_SAMESITE` | `Lax` | `SameSite` of the session cookie that lets the browser show protected files: `Lax`, `Strict`, or `None` for a front-end on another site (needs HTTPS and the site among the application's [CORS origins](#cross-origin-access-cors); over plain HTTP it falls back to `Lax`). Behind a TLS-terminating proxy list the proxy in `BRADYPUS_TRUSTED_PROXIES` so `X-Forwarded-Proto: https` is believed |
 | `BRADYPUS_TRUSTED_PROXIES` | private ranges in the two-container Compose files (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`); empty in `bradypus-single.yml`; unset otherwise | Comma-separated IPs/IPv4 CIDRs of the proxies in front of the API. Only then `X-Forwarded-For` is read, to tell clients apart for rate limits |
-| `BRADYPUS_ACCENT_INSENSITIVE` | `0` | Set to `1` to ignore accents in text search (`Σερηνε` finds `Σερῆνε`, `perche` finds `perché`). SQLite needs PHP `intl` (in the official image), PostgreSQL the `unaccent` extension; see [Accents, case and indexes](/guide/setup/text-search) |
 | `BRADYPUS_RATE_KEY_WRITE` | `60` | API-key writes per key per minute (`0` = off) |
 | `BRADYPUS_RATE_KEY_READ` | `300` | API-key reads per key per minute |
 | `BRADYPUS_RATE_KEY_IP` | `120` | API-key requests per client address per minute |
 | `BRADYPUS_RATE_BAD_KEY_IP` | `60` | Rejected credentials per client address per minute |
 | `BRADYPUS_RATE_LOGIN_IP` | `30` | Failed logins per client address per 15 minutes |
 | `BRADYPUS_RATE_MCP_WRITE_ROWS` | `500` | Records written or deleted through MCP per API key per hour |
+| `BRADYPUS_API_MAX_ROWS` | `5000` | Most rows one list request returns when it asks for all of them |
 | `RESEND_API_KEY` | — | API key for [Resend](https://resend.com), used to send password-reset and self-registration emails. One key covers every application on this instance. Leave unset to keep those features reported as unavailable instead of failing silently — see [Login & authentication](/guide/usage/authentication). |
 | `MAIL_FROM_ADDRESS` | — | Sender address for those emails. Must be on a domain verified in your Resend account. |
 | `MAIL_FROM_NAME` | `BraDypUS` | Sender display name. |
@@ -64,6 +66,11 @@ A browser page on **another site** can call an application only if that site is 
 **Config → App settings → Allowed origins (CORS)**, one per line, such as `https://example.org`. The list is
 empty by default, applies to that application alone and takes effect at once. The bundled interface does not
 need it, and neither do scripts and servers that call the API outside a browser.
+
+When an application lists at least one origin and is reached over HTTPS, its session cookie (the one that lets
+the browser show protected files) is sent with `SameSite=None`, so that the other site can show them; otherwise it
+is `SameSite=Lax`. Some browsers block cookies between sites whatever the server says: keeping the interface and the
+API on the same site is the reliable setup. Behind a TLS-terminating proxy, list it in `BRADYPUS_TRUSTED_PROXIES`.
 
 Without any list, the public reads that come before an application is chosen (`/api/auth/apps`, `/api/info`,
 `/api/new-app/status`) answer any origin, so that an interface hosted elsewhere can show its login page.

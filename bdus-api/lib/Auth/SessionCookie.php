@@ -7,6 +7,9 @@
 
 namespace Auth;
 
+use Config\AppSettings;
+use DB\DBInterface;
+
 /**
  * The session cookie: lets the browser show protected files in `<img>`, `<a href>`, PDF viewers,
  * where a script cannot attach an `Authorization` header.
@@ -19,16 +22,11 @@ namespace Auth;
  * `Router::COOKIE_ROUTES` (reading a file)**. Every route that changes anything still requires
  * the header, which a cross-site page cannot make the browser send. Cookie authentication
  * therefore adds no way to forge a write. Flags: `HttpOnly` (scripts cannot read it), `Secure`
- * on HTTPS, `SameSite=Lax` (`BRADYPUS_COOKIE_SAMESITE` may set `Strict`, or `None` for a
- * front-end served from another site; `None` is only used over HTTPS, otherwise it falls back
- * to `Lax`). One cookie per application, so several applications can be open in one browser.
+ * on HTTPS, `SameSite=Lax`, or `None` over HTTPS when the application lists other origins
+ * (CORS), so that a front-end served from another site can show files. One cookie per application, so several applications can be open in one browser.
  */
 final class SessionCookie
 {
-    public const ENV_SAMESITE = 'BRADYPUS_COOKIE_SAMESITE';
-
-    private const SAMESITE = ['Lax', 'Strict', 'None'];
-
     /** Cookie name for an application. */
     public static function name(string $app): string
     {
@@ -52,33 +50,31 @@ final class SessionCookie
     }
 
     /**
-     * Attributes of the cookie for this request.
+     * Attributes of the cookie for this request. `$crossOrigin` says that the application
+     * lists other origins (CORS): only then may the cookie travel to another site, as
+     * `SameSite=None`, which browsers accept over HTTPS alone. Otherwise `Lax`.
      *
      * @return array{secure: bool, samesite: string}
      */
-    public static function attributes(?array $server = null, ?string $env = null, ?string $trusted = null): array
+    public static function attributes(?array $server = null, bool $crossOrigin = false, ?string $trusted = null): array
     {
-        $env    ??= (string) (getenv(self::ENV_SAMESITE) ?: '');
-        $wanted   = ucfirst(strtolower($env));
-        $sameSite = in_array($wanted, self::SAMESITE, true) ? $wanted : 'Lax';
-        $secure   = self::isHttps($server, $trusted);
+        $secure = self::isHttps($server, $trusted);
 
-        // SameSite=None is refused by browsers without Secure: do not issue a cookie that
-        // would silently not work, use the safe default instead.
-        if ($sameSite === 'None' && !$secure) {
-            $sameSite = 'Lax';
-        }
+        return ['secure' => $secure, 'samesite' => $crossOrigin && $secure ? 'None' : 'Lax'];
+    }
 
-        return ['secure' => $secure, 'samesite' => $sameSite];
+    private static function attributesFor(?DBInterface $db): array
+    {
+        return self::attributes(null, $db !== null && AppSettings::getCorsOrigins($db) !== []);
     }
 
     /** Sets the cookie to `$jwt` (a session cookie: the token's own expiry is what ends it). */
-    public static function issue(string $app, string $jwt): void
+    public static function issue(string $app, string $jwt, ?DBInterface $db): void
     {
         if (headers_sent()) {
             return;
         }
-        $a = self::attributes();
+        $a = self::attributesFor($db);
         setcookie(self::name($app), $jwt, [
             'expires'  => 0,
             'path'     => '/',
@@ -89,12 +85,12 @@ final class SessionCookie
     }
 
     /** Removes the cookie. */
-    public static function clear(string $app): void
+    public static function clear(string $app, ?DBInterface $db): void
     {
         if (headers_sent()) {
             return;
         }
-        $a = self::attributes();
+        $a = self::attributesFor($db);
         setcookie(self::name($app), '', [
             'expires'  => 1,
             'path'     => '/',

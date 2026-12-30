@@ -60,7 +60,7 @@ again if yours is older.
 | `MAIL_FROM_ADDRESS` | — | Sender address for those emails. Must be on a domain verified in your Resend account. |
 | `MAIL_FROM_NAME` | `BraDypUS` | Sender display name. |
 
-### Cross-origin access (CORS) <Badge type="tip" text="next release" />
+### Cross-origin access (CORS) <Badge type="tip" text="v5.41.0" />
 
 A browser page on **another site** can call an application only if that site is in the application's own list:
 **Config → App settings → Allowed origins (CORS)**, one per line, such as `https://example.org`. The list is

@@ -5,6 +5,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- **CORS is set per application; `BRADYPUS_CORS_ORIGIN` is gone.** Its value is not copied. If a front-end on
+  another site used it: update, run the database upgrade, then add the origin to each application in
+  **Config → App settings** or with `php bin/cors-origins.php <app> <origin>`. The public reads without an
+  application (`/api/auth/apps`, `/api/info`, `/api/new-app/status`) now answer any origin.
+- **`BRADYPUS_COOKIE_SAMESITE` is gone.** The session cookie is `SameSite=None` over HTTPS for an application that
+  lists CORS origins, `Lax` otherwise. `Strict` can no longer be asked for.
+
+### Added
+
+- `GET /api/chart/data?definition=JSON`: the same counts and permissions as the `POST` form. For API keys it
+  counts against the read limit instead of the write limit, so a public site no longer spends its 60 writes per
+  minute on counts. `POST` is unchanged.
+
+### Changed
+
+- **Accent-insensitive search is a setting of each application** (Config → App settings), not the variable
+  `BRADYPUS_ACCENT_INSENSITIVE`. The database upgrade copies the variable's value into every application; until
+  then the variable still applies. Applications created afterwards start with it off.
+- The Compose files pass `BRADYPUS_RATE_*` and `BRADYPUS_API_MAX_ROWS` to the container: set in `.env`, they used
+  to be ignored.
+
+### Security
+
+- **Google/ORCID login sent the access token to any address asked for.** A crafted link could take over the
+  account of whoever signed in through it, on applications with OAuth configured. The return address must now be
+  the API's own host or one of the application's CORS origins (`origin_not_allowed` otherwise).
+- **The password-reset email could link to any site.** The link was built on the request's `Origin` header, so
+  anybody could have a genuine email sent to a user with a link to their own site, carrying the reset code.
+  `Origin` is now used only when it is the server's own name or one of the application's CORS origins.
+
+### Fixed
+
+- API-key limits (reads, writes, rows written through MCP) are counted per application. Keys with the same
+  number in two applications of one instance used to share one budget. Limits by client address still cover
+  the whole instance.
+
 ## [5.40.0] - 2026-12-26
 
 ### Changed

@@ -13,7 +13,7 @@ when it is not enough.
 
 ## Ignoring accents on every engine <Badge type="tip" text="v5.26.0" />
 
-Switch on **Config → App settings → Ignore accents** <Badge type="tip" text="next release" /> and the box in the query
+Switch on **Config → App settings → Ignore accents** <Badge type="tip" text="v5.41.0" /> and the box in the query
 bar and the **contains / starts with / ends with** operators of **Filters** ignore
 accents and case, whatever the script: `Σερηνε` finds `Σερῆνε`, `perche` finds `perché`.
 Equality (`is`) stays exact.

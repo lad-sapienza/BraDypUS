@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.41.0] - 2026-12-30
+
 ### Breaking
 
 - **CORS is set per application; `BRADYPUS_CORS_ORIGIN` is gone.** Its value is not copied. If a front-end on
